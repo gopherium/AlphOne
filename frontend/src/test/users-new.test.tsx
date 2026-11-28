@@ -2,18 +2,25 @@
 
 import { HttpResponse, graphql, server } from '@alphone/frontend-sdk/testing'
 import { resetLocale } from '@gopherium/gottext/testing'
-import { screen, waitFor } from '@testing-library/react'
+import { configure, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeAll, beforeEach, expect, onTestFinished, test } from 'vitest'
 
 import { startAppLocale } from '../i18n/start'
-import { busyClasses, renderAt } from './render'
+import { busyClasses, renderAt, renderRoutedAt } from './render'
 
 /** emptyEmailWords is what Add User says under an empty Email, as WordPress says it. */
 const emptyEmailWords = 'Please enter an email address.'
 
 /** emptyNameWords is what Add User says under an empty Name, as WordPress says it. */
 const emptyNameWords = 'Please provide a name.'
+
+/** undeliveredToastAfterUnmount is the toast of an undelivered invitation answered after Add User closed. */
+const undeliveredToastAfterUnmount =
+	'No mail server is configured. Use Resend invitation in Users to get an activation link.'
+
+/** AppRouter is the router the app renders under test. */
+type AppRouter = ReturnType<typeof renderRoutedAt>['router']
 
 /**
  * Answers every invitation as delivered, recording each one sent.
@@ -41,6 +48,35 @@ function undeliveredInvites() {
 			}),
 		),
 	)
+}
+
+/**
+ * Pauses the answer to the next invitation until the test releases it.
+ * @param invitation - The invite payload the server answers with.
+ * @returns The function that releases the answer.
+ */
+function pauseInviteAnswer(invitation: { delivered: boolean; activationLink: string | null }): () => void {
+	let releaseAnswer: () => void = () => {}
+	const answerRelease = new Promise<void>((resolve) => {
+		releaseAnswer = resolve
+	})
+	server.use(
+		graphql.mutation('Invite', async () => {
+			await answerRelease
+			return HttpResponse.json({ data: { invite: { __typename: 'InvitePayload', ...invitation } } })
+		}),
+	)
+	return () => releaseAnswer()
+}
+
+/**
+ * Moves the app to New contact and waits for its title.
+ * @param router - The router the app renders.
+ * @param newContactTitle - The New contact title in the language the app reads.
+ */
+async function navigateToNewContact(router: AppRouter, newContactTitle: string) {
+	await router.navigate({ to: '/contacts/new' })
+	expect(await screen.findByRole('heading', { level: 2, name: newContactTitle })).toBeInTheDocument()
 }
 
 /** Answers the users query with no account, for the list Add User goes back to. */
@@ -225,4 +261,75 @@ test('moves to the list first, then says in a toast that the invitation went out
 
 	expect(await screen.findByText('Invitation sent.', { selector: '.godmin-toast' })).toBeInTheDocument()
 	expect(noted).toEqual(['Users'])
+})
+
+test('still moves to the list once the invitation went out when React strict mode remounts the form', async () => {
+	configure({ reactStrictMode: true })
+	onTestFinished(() => configure({ reactStrictMode: false }))
+	deliveredInvites()
+	const { router } = renderRoutedAt('/users/new')
+	await fillAccount()
+
+	await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+
+	expect(await screen.findByText('Invitation sent.', { selector: '.godmin-toast' })).toBeInTheDocument()
+	expect(router.state.location.pathname).toBe('/users')
+})
+
+test('keeps the reader where they went once Add User closed, and says the invitation went out', async () => {
+	const releaseInviteAnswer = pauseInviteAnswer({ delivered: true, activationLink: null })
+	const { router } = renderRoutedAt('/users/new')
+	await fillAccount()
+	await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+
+	await navigateToNewContact(router, 'New contact')
+	releaseInviteAnswer()
+
+	expect(await screen.findByText('Invitation sent.', { selector: '.godmin-toast' })).toBeInTheDocument()
+	expect(router.state.location.pathname).toBe('/contacts/new')
+})
+
+test('points to Resend invitation when an undelivered invitation comes back after Add User closed', async () => {
+	const releaseInviteAnswer = pauseInviteAnswer({ delivered: false, activationLink: '/activate?token=t-7' })
+	const { router } = renderRoutedAt('/users/new')
+	await fillAccount()
+	await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+
+	await navigateToNewContact(router, 'New contact')
+	releaseInviteAnswer()
+
+	expect(await screen.findByText(undeliveredToastAfterUnmount, { selector: '.godmin-toast' })).toBeInTheDocument()
+	expect(screen.queryByLabelText('Activation link')).toBeNull()
+	expect(router.state.location.pathname).toBe('/contacts/new')
+})
+
+test('reads in Spanish the toast of an undelivered invitation that comes back after Add User closed', async () => {
+	await readInSpanish()
+	const releaseInviteAnswer = pauseInviteAnswer({ delivered: false, activationLink: '/activate?token=t-7' })
+	const { router } = renderRoutedAt('/users/new')
+	await userEvent.type(await screen.findByLabelText(/^Correo electrónico/), 'maria@example.com')
+	await userEvent.type(screen.getByLabelText(/^Nombre/), 'Maria Perez')
+	await userEvent.click(screen.getByRole('button', { name: 'Enviar invitación' }))
+
+	await navigateToNewContact(router, 'Contacto nuevo')
+	releaseInviteAnswer()
+
+	expect(
+		await screen.findByText(
+			'No hay servidor de correo configurado. Usa Reenviar invitación en Usuarios para obtener un enlace de activación.',
+			{ selector: '.godmin-toast' },
+		),
+	).toBeInTheDocument()
+})
+
+test('describes the activation link field with the sentence that says no mail server delivered it', async () => {
+	undeliveredInvites()
+	renderAt('/users/new')
+	await fillAccount()
+
+	await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+
+	expect(await screen.findByLabelText('Activation link')).toHaveAccessibleDescription(
+		'No mail server is configured. Deliver the activation link by hand.',
+	)
 })

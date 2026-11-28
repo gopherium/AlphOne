@@ -347,6 +347,9 @@ msgstr ""
 msgid "No mail server is configured. Deliver the activation link by hand."
 msgstr ""
 
+msgid "No mail server is configured. Use Resend invitation in Users to get an activation link."
+msgstr ""
+
 msgid "No open tasks."
 msgstr ""
 
