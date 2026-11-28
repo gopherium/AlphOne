@@ -32,10 +32,10 @@ function graphResponds(marker: string, body: object) {
 }
 
 /**
- * Builds a single error response carrying an extensions code and reason.
+ * Builds a single error response carrying an extensions code, reason and meta.
  */
-function graphError(code: string, reason?: string, message = 'rejected') {
-	return { data: null, errors: [{ message, extensions: { code, reason } }] }
+function graphError(code: string, reason?: string, message = 'rejected', meta?: Record<string, unknown>) {
+	return { data: null, errors: [{ message, extensions: { code, reason, meta } }] }
 }
 
 test('invite answers the delivered report', async () => {
@@ -148,6 +148,14 @@ test('acceptInvite maps throttling', async () => {
 	).rejects.toBeInstanceOf(RateLimitedError)
 })
 
+test('acceptInvite fails with the graph message for an error that carries no code', async () => {
+	graphResponds('mutation AcceptInvite', { data: null, errors: [{ message: 'the graph failed' }] })
+
+	await expect(graphAuthTransport.acceptInvite('t-1', 'correct horse battery')).rejects.toThrow(
+		'the graph failed',
+	)
+})
+
 test('requestPasswordReset resolves on the neutral answer', async () => {
 	graphResponds('mutation RequestPasswordReset', { data: { requestPasswordReset: true } })
 
@@ -177,6 +185,24 @@ test('resetPassword maps a dead link onto InvalidTokenError', async () => {
 		InvalidTokenError,
 	)
 })
+
+test.each([
+	{ operation: 'AcceptInvite', submitPassword: () => graphAuthTransport.acceptInvite('t-1', 'short') },
+	{ operation: 'ResetPassword', submitPassword: () => graphAuthTransport.resetPassword('t-2', 'short') },
+])(
+	'$operation rejects a short password with its reason and the minimum length',
+	async ({ operation, submitPassword }) => {
+		graphResponds(
+			`mutation ${operation}`,
+			graphError('VALIDATION', 'password_too_short', 'that password is too short', { min: 12 }),
+		)
+
+		const request = submitPassword()
+
+		await expect(request).rejects.toBeInstanceOf(ValidationError)
+		await expect(request).rejects.toMatchObject({ code: 'password_too_short', meta: { min: 12 } })
+	},
+)
 
 test('fetchUsers carries the confirmation of every account', async () => {
 	graphResponds('query Users', {

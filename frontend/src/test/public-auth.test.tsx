@@ -46,6 +46,22 @@ const INVITED = {
 	grantable: [],
 }
 
+/** PASSWORD_TOO_SHORT_RESPONSE is the graph's answer to a password under the twelve character minimum. */
+const PASSWORD_TOO_SHORT_RESPONSE = {
+	data: null,
+	errors: [
+		{
+			message: 'password too short',
+			extensions: { code: 'VALIDATION', reason: 'password_too_short', meta: { min: 12 } },
+		},
+	],
+}
+
+/** SPANISH_PASSWORD_HINT is the Spanish password hint for a twelve character minimum. */
+const SPANISH_PASSWORD_HINT =
+	'Sugerencia: La contraseña debe ser de al menos 12 caracteres. ' +
+	'Para hacerla más fuerte usa mayúsculas y minúsculas, números y símbolos como ! " ? $ % ^ y ).'
+
 afterEach(() => {
 	resetLocale()
 })
@@ -169,6 +185,22 @@ test('shows a visitor with no session the page with no error, asking the server 
 	expect(asked).toEqual(['AcceptInvite'])
 	expect(screen.queryByRole('alert')).toBeNull()
 	expect(errors).not.toHaveBeenCalled()
+})
+
+test('the activation page shows the Spanish hint with the minimum length for a short password', async () => {
+	configureAuthTransport(graphAuthTransport)
+	onTestFinished(resetAuthTransport)
+	server.use(
+		graphql.query('AppLocale', () => HttpResponse.json({ data: { locale: 'es-ES' } })),
+		graphql.mutation('AcceptInvite', () => HttpResponse.json(PASSWORD_TOO_SHORT_RESPONSE)),
+	)
+	await startAppLocale()
+	renderScreen(publicAuthScreen(ACTIVATE_URL, [], vi.fn()))
+
+	await userEvent.type(await screen.findByLabelText('Contraseña'), 'short')
+	await userEvent.click(screen.getByRole('button', { name: 'Guardar contraseña' }))
+
+	expect(await screen.findByRole('alert')).toHaveTextContent(SPANISH_PASSWORD_HINT)
 })
 
 test('the reset link reports the way on once the password is replaced', async () => {
