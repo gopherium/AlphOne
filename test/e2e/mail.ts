@@ -88,7 +88,8 @@ async function createMailSink(): Promise<MailSink> {
 			})
 		},
 	})
-	await new Promise<void>((resolve) => {
+	await new Promise<void>((resolve, reject) => {
+		server.once('error', reject)
 		server.listen(smtpPort, '127.0.0.1', resolve)
 	})
 
