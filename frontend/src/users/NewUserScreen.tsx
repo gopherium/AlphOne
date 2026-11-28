@@ -103,13 +103,13 @@ function InvitationForm({
 	const [name, setName] = useState('')
 	const [role, setRole] = useState(() => startingRole(grantable))
 	const form = useRef<HTMLFormElement>(null)
-	const refused = { email: useRefusedField(form, email), name: useRefusedField(form, name) }
-	const send = useMutation({
-		mutationFn: (sent: NewInvite) => invite({ ...sent, email: sent.email.trim(), name: sent.name.trim() }),
-		onError: (error, sent) => {
-			const box = inviteBox(error)
+	const rejectedFields = { email: useRefusedField(form, email), name: useRefusedField(form, name) }
+	const inviteMutation = useMutation({
+		mutationFn: (input: NewInvite) => invite({ ...input, email: input.email.trim(), name: input.name.trim() }),
+		onError: (error, input) => {
+			const field = inviteBox(error)
 			const failure = inviteFailure(error)
-			if (box === undefined || !refused[box].refuse(failure, sent[box])) {
+			if (field === undefined || !rejectedFields[field].refuse(failure, input[field])) {
 				toaster.show(writeFailure(__('Could not send the invitation.', 'alphone'), failure))
 			}
 		},
@@ -130,7 +130,7 @@ function InvitationForm({
 			className="godmin-form"
 			onSubmit={(event) => {
 				event.preventDefault()
-				send.mutate({ email, name, role })
+				inviteMutation.mutate({ email, name, role })
 			}}
 		>
 			<RequiredField
@@ -138,7 +138,7 @@ function InvitationForm({
 				type="email"
 				autoComplete="off"
 				value={email}
-				rejected={refused.email.validity}
+				rejected={rejectedFields.email.validity}
 				empty={__('Please enter an email address.', 'alphone')}
 				onChange={(event) => setEmail(event.target.value)}
 			/>
@@ -146,12 +146,12 @@ function InvitationForm({
 				label={__('Name', 'alphone')}
 				autoComplete="off"
 				value={name}
-				rejected={refused.name.validity}
+				rejected={rejectedFields.name.validity}
 				empty={__('Please provide a name.', 'alphone')}
 				onChange={(event) => setName(event.target.value)}
 			/>
 			<RoleSelect grantable={grantable} value={role} onChange={setRole} roleLabels={roleLabels()} />
-			<Button type="submit" loading={send.isPending}>
+			<Button type="submit" loading={inviteMutation.isPending}>
 				{__('Send invitation', 'alphone')}
 			</Button>
 		</form>
@@ -170,9 +170,9 @@ function ActivationLink({
 	link: string
 	onDone: () => void | Promise<void>
 }) {
-	const field = useRef<HTMLInputElement>(null)
+	const linkInput = useRef<HTMLInputElement>(null)
 	useEffect(() => {
-		field.current?.focus()
+		linkInput.current?.focus()
 	}, [])
 
 	return (
@@ -180,7 +180,7 @@ function ActivationLink({
 			<Text role="status">
 				{__('No mail server is configured. Deliver the activation link by hand.', 'alphone')}
 			</Text>
-			<InputControl ref={field} label={__('Activation link', 'alphone')} readOnly value={link} />
+			<InputControl ref={linkInput} label={__('Activation link', 'alphone')} readOnly value={link} />
 			<Button onClick={() => onDone()}>{__('Done', 'alphone')}</Button>
 		</div>
 	)
