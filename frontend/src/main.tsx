@@ -27,7 +27,7 @@ const graphKeys = graphKeysOf(plugins)
 const router = createAppRouter()
 const links = legalLinks(legal)
 const publicScreen = publicAuthScreen(new URL(window.location.href), links, () => {
-	window.location.assign('/')
+	window.location.replace('/')
 })
 
 createRoot(document.getElementById('root')!).render(

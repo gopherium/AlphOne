@@ -53,6 +53,24 @@ test('an invited person activates from the mailed link and lands on their tasks'
 	await anonymous.close()
 })
 
+test('Back after an activation does not open the activation address again', async ({ page, browser }) => {
+	const email = `activation-back-${Date.now()}@example.com`
+	await invite(page, email, 'Maria Perez')
+	const mailBody = await sink.waitFor(email)
+
+	const anonymousContext = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+	const activationPage = await anonymousContext.newPage()
+	await activationPage.goto('/')
+	await activationPage.goto(linkFrom(mailBody, '/activate'))
+	await activationPage.getByLabel('Password').fill('correct horse battery')
+	await activationPage.getByRole('button', { name: 'Set password' }).click()
+	await expect(activationPage.getByRole('heading', { name: 'Tasks' })).toBeVisible()
+
+	await activationPage.goBack()
+	await expect(activationPage).not.toHaveURL(/\/activate/)
+	await anonymousContext.close()
+})
+
 test('the users list marks an invited account and resends its invitation', async ({ page }) => {
 	await invite(page, 'pending@example.com', 'Maria Perez')
 	await sink.waitFor('pending@example.com')
