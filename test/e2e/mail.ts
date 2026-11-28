@@ -62,7 +62,7 @@ export async function startMailSink(): Promise<MailSink> {
 		running.holders += 1
 		return running.sink
 	}
-	const sink = await listen()
+	const sink = await createMailSink()
 	running = { sink, holders: 1 }
 	return sink
 }
@@ -71,8 +71,8 @@ export async function startMailSink(): Promise<MailSink> {
  * Starts one mail sink on the configured port.
  * @returns The listening sink.
  */
-async function listen(): Promise<MailSink> {
-	const held: { to: string; body: string }[] = []
+async function createMailSink(): Promise<MailSink> {
+	const messages: { to: string; body: string }[] = []
 	const server = new SMTPServer({
 		authOptional: true,
 		disabledCommands: ['STARTTLS', 'AUTH'],
@@ -80,9 +80,9 @@ async function listen(): Promise<MailSink> {
 			const chunks: Buffer[] = []
 			stream.on('data', (chunk: Buffer) => chunks.push(chunk))
 			stream.on('end', () => {
-				const raw = Buffer.concat(chunks).toString('utf8')
+				const rawMessage = Buffer.concat(chunks).toString('utf8')
 				for (const recipient of session.envelope.rcptTo) {
-					held.push({ to: recipient.address, body: bodyOf(raw) })
+					messages.push({ to: recipient.address, body: bodyOf(rawMessage) })
 				}
 				callback()
 			})
@@ -96,17 +96,17 @@ async function listen(): Promise<MailSink> {
 		async waitFor(recipient: string): Promise<string> {
 			const deadline = Date.now() + 10_000
 			while (Date.now() < deadline) {
-				const found = held.find((mail) => mail.to === recipient)
-				if (found) {
-					return found.body
+				const message = messages.find((mail) => mail.to === recipient)
+				if (message) {
+					return message.body
 				}
 				await new Promise((resolve) => setTimeout(resolve, 50))
 			}
-			throw new Error(`no mail arrived for ${recipient}, the sink holds ${held.length}`)
+			throw new Error(`no mail arrived for ${recipient}, the sink holds ${messages.length}`)
 		},
-		count: () => held.length,
+		count: () => messages.length,
 		clear: () => {
-			held.length = 0
+			messages.length = 0
 		},
 		close: async () => {
 			if (running && running.holders > 1) {
