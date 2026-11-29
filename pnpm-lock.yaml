@@ -168,8 +168,8 @@ importers:
         specifier: 0.8.1
         version: 0.8.1(@wordpress/i18n@7.1.0)(gettext-extractor@4.0.6)(react@19.3.1)
       '@gopherium/react-auth':
-        specifier: 0.22.1
-        version: 0.22.1(61c136f7481cf0ca9c2651b32b4594db)
+        specifier: 0.22.2
+        version: 0.22.2(61c136f7481cf0ca9c2651b32b4594db)
       '@tanstack/react-query':
         specifier: ^5.108.0
         version: 5.108.0(@types/react@19.3.0)(react@19.3.1)
@@ -425,8 +425,8 @@ importers:
         specifier: 0.8.1
         version: 0.8.1(@wordpress/i18n@7.1.0)(gettext-extractor@4.0.6)(react@19.3.1)
       '@gopherium/react-auth':
-        specifier: 0.22.1
-        version: 0.22.1(65be49237df3d499738fc03a8f25b971)
+        specifier: 0.22.2
+        version: 0.22.2(65be49237df3d499738fc03a8f25b971)
       '@tanstack/react-query':
         specifier: ^5.108.0
         version: 5.108.0(@types/react@19.3.0)(react@19.3.1)
@@ -1097,8 +1097,8 @@ packages:
       react:
         optional: true
 
-  '@gopherium/react-auth@0.22.1':
-    resolution: {integrity: sha512-f1PU09PoEh9vL7sljsWI9XUC+7qQ+bpdYwbmT57QqvBcnokiwXCndKpBlyToRAwj59P87m2gpMthbWlzro8etA==}
+  '@gopherium/react-auth@0.22.2':
+    resolution: {integrity: sha512-7+Kuva/Vx6h4y/okwDodcOG64qXRfh6d0q2Vc5iRtvOoUlcyLZWv7RWYYQfuDj9U0Z/bs9ll2hL4Pv2Z4xc6IQ==}
     peerDependencies:
       '@gopherium/godmin': '>=0.33.0 <0.35.0'
       '@gopherium/gottext': '>=0.8.0 <0.9.0'
@@ -5459,7 +5459,7 @@ snapshots:
       gettext-extractor: 4.0.6
       react: 19.3.1
 
-  '@gopherium/react-auth@0.22.1(61c136f7481cf0ca9c2651b32b4594db)':
+  '@gopherium/react-auth@0.22.2(61c136f7481cf0ca9c2651b32b4594db)':
     dependencies:
       '@tanstack/react-query': 5.108.0(@types/react@19.3.0)(react@19.3.1)
       '@wordpress/i18n': 7.1.0
@@ -5480,7 +5480,7 @@ snapshots:
       msw: 3.0.7(@types/node@26.6.6)(graphql@17.1.0)(supports-color@10.2.2)(typescript@6.0.3)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
       vitest: 5.1.1(@types/node@26.6.6)(@vitest/coverage-v8@5.1.1)(jsdom@30.1.3)(msw@3.0.7(@types/node@26.6.6)(graphql@17.1.0)(supports-color@10.2.2)(typescript@6.0.3)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)))(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
 
-  '@gopherium/react-auth@0.22.1(65be49237df3d499738fc03a8f25b971)':
+  '@gopherium/react-auth@0.22.2(65be49237df3d499738fc03a8f25b971)':
     dependencies:
       '@tanstack/react-query': 5.108.0(@types/react@19.3.0)(react@19.3.1)
       '@wordpress/i18n': 7.1.0
