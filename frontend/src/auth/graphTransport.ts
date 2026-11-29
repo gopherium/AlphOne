@@ -130,6 +130,15 @@ async function refusedRequest(response: Response): Promise<Error> {
 }
 
 /**
+ * Returns the first error of a graph result.
+ * @param result - The parsed graph response.
+ * @returns The first error, or undefined without errors.
+ */
+function firstError<TData>(result: GraphResult<TData>): GraphError | undefined {
+	return result.errors?.[0]
+}
+
+/**
  * Returns the first error code of a graph result.
  * @param result - The parsed graph response.
  * @returns The extensions code, or undefined without errors.
@@ -381,7 +390,7 @@ function throwTokenError(error: GraphError | undefined): void {
  */
 async function acceptInvite(token: string, password: string) {
 	const result = await execute(acceptInviteMutation, { token, password })
-	throwTokenError(result.errors?.[0])
+	throwTokenError(firstError(result))
 	if (!result.data) {
 		throw new Error(firstMessage(result, 'activation failed'))
 	}
@@ -394,7 +403,7 @@ async function acceptInvite(token: string, password: string) {
  */
 async function requestPasswordReset(email: string): Promise<void> {
 	const result = await execute(requestPasswordResetMutation, { email })
-	throwTokenError(result.errors?.[0])
+	throwTokenError(firstError(result))
 	if (!result.data) {
 		throw new Error(firstMessage(result, 'requesting the reset failed'))
 	}
@@ -407,7 +416,7 @@ async function requestPasswordReset(email: string): Promise<void> {
  */
 async function resetPassword(token: string, password: string): Promise<void> {
 	const result = await execute(resetPasswordMutation, { token, password })
-	throwTokenError(result.errors?.[0])
+	throwTokenError(firstError(result))
 	if (!result.data) {
 		throw new Error(firstMessage(result, 'resetting the password failed'))
 	}
