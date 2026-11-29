@@ -805,6 +805,10 @@ msgid "Please provide a name."
 msgstr "Por favor, facilita un nombre."
 
 #, fuzzy
+msgid "No mail server is configured. Use Resend invitation in Users to get an activation link."
+msgstr "No hay servidor de correo configurado. Usa Reenviar invitación en Usuarios para obtener un enlace de activación."
+
+#, fuzzy
 msgctxt "admin section"
 msgid "Contacts"
 msgstr "Contactos"

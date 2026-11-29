@@ -130,6 +130,15 @@ async function refusedRequest(response: Response): Promise<Error> {
 }
 
 /**
+ * Returns the first error of a graph result.
+ * @param result - The parsed graph response.
+ * @returns The first error, or undefined without errors.
+ */
+function firstError<TData>(result: GraphResult<TData>): GraphError | undefined {
+	return result.errors?.[0]
+}
+
+/**
  * Returns the first error code of a graph result.
  * @param result - The parsed graph response.
  * @returns The extensions code, or undefined without errors.
@@ -146,15 +155,6 @@ function firstCode<TData>(result: GraphResult<TData>): string | undefined {
  */
 function firstMessage<TData>(result: GraphResult<TData>, fallback: string): string {
 	return result.errors?.[0]?.message ?? fallback
-}
-
-/**
- * Returns the first error reason of a graph result.
- * @param result - The parsed graph response.
- * @returns The extensions reason, or undefined without errors.
- */
-function firstReason<TData>(result: GraphResult<TData>): string | undefined {
-	return result.errors?.[0]?.extensions?.reason
 }
 
 /**
@@ -363,12 +363,14 @@ async function resendInvite(email: string, signal?: AbortSignal): Promise<Invita
 }
 
 /**
- * Refuses a token operation by the reason the graph carried.
- * @param code - The extensions code of the first error.
- * @param reason - The stable reason of the first error.
- * @param message - The message the error carried.
+ * Throws the typed error for a token operation the graph rejected, by its code, reason and meta.
+ * @param error - The first error the graph carried, if any.
  */
-function refuseToken(code: string | undefined, reason: string | undefined, message: string): void {
+function throwTokenError(error: GraphError | undefined): void {
+	if (!error) {
+		return
+	}
+	const { code, reason, meta } = error.extensions ?? {}
 	if (code === 'RATE_LIMITED') {
 		throw new RateLimitedError('too many attempts')
 	}
@@ -376,7 +378,7 @@ function refuseToken(code: string | undefined, reason: string | undefined, messa
 		throw new InvalidTokenError('the link is no longer valid')
 	}
 	if (code === 'VALIDATION') {
-		throw new ValidationError(message)
+		throw new ValidationError(error.message, { code: reason, meta })
 	}
 }
 
@@ -388,7 +390,7 @@ function refuseToken(code: string | undefined, reason: string | undefined, messa
  */
 async function acceptInvite(token: string, password: string) {
 	const result = await execute(acceptInviteMutation, { token, password })
-	refuseToken(firstCode(result), firstReason(result), firstMessage(result, 'invalid password'))
+	throwTokenError(firstError(result))
 	if (!result.data) {
 		throw new Error(firstMessage(result, 'activation failed'))
 	}
@@ -401,7 +403,7 @@ async function acceptInvite(token: string, password: string) {
  */
 async function requestPasswordReset(email: string): Promise<void> {
 	const result = await execute(requestPasswordResetMutation, { email })
-	refuseToken(firstCode(result), firstReason(result), firstMessage(result, 'the request failed'))
+	throwTokenError(firstError(result))
 	if (!result.data) {
 		throw new Error(firstMessage(result, 'requesting the reset failed'))
 	}
@@ -414,7 +416,7 @@ async function requestPasswordReset(email: string): Promise<void> {
  */
 async function resetPassword(token: string, password: string): Promise<void> {
 	const result = await execute(resetPasswordMutation, { token, password })
-	refuseToken(firstCode(result), firstReason(result), firstMessage(result, 'invalid password'))
+	throwTokenError(firstError(result))
 	if (!result.data) {
 		throw new Error(firstMessage(result, 'resetting the password failed'))
 	}

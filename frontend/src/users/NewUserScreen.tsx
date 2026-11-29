@@ -21,12 +21,12 @@ import {
 	invite,
 	usersQueryKey,
 } from '@gopherium/react-auth/admin'
-import type { NewInvite } from '@gopherium/react-auth/admin'
+import type { Invitation, NewInvite } from '@gopherium/react-auth/admin'
 import { RoleSelect, addUserErrorMessageOf } from '@gopherium/react-auth/wpds/users'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useEffect, useRef, useState } from 'react'
-import type { ComponentProps } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import type { ComponentProps, RefObject } from 'react'
 
 import { accountErrorMessages } from './errorMessages'
 import { roleLabels, startingRole } from './roles'
@@ -85,6 +85,32 @@ function inviteBox(error: unknown): 'email' | 'name' | undefined {
 }
 
 /**
+ * Returns the toast of an invitation answered after the form unmounted.
+ * @param invitation - The invitation the server answered.
+ * @returns The toast, where to get an activation link when no mail server delivered it.
+ */
+function invitationToastAfterUnmount(invitation: Invitation): string {
+	return invitation.delivered
+		? __('Invitation sent.', 'alphone')
+		: __('No mail server is configured. Use Resend invitation in Users to get an activation link.', 'alphone')
+}
+
+/**
+ * Returns whether the component calling it has unmounted.
+ * @returns The ref, true once the component unmounts.
+ */
+function useIsUnmounted(): RefObject<boolean> {
+	const isUnmounted = useRef(false)
+	useEffect(() => {
+		isUnmounted.current = false
+		return () => {
+			isUnmounted.current = true
+		}
+	}, [])
+	return isUnmounted
+}
+
+/**
  * Renders the invitation form.
  * @param props - What runs when the mail went out, and what runs with the link when no mail server delivered it.
  * @returns The form.
@@ -98,23 +124,28 @@ function InvitationForm({
 }) {
 	const queryClient = useQueryClient()
 	const toaster = useToaster()
+	const isUnmounted = useIsUnmounted()
 	const grantable = useSession()?.grantable ?? []
 	const [email, setEmail] = useState('')
 	const [name, setName] = useState('')
 	const [role, setRole] = useState(() => startingRole(grantable))
 	const form = useRef<HTMLFormElement>(null)
-	const refused = { email: useRefusedField(form, email), name: useRefusedField(form, name) }
-	const send = useMutation({
-		mutationFn: (sent: NewInvite) => invite({ ...sent, email: sent.email.trim(), name: sent.name.trim() }),
-		onError: (error, sent) => {
-			const box = inviteBox(error)
+	const rejectedFields = { email: useRefusedField(form, email), name: useRefusedField(form, name) }
+	const inviteMutation = useMutation({
+		mutationFn: (input: NewInvite) => invite({ ...input, email: input.email.trim(), name: input.name.trim() }),
+		onError: (error, input) => {
+			const field = inviteBox(error)
 			const failure = inviteFailure(error)
-			if (box === undefined || !refused[box].refuse(failure, sent[box])) {
+			if (field === undefined || !rejectedFields[field].refuse(failure, input[field])) {
 				toaster.show(writeFailure(__('Could not send the invitation.', 'alphone'), failure))
 			}
 		},
 		onSuccess: async (invitation) => {
 			await queryClient.invalidateQueries({ queryKey: usersQueryKey })
+			if (isUnmounted.current) {
+				toaster.show(invitationToastAfterUnmount(invitation))
+				return
+			}
 			if (invitation.delivered) {
 				await onDelivered()
 				toaster.show(__('Invitation sent.', 'alphone'))
@@ -130,7 +161,7 @@ function InvitationForm({
 			className="godmin-form"
 			onSubmit={(event) => {
 				event.preventDefault()
-				send.mutate({ email, name, role })
+				inviteMutation.mutate({ email, name, role })
 			}}
 		>
 			<RequiredField
@@ -138,7 +169,7 @@ function InvitationForm({
 				type="email"
 				autoComplete="off"
 				value={email}
-				rejected={refused.email.validity}
+				rejected={rejectedFields.email.validity}
 				empty={__('Please enter an email address.', 'alphone')}
 				onChange={(event) => setEmail(event.target.value)}
 			/>
@@ -146,12 +177,12 @@ function InvitationForm({
 				label={__('Name', 'alphone')}
 				autoComplete="off"
 				value={name}
-				rejected={refused.name.validity}
+				rejected={rejectedFields.name.validity}
 				empty={__('Please provide a name.', 'alphone')}
 				onChange={(event) => setName(event.target.value)}
 			/>
 			<RoleSelect grantable={grantable} value={role} onChange={setRole} roleLabels={roleLabels()} />
-			<Button type="submit" loading={send.isPending}>
+			<Button type="submit" loading={inviteMutation.isPending}>
 				{__('Send invitation', 'alphone')}
 			</Button>
 		</form>
@@ -170,17 +201,24 @@ function ActivationLink({
 	link: string
 	onDone: () => void | Promise<void>
 }) {
-	const field = useRef<HTMLInputElement>(null)
+	const linkInput = useRef<HTMLInputElement>(null)
+	const statusId = useId()
 	useEffect(() => {
-		field.current?.focus()
+		linkInput.current?.focus()
 	}, [])
 
 	return (
 		<div className="godmin-form">
-			<Text role="status">
+			<Text id={statusId} role="status">
 				{__('No mail server is configured. Deliver the activation link by hand.', 'alphone')}
 			</Text>
-			<InputControl ref={field} label={__('Activation link', 'alphone')} readOnly value={link} />
+			<InputControl
+				ref={linkInput}
+				label={__('Activation link', 'alphone')}
+				aria-describedby={statusId}
+				readOnly
+				value={link}
+			/>
 			<Button onClick={() => onDone()}>{__('Done', 'alphone')}</Button>
 		</div>
 	)
