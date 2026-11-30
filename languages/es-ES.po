@@ -729,6 +729,10 @@ msgid "Task title"
 msgstr "Título de la tarea"
 
 #, fuzzy
+msgid "The limit on invitations is reached for now. Try again later."
+msgstr "Se ha alcanzado el límite de invitaciones por ahora. Inténtalo más tarde."
+
+#, fuzzy
 msgid "The name could not be updated."
 msgstr "No se ha podido actualizar el nombre."
 
