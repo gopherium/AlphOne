@@ -26,7 +26,7 @@ const momentLibrary = 'moment construction falls back'
 const componentsRules = '.components-'
 
 /** emailRules is the class prefix every rule of the email plugin's stylesheet carries. */
-const emailRules = '.alphone-email'
+const emailRules = '.alphone-plugin-email'
 
 /**
  * Returns the built asset whose name starts with the given prefix.

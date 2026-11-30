@@ -44,7 +44,7 @@ function selectorsIn(sheet: string): string[] {
 test('draws the row above the inbox as the list header row: 48px at least, 20px at the sides, a rule under it', () => {
 	const stroke = '--wpds-color-stroke-surface-neutral'
 
-	expect(declarations('.alphone-email-inbox__header')).toEqual({
+	expect(declarations('.alphone-plugin-email-inbox__header')).toEqual({
 		'box-sizing': 'border-box',
 		'flex-shrink': '0',
 		'min-block-size': '48px',
@@ -56,7 +56,7 @@ test('draws the row above the inbox as the list header row: 48px at least, 20px 
 test('stacks the subject line over the preview, the cell filling its column and giving way to it', () => {
 	const gap = '--wpds-dimension-gap-xs'
 
-	expect(declarations('.alphone-email-inbox__cell')).toEqual({
+	expect(declarations('.alphone-plugin-email-inbox__cell')).toEqual({
 		display: 'flex',
 		'flex-direction': 'column',
 		gap: `var(${gap})`,
@@ -66,11 +66,11 @@ test('stacks the subject line over the preview, the cell filling its column and 
 })
 
 test('caps the address under the sender at 22em like the sender line, so the sender column stops too', () => {
-	expect(declarations('.alphone-email-inbox__address')).toEqual({ 'max-inline-size': '22em' })
+	expect(declarations('.alphone-plugin-email-inbox__address')).toEqual({ 'max-inline-size': '22em' })
 })
 
 test('lets the box around each column cell give way to its column, so the subject cuts at the column edge', () => {
-	expect(declarations('.alphone-email-inbox td > .dataviews-view-table__cell-content-wrapper')).toEqual({
+	expect(declarations('.alphone-plugin-email-inbox td > .dataviews-view-table__cell-content-wrapper')).toEqual({
 		'min-inline-size': '0',
 		'max-inline-size': 'none',
 	})
@@ -79,7 +79,7 @@ test('lets the box around each column cell give way to its column, so the subjec
 test('draws the subject line of the cell in the normal foreground past the sender cap, its marks free to wrap', () => {
 	const normal = '--wpds-color-foreground-content-neutral'
 
-	expect(declarations('.alphone-email-inbox__cell > .alphone-email-inbox__line')).toEqual({
+	expect(declarations('.alphone-plugin-email-inbox__cell > .alphone-plugin-email-inbox__line')).toEqual({
 		'flex-wrap': 'wrap',
 		'max-inline-size': 'none',
 		color: `var(${normal})`,
@@ -87,7 +87,8 @@ test('draws the subject line of the cell in the normal foreground past the sende
 })
 
 test('keeps a subject 4em wide beside its marks and no wider than its words, so the marks drop under it first', () => {
-	const subject = '.alphone-email-inbox__cell > .alphone-email-inbox__line > .alphone-email-inbox__text'
+	const line = '.alphone-plugin-email-inbox__cell > .alphone-plugin-email-inbox__line'
+	const subject = `${line} > .alphone-plugin-email-inbox__text`
 
 	expect(declarations(subject)).toEqual({ flex: '1 1 4em', 'max-inline-size': 'max-content' })
 })
@@ -95,7 +96,7 @@ test('keeps a subject 4em wide beside its marks and no wider than its words, so 
 test('sets a line and the marks beside it in a row capped at the same width', () => {
 	const gap = '--wpds-dimension-gap-xs'
 
-	expect(declarations('.alphone-email-inbox__line')).toEqual({
+	expect(declarations('.alphone-plugin-email-inbox__line')).toEqual({
 		display: 'flex',
 		'align-items': 'center',
 		gap: `var(${gap})`,
@@ -104,13 +105,15 @@ test('sets a line and the marks beside it in a row capped at the same width', ()
 })
 
 test('keeps the marks beside a line whole while the line gives way', () => {
-	expect(declarations('.alphone-email-inbox__line > :not(.alphone-email-inbox__text)')).toEqual({ flex: 'none' })
+	expect(declarations('.alphone-plugin-email-inbox__line > :not(.alphone-plugin-email-inbox__text)')).toEqual({
+		flex: 'none',
+	})
 })
 
 test('sets the badges and the file glyph of a line in one box centred on it, so they wrap together', () => {
 	const gap = '--wpds-dimension-gap-xs'
 
-	expect(declarations('.alphone-email-inbox__marks')).toEqual({
+	expect(declarations('.alphone-plugin-email-inbox__marks')).toEqual({
 		display: 'inline-flex',
 		'align-items': 'center',
 		gap: `var(${gap})`,
@@ -118,11 +121,11 @@ test('sets the badges and the file glyph of a line in one box centred on it, so 
 })
 
 test('sets the file glyph in a box of its own size, so it centres on its line and adds nothing to the row', () => {
-	expect(declarations('.alphone-email-inbox__file')).toEqual({ display: 'inline-flex' })
+	expect(declarations('.alphone-plugin-email-inbox__file')).toEqual({ display: 'inline-flex' })
 })
 
 test('cuts a line too long for its cell with an ellipsis', () => {
-	expect(declarations('.alphone-email-inbox__text')).toEqual({
+	expect(declarations('.alphone-plugin-email-inbox__text')).toEqual({
 		overflow: 'hidden',
 		'text-overflow': 'ellipsis',
 		'white-space': 'nowrap',
@@ -132,11 +135,11 @@ test('cuts a line too long for its cell with an ellipsis', () => {
 test('draws the address and the preview in the weak foreground', () => {
 	const weak = '--wpds-color-foreground-content-neutral-weak'
 
-	expect(declarations('.alphone-email-inbox__weak')).toEqual({ color: `var(${weak})` })
+	expect(declarations('.alphone-plugin-email-inbox__weak')).toEqual({ color: `var(${weak})` })
 })
 
 test('gives the no mailbox state a callout 320px tall at least, padded 64px and 32px, with no side margin', () => {
-	expect(declarations('.alphone-email-inbox__callout')).toEqual({
+	expect(declarations('.alphone-plugin-email-inbox__callout')).toEqual({
 		'min-block-size': '320px',
 		'padding-block': '64px',
 		'padding-inline': '32px',
@@ -148,7 +151,7 @@ test('starts every rule with a class of its own, so no rule reaches a plugin tha
 	const selectors = selectorsIn(source('email.css'))
 
 	expect(selectors.length).toBeGreaterThan(0)
-	expect(selectors.filter((selector) => !selector.startsWith('.alphone-email'))).toEqual([])
+	expect(selectors.filter((selector) => !selector.startsWith('.alphone-plugin-email'))).toEqual([])
 })
 
 test('keeps the width blocks at the end of the sheet, the phone block last at the width the inbox turns narrow', () => {
@@ -162,22 +165,22 @@ test('keeps the width blocks at the end of the sheet, the phone block last at th
 })
 
 test('caps the sender and its address at 14em from 783px to 1279px, so the subject keeps room for its marks', () => {
-	expect(declarations('.alphone-email-inbox__line', tablet)).toEqual({ 'max-inline-size': '14em' })
-	expect(declarations('.alphone-email-inbox__address', tablet)).toEqual({ 'max-inline-size': '14em' })
+	expect(declarations('.alphone-plugin-email-inbox__line', tablet)).toEqual({ 'max-inline-size': '14em' })
+	expect(declarations('.alphone-plugin-email-inbox__address', tablet)).toEqual({ 'max-inline-size': '14em' })
 })
 
 test('lets each line of the narrow sender cell fill it in place of a cap, so a phone never scrolls sideways', () => {
-	expect(declarations('.alphone-email-inbox .dataviews-view-table__primary-column-content', narrow)).toEqual({
+	expect(declarations('.alphone-plugin-email-inbox .dataviews-view-table__primary-column-content', narrow)).toEqual({
 		'flex-grow': '1',
 	})
-	expect(declarations('.alphone-email-inbox__line', narrow)).toEqual({
+	expect(declarations('.alphone-plugin-email-inbox__line', narrow)).toEqual({
 		'inline-size': '0',
 		'min-inline-size': '100%',
 	})
 })
 
 test("lets the narrow subject line's marks overhang it by 2px, so a badge row grows as much as a Sent row", () => {
-	expect(declarations('.alphone-email-inbox__marks', narrow)).toEqual({ 'margin-block': '-2px' })
+	expect(declarations('.alphone-plugin-email-inbox__marks', narrow)).toEqual({ 'margin-block': '-2px' })
 })
 
 test('loads with the inbox screen alone, never with the entry the first paint holds', () => {

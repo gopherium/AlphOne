@@ -119,7 +119,7 @@ test('shows the address of the newest sender in small body text and weak foregro
 	const address = within(shown('address', thread())).getByText('maria.perez@example.com')
 
 	expect([...address.classList]).toEqual(expect.arrayContaining(textClasses('body-sm')))
-	expect(address).toHaveClass('alphone-email-inbox__weak', 'alphone-email-inbox__address')
+	expect(address).toHaveClass('alphone-plugin-email-inbox__weak', 'alphone-plugin-email-inbox__address')
 })
 
 test('shows no address under a sender whose name is the address, which the name line already shows', () => {
@@ -151,7 +151,7 @@ test('shows the subject over a preview of the newest mail in small body text and
 	expect(within(drawn).getByText('Site visit on Friday')).toBeInTheDocument()
 	const preview = within(drawn).getByText('Could you come by on Friday morning?')
 	expect([...preview.classList]).toEqual(expect.arrayContaining(textClasses('body-sm')))
-	expect(preview).toHaveClass('alphone-email-inbox__text', 'alphone-email-inbox__weak')
+	expect(preview).toHaveClass('alphone-plugin-email-inbox__text', 'alphone-plugin-email-inbox__weak')
 })
 
 test('marks an encrypted mail with a quiet badge beside the subject and previews it with fixed words', () => {
@@ -187,20 +187,20 @@ test('names the file glyph by its title alone, read once and shown on hover, in 
 	const mark = screen.getByRole('img', { name: 'Has attachments' })
 	expect(mark).toHaveAttribute('title', 'Has attachments')
 	expect(mark).not.toHaveAttribute('aria-label')
-	expect(mark).toHaveClass('alphone-email-inbox__file')
+	expect(mark).toHaveClass('alphone-plugin-email-inbox__file')
 })
 
 test('holds the badges and the file glyph beside a subject in one marks box, and none when there is no mark', () => {
 	const marked = shown('subject', thread({ hasAttachments: true }, { encrypted: true, signed: true, snippet: '' }))
-	const boxes = marked.querySelectorAll('.alphone-email-inbox__marks')
+	const boxes = marked.querySelectorAll('.alphone-plugin-email-inbox__marks')
 
 	expect(boxes).toHaveLength(1)
-	expect(boxes[0].parentElement).toHaveClass('alphone-email-inbox__line')
+	expect(boxes[0].parentElement).toHaveClass('alphone-plugin-email-inbox__line')
 	const box = within(boxes[0] as HTMLElement)
 	expect(box.getByText('Encrypted')).toBeInTheDocument()
 	expect(box.getByText('Signed')).toBeInTheDocument()
 	expect(box.getByRole('img', { name: 'Has attachments' })).toBeInTheDocument()
-	expect(shown('subject', thread()).querySelector('.alphone-email-inbox__marks')).toBeNull()
+	expect(shown('subject', thread()).querySelector('.alphone-plugin-email-inbox__marks')).toBeNull()
 })
 
 test('draws no file glyph for a thread holding no file', () => {

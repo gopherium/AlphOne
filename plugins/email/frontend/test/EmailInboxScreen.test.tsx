@@ -177,7 +177,7 @@ test('holds only the view options in the row above the list, since the server se
 	openInbox()
 
 	const options = await screen.findByRole('button', { name: 'View options' }, settled)
-	expect(options.closest('.alphone-email-inbox__header')).not.toBeNull()
+	expect(options.closest('.alphone-plugin-email-inbox__header')).not.toBeNull()
 	expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
 })
 
@@ -352,7 +352,7 @@ test('centres the state with no mailbox in a callout box of its own inside the l
 	openInbox()
 
 	const heading = await screen.findByRole('heading', { level: 3, name: 'No mailbox is connected' }, settled)
-	const callout = heading.closest('.alphone-email-inbox__callout')
+	const callout = heading.closest('.alphone-plugin-email-inbox__callout')
 	expect(callout).not.toBeNull()
 	expect(callout).toHaveStyle({ alignItems: 'center', justifyContent: 'center' })
 	expect(screen.getByRole('region', { name: 'Inbox' })).toContainElement(callout as HTMLElement)
