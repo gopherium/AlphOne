@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -31,7 +32,7 @@ var errInvitationLimitReached = errors.New("the invitation limit is reached, try
 
 // invitationLimitError returns the rejection a call past an invitation or resend limit answers, with its wait.
 func invitationLimitError(retryAfter time.Duration) error {
-	seconds := int(retryAfter.Seconds())
+	seconds := int(math.Ceil(retryAfter.Seconds()))
 	return sdk.GraphError{
 		Code:       "RATE_LIMITED",
 		Reason:     "invitation_limit_reached",

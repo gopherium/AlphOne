@@ -130,6 +130,30 @@ func TestTheInvitationLimitAnswersItsWaitInWholeSeconds(t *testing.T) {
 	}
 }
 
+func TestTheInvitationLimitRoundsAPartSecondWaitUp(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name        string
+		retryAfter  time.Duration
+		wantSeconds int
+	}{
+		{"under one second", 200 * time.Millisecond, 1},
+		{"one and a half seconds", 1500 * time.Millisecond, 2},
+		{"whole seconds", 90 * time.Second, 90},
+	}
+	for _, tc := range cases {
+		presented := PresentError(context.Background(), invitationLimitError(tc.retryAfter))
+		meta, _ := presented.Extensions["meta"].(map[string]any)
+		if got := presented.Extensions["retryAfter"]; got != tc.wantSeconds {
+			t.Errorf("%s retryAfter = %v, want %d", tc.name, got, tc.wantSeconds)
+		}
+		if got := meta["retryAfter"]; got != tc.wantSeconds {
+			t.Errorf("%s meta retryAfter = %v, want %d", tc.name, got, tc.wantSeconds)
+		}
+	}
+}
+
 func TestAPluginErrorCarriesItsOwnReason(t *testing.T) {
 	t.Parallel()
 
