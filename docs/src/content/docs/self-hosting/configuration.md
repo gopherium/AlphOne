@@ -80,9 +80,22 @@ back to.
 A duration is written like `1h` or `30m` and must be above zero. A
 count must be a whole number above zero.
 
+`invite` counts against the two invitation limits and `resendInvite`
+against the two resend limits, one for the account that calls it and one
+for its workspace. A call past either of its two limits is rejected as
+rate limited before anything is written or mailed, and it does not
+count. A call counts also when it sends no mail, such as a resend for an
+address that has no pending invitation. Without `ALPHONE_SMTP_HOST`
+nothing counts.
+
 | Variable | Purpose |
 | --- | --- |
 | `ALPHONE_INVITE_TTL` | How long the activation link of an invitation lives. Defaults to `168h`, seven days. |
+| `ALPHONE_INVITES_PER_INVITER` | How many `invite` calls one account may make within `ALPHONE_INVITE_LIMIT_WINDOW`. Defaults to 10. A call made with an API token counts for the account that owns the token. An `invite` for an address that already has an account counts once, also when it sends the link again. |
+| `ALPHONE_INVITES_PER_TENANT` | How many `invite` calls all the accounts of one workspace may make together within `ALPHONE_INVITE_LIMIT_WINDOW`. Defaults to 20. On an install with only one workspace, this is the limit for the whole install. |
+| `ALPHONE_INVITE_RESENDS_PER_INVITER` | How many `resendInvite` calls one account may make within `ALPHONE_INVITE_LIMIT_WINDOW`. Defaults to 5. Resends count apart from invitations, so an account that used up its invitations can still resend. A call made with an API token counts for the account that owns the token. |
+| `ALPHONE_INVITE_RESENDS_PER_TENANT` | How many `resendInvite` calls all the accounts of one workspace may make together within `ALPHONE_INVITE_LIMIT_WINDOW`. Defaults to 10. On an install with only one workspace, this is the limit for the whole install. |
+| `ALPHONE_INVITE_LIMIT_WINDOW` | The time the four invitation and resend counts run over. Defaults to `24h`. The counts run in steps of one window, and with `24h` each step is a day that starts at midnight UTC. The count of the step before fades out over the current step, so around the turn of a step up to about twice a limit can pass within one window. A rejected call answers `retryAfter` in seconds. It is the longest wait, twice the window, so a call can pass sooner. The counts live in the memory of each server process, so a restart starts them again. Each process counts alone, so a deployment that runs more than one process, even for a short time during a rollout, lets more calls through. |
 | `ALPHONE_RESET_TTL` | How long a password reset link lives. Defaults to `1h`. |
 | `ALPHONE_RESET_ATTEMPTS` | How many reset requests one client address may make within one reset link lifetime. Defaults to 3. A request over the limit is refused as rate limited. |
 | `ALPHONE_RESET_LINKS` | How many reset links one account may hold at once. Defaults to 3. Once it holds that many, a further request sends none until one is used or expires. |
@@ -477,6 +490,11 @@ ignores them, and `alphone check` names a refused value.
   the argon2id hashing cost. Passwords must be at least 12 characters.
   Until multi-factor authentication ships, a long unique password is the
   account-side defense.
+- **Invitation limits** stop `invite` and `resendInvite` at a count per
+  account and per workspace within a window. Over a limit they answer an
+  error whose `extensions.code` is `RATE_LIMITED` and whose
+  `extensions.reason` is `invitation_limit_reached`, see
+  [Invitations and password resets](#invitations-and-password-resets).
 - **The session cookie** is `HttpOnly`, `Secure`, `SameSite=Lax`, with
   the `__Host-` prefix. This is why [HTTPS is
   mandatory](/self-hosting/install/) in production. On top of the
