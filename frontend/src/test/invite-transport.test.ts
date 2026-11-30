@@ -76,6 +76,27 @@ test('invite maps the failures it can meet', async () => {
 	).rejects.toBeInstanceOf(RateLimitedError)
 })
 
+test.each([
+	{
+		operation: 'mutation Invite',
+		write: () => graphAuthTransport.invite({ email: 'maria@example.com', name: 'Maria Perez' }),
+	},
+	{ operation: 'mutation ResendInvite', write: () => graphAuthTransport.resendInvite('maria@example.com') },
+])('$operation past the invitation limit throws RateLimitedError carrying the reason as its code', async ({
+	operation,
+	write,
+}) => {
+	graphResponds(
+		operation,
+		graphError('RATE_LIMITED', 'invitation_limit_reached', 'the invitation limit is reached, try again later'),
+	)
+
+	const rejection = await write().then(() => undefined, (error: unknown) => error)
+
+	expect(rejection).toBeInstanceOf(RateLimitedError)
+	expect(rejection).toHaveProperty('code', 'invitation_limit_reached')
+})
+
 /**
  * Returns what an invitation throws once the graph refuses it with one error.
  */

@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"mime/quotedprintable"
 	"net/http"
@@ -53,12 +54,18 @@ func stopRun(t *testing.T, cancel context.CancelFunc, runErr <-chan error) {
 // seedAdmin stores an enabled admin account able to invite.
 func seedAdmin(t *testing.T, databaseURL string) {
 	t.Helper()
+	seedAdminAs(t, databaseURL, "admin@example.com")
+}
+
+// seedAdminAs stores an enabled admin account able to invite under the address.
+func seedAdminAs(t *testing.T, databaseURL, address string) {
+	t.Helper()
 	pool, err := pgxpool.New(t.Context(), databaseURL)
 	if err != nil {
 		t.Fatalf("connecting pool: %v", err)
 	}
 	t.Cleanup(pool.Close)
-	admin, err := gouncer.NewUser("admin@example.com", "Admin", "correct horse battery")
+	admin, err := gouncer.NewUser(address, "Admin", "correct horse battery")
 	if err != nil {
 		t.Fatalf("gouncer.NewUser() error = %v, want nil", err)
 	}
@@ -71,14 +78,19 @@ func seedAdmin(t *testing.T, databaseURL string) {
 // loginSession logs the seeded admin in and answers the session cookie.
 func loginSession(t *testing.T, baseURL string) *http.Cookie {
 	t.Helper()
-	login, err := http.Post(baseURL+"/api/graphql", "application/json", strings.NewReader(
-		`{"query":"mutation { login(email: \"admin@example.com\",`+
-			` password: \"correct horse battery\") { me { id } } }"}`))
+	return loginSessionAs(t, baseURL, "admin@example.com")
+}
+
+// loginSessionAs logs the account under the address in and answers the session cookie.
+func loginSessionAs(t *testing.T, baseURL, address string) *http.Cookie {
+	t.Helper()
+	response, err := http.Post(baseURL+"/api/graphql", "application/json", strings.NewReader(fmt.Sprintf(
+		`{"query":"mutation { login(email: \"%s\", password: \"correct horse battery\") { me { id } } }"}`, address)))
 	if err != nil {
 		t.Fatalf("graph login: %v", err)
 	}
-	defer func() { _ = login.Body.Close() }()
-	for _, cookie := range login.Cookies() {
+	defer func() { _ = response.Body.Close() }()
+	for _, cookie := range response.Cookies() {
 		if cookie.Name == "__Host-alphone_session" {
 			return cookie
 		}

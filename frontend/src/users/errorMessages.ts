@@ -10,5 +10,9 @@ import { appErrorTemplates } from '../i18n/errors'
  */
 export function accountErrorMessages(): ErrorMessages {
 	const templates = appErrorTemplates()
-	return { request_cross_origin: templates.request_cross_origin, tenant_deactivated: templates.tenant_deactivated }
+	return {
+		request_cross_origin: templates.request_cross_origin,
+		tenant_deactivated: templates.tenant_deactivated,
+		invitation_limit_reached: templates.invitation_limit_reached,
+	}
 }

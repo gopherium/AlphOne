@@ -173,7 +173,7 @@ type Broadcaster interface {
 	Unsubscribe(names chan event.Name)
 }
 
-// AttemptLimiter budgets failed logins per client key.
+// AttemptLimiter budgets attempts per key.
 type AttemptLimiter interface {
 	Check(key string) (bool, time.Duration, error)
 	RecordFailure(key string) error
@@ -247,7 +247,22 @@ type Resolver struct {
 	// resetCooldownMu serializes the reset cooldown spend.
 	resetCooldownMu sync.Mutex
 
-	// Logger records what a neutral reset answer hides and every invitation mail not delivered. Nil discards it.
+	// InvitationLimiterPerInviter budgets the invitations of one inviting account. Nil sets no limit.
+	InvitationLimiterPerInviter AttemptLimiter
+
+	// InvitationLimiterPerTenant budgets the invitations of one tenant. Nil sets no limit.
+	InvitationLimiterPerTenant AttemptLimiter
+
+	// ResendLimiterPerInviter budgets the invitation resends of one inviting account. Nil sets no limit.
+	ResendLimiterPerInviter AttemptLimiter
+
+	// ResendLimiterPerTenant budgets the invitation resends of one tenant. Nil sets no limit.
+	ResendLimiterPerTenant AttemptLimiter
+
+	// invitationLimitsMu serializes the check and the count of the invitation and resend limits.
+	invitationLimitsMu sync.Mutex
+
+	// Logger records what a neutral reset answer hides, undelivered invitation mail and limit rejections. Nil discards it.
 	Logger *slog.Logger
 	// BatchWait bounds the loader batching window. Zero means one millisecond.
 	BatchWait time.Duration

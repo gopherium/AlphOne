@@ -22,6 +22,9 @@ const undeliveredToastAfterUnmount =
 /** AppRouter is the router the app renders under test. */
 type AppRouter = ReturnType<typeof renderRoutedAt>['router']
 
+/** serverInvitationLimitMessage is the server's own message for an invitation past the invitation limit. */
+const serverInvitationLimitMessage = 'the invitation limit is reached, try again later'
+
 /**
  * Answers every invitation as delivered, recording each one sent.
  * @returns The invitations sent.
@@ -249,6 +252,39 @@ test('puts the focus on the activation link once it replaces the form', async ()
 
 	const link = await screen.findByLabelText('Activation link')
 	await waitFor(() => expect(link).toHaveFocus())
+})
+
+test('says in a toast that the invitation limit is reached, never in the server words', async () => {
+	server.use(
+		graphql.mutation('Invite', () =>
+			HttpResponse.json({
+				data: null,
+				errors: [
+					{
+						message: serverInvitationLimitMessage,
+						extensions: {
+							code: 'RATE_LIMITED',
+							reason: 'invitation_limit_reached',
+							retryAfter: 172800,
+							meta: { retryAfter: 172800 },
+						},
+					},
+				],
+			}),
+		),
+	)
+	renderAt('/users/new')
+	await fillAccount()
+
+	await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+
+	expect(
+		await screen.findByText(
+			'Could not send the invitation. The limit on invitations is reached for now. Try again later.',
+			{ selector: '.godmin-toast' },
+		),
+	).toBeInTheDocument()
+	expect(screen.queryByText(serverInvitationLimitMessage, { exact: false })).not.toBeInTheDocument()
 })
 
 test('moves to the list first, then says in a toast that the invitation went out', async () => {

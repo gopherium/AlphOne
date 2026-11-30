@@ -238,6 +238,15 @@ address, an account in another workspace, or an account whose role carries
 a capability the caller's role lacks. `invite` on an address that already
 has such an account answers the same.
 
+`invite` and `resendInvite` each count toward their own limits, one for the
+calling account and one for its workspace, see
+[Invitations and password resets](/self-hosting/configuration/#invitations-and-password-resets).
+`invite` counts once, also when it sends the link again to an address that
+already has an account. A call past a limit is rejected before anything is
+written or mailed, with code `RATE_LIMITED`, the reason
+`invitation_limit_reached` and `retryAfter` in seconds. Past the limit the
+answer is the same for every address.
+
 ### Roles and scopes together
 
 A role narrows the user. A scope narrows what a token carries of that user's
@@ -537,7 +546,7 @@ Every error carries a `code` in its `extensions`.
 | `VALIDATION` | The input was refused. `message` names the field or rule |
 | `NOT_FOUND` | The id names nothing |
 | `CONFLICT` | The write clashes with what is stored, such as an identity another contact holds, a full list, an account whose role changed after the check, or a mail too young to delete. For an identity, `ownerContactId` names the owner |
-| `RATE_LIMITED` | Too many attempts. `retryAfter` is in seconds |
+| `RATE_LIMITED` | Too many attempts, or too many invitations or resends. `retryAfter` is in seconds |
 | `COMPLEXITY_LIMIT_EXCEEDED` | The query asks for too much, see limits below |
 | `INTERNAL` | AlphOne failed. The message is deliberately bare |
 
@@ -600,6 +609,7 @@ The reasons the core answers with:
 | `authentication_required` | | no usable credential |
 | `credentials_invalid` | | a login that did not match |
 | `rate_limited` | `retryAfter` | too many attempts |
+| `invitation_limit_reached` | `retryAfter` | the account or its workspace made all the invitations or resends its [limit](/self-hosting/configuration/#invitations-and-password-resets) allows |
 | `scope_missing` | `scope` | the token lacks the area |
 | `capability_missing` | `scope`, `capability` | the role lacks the capability |
 | `contact_name_required` | | a contact needs a name |

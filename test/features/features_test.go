@@ -196,6 +196,11 @@ func initializeMail(t *testing.T) func(*godog.ScenarioContext) {
 	return func(sc *godog.ScenarioContext) { registerMailSteps(sc, t) }
 }
 
+// initializeInvitationLimits registers the invitation limit steps beside the mail ones.
+func initializeInvitationLimits(t *testing.T) func(*godog.ScenarioContext) {
+	return func(sc *godog.ScenarioContext) { registerInvitationLimitSteps(sc, t) }
+}
+
 // initializeIdentityFeed registers the identity feed steps beside the tenant ones.
 func initializeIdentityFeed(t *testing.T) func(*godog.ScenarioContext) {
 	return func(sc *godog.ScenarioContext) {
@@ -301,6 +306,10 @@ func TestRoles(t *testing.T) {
 
 func TestMail(t *testing.T) {
 	runFeature(t, "features/mail.feature", initializeMail(t))
+}
+
+func TestInvitationLimits(t *testing.T) {
+	runFeature(t, "features/invitation-limits.feature", initializeInvitationLimits(t))
 }
 
 func TestContactPage(t *testing.T) {

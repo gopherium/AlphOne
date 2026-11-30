@@ -538,6 +538,9 @@ msgstr ""
 msgid "The languages could not be read."
 msgstr ""
 
+msgid "The limit on invitations is reached for now. Try again later."
+msgstr ""
+
 msgid "The name could not be updated."
 msgstr ""
 

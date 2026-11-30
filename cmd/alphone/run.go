@@ -97,47 +97,54 @@ func run(
 }
 
 // inviteConfigOf returns the invitation and reset lifetimes the settings name over the store and roles compose built.
-func inviteConfigOf(settings runConfig, built composed) authkit.InvitesConfig {
+func inviteConfigOf(settings runConfig, composeResult composed) authkit.InvitesConfig {
 	return authkit.InvitesConfig{
-		Store:           built.users,
-		InviteTTL:       settings.inviteTTL,
+		Store:           composeResult.users,
+		InviteTTL:       settings.invitation.ttl,
 		ResetTTL:        settings.reset.ttl,
 		ResetTokensLive: settings.reset.links,
-		Roles:           built.roles,
+		Roles:           composeResult.roles,
 	}
 }
 
 // graphResolver returns the core graph resolver over what compose built, the login handlers and the settings.
-func graphResolver(settings runConfig, built composed, auth *authkit.Handlers, logger *slog.Logger) *graphres.Resolver {
-	invites := inviteConfigOf(settings, built)
+func graphResolver(
+	settings runConfig, composeResult composed, auth *authkit.Handlers, logger *slog.Logger,
+) *graphres.Resolver {
+	inviteConfig := inviteConfigOf(settings, composeResult)
+	invitation := settings.invitation
 	return &graphres.Resolver{
-		Version:       version.Version(),
-		Contacts:      built.contacts,
-		Tasks:         built.tasks,
-		Webhooks:      built.webhooks,
-		WebhookGuard:  built.webhookGuard,
-		Tenants:       built.tenants,
-		Tokens:        built.tokens,
-		Events:        built.events,
-		Live:          built.hub,
-		Auth:          auth,
-		Admin:         authkit.NewAdmin(adminConfig(built)),
-		Invites:       authkit.NewInvites(invites),
-		Onboarding:    postgres.NewOnboarding(built.pool, invites),
-		Accounts:      built.users,
-		Mailer:        built.mailer,
-		PublicURL:     settings.publicURL,
-		Settings:      postgres.NewUserSettingStore(built.pool),
-		LoginLimiter:  ratelimit.NewLimiter(ratelimit.Config{}),
-		TokenLimiter:  ratelimit.NewLimiter(ratelimit.Config{}),
-		ResetLimiter:  ratelimit.NewLimiter(resetBudget(settings)),
-		ResetCooldown: ratelimit.NewLimiter(resetCooldownBudget(settings)),
-		Logger:        logger,
-		Paging:        settings.paging,
-		Screens:       settings.screens,
-		Legal:         settings.legal,
-		Roles:         built.roles,
-		HiddenScreens: screensHidden(built.registered, settings.hooks, logger),
+		Version:                     version.Version(),
+		Contacts:                    composeResult.contacts,
+		Tasks:                       composeResult.tasks,
+		Webhooks:                    composeResult.webhooks,
+		WebhookGuard:                composeResult.webhookGuard,
+		Tenants:                     composeResult.tenants,
+		Tokens:                      composeResult.tokens,
+		Events:                      composeResult.events,
+		Live:                        composeResult.hub,
+		Auth:                        auth,
+		Admin:                       authkit.NewAdmin(adminConfig(composeResult)),
+		Invites:                     authkit.NewInvites(inviteConfig),
+		Onboarding:                  postgres.NewOnboarding(composeResult.pool, inviteConfig),
+		Accounts:                    composeResult.users,
+		Mailer:                      composeResult.mailer,
+		PublicURL:                   settings.publicURL,
+		Settings:                    postgres.NewUserSettingStore(composeResult.pool),
+		LoginLimiter:                ratelimit.NewLimiter(ratelimit.Config{}),
+		TokenLimiter:                ratelimit.NewLimiter(ratelimit.Config{}),
+		ResetLimiter:                ratelimit.NewLimiter(resetBudget(settings)),
+		ResetCooldown:               ratelimit.NewLimiter(resetCooldownBudget(settings)),
+		InvitationLimiterPerInviter: ratelimit.NewLimiter(invitation.budget(invitation.invitesPerInviter)),
+		InvitationLimiterPerTenant:  ratelimit.NewLimiter(invitation.budget(invitation.invitesPerTenant)),
+		ResendLimiterPerInviter:     ratelimit.NewLimiter(invitation.budget(invitation.resendsPerInviter)),
+		ResendLimiterPerTenant:      ratelimit.NewLimiter(invitation.budget(invitation.resendsPerTenant)),
+		Logger:                      logger,
+		Paging:                      settings.paging,
+		Screens:                     settings.screens,
+		Legal:                       settings.legal,
+		Roles:                       composeResult.roles,
+		HiddenScreens:               screensHidden(composeResult.registered, settings.hooks, logger),
 	}
 }
 
@@ -290,7 +297,7 @@ type runConfig struct {
 	webDir         string
 	trustedProxies []string
 	graphiql       bool
-	inviteTTL      time.Duration
+	invitation     invitationSettings
 	reset          resetSettings
 	screens        graphres.Screens
 	legal          graphres.LegalLinks
@@ -359,6 +366,36 @@ func loadTenantSettings(env gonsole.Env) (tenantSettings, error) {
 	}
 	return tenantSettings{held: held, refresh: refresh}, nil
 }
+
+// invitationSettings names the lifetime of an invitation link and the limits invitations and resends count against.
+type invitationSettings struct {
+	ttl               time.Duration
+	invitesPerInviter int
+	invitesPerTenant  int
+	resendsPerInviter int
+	resendsPerTenant  int
+	window            time.Duration
+}
+
+// budget returns the rate limit allowing count calls per key in the window the invitation limits count over.
+func (s invitationSettings) budget(count int) ratelimit.Config {
+	return ratelimit.Config{Limit: count, Window: s.window}
+}
+
+// defaultInvitesPerInviter caps the invitations one inviting account sends in one window.
+const defaultInvitesPerInviter = 10
+
+// defaultInvitesPerTenant caps the invitations one tenant sends in one window.
+const defaultInvitesPerTenant = 20
+
+// defaultInviteResendsPerInviter caps the invitation resends one inviting account sends in one window.
+const defaultInviteResendsPerInviter = 5
+
+// defaultInviteResendsPerTenant caps the invitation resends one tenant sends in one window.
+const defaultInviteResendsPerTenant = 10
+
+// defaultInviteLimitWindow is the window the invitation and resend limits count over.
+const defaultInviteLimitWindow = 24 * time.Hour
 
 // resetSettings names the lifetime, stack and rate the reset links ride under.
 type resetSettings struct {
@@ -546,19 +583,19 @@ func loadRunConfig(getenv func(string) string) (runConfig, error) {
 	if err != nil {
 		return runConfig{}, err
 	}
-	shared, err := loadComposeSettings(env)
+	settingsForCompose, err := loadComposeSettings(env)
 	if err != nil {
 		return runConfig{}, err
 	}
-	inviteTTL, err := env.Duration("INVITE_TTL", authkit.DefaultInviteTTL)
+	invitation, err := loadInvitationSettings(env)
 	if err != nil {
 		return runConfig{}, err
 	}
-	reset, err := loadResetSettings(env)
+	resetLinkSettings, err := loadResetSettings(env)
 	if err != nil {
 		return runConfig{}, err
 	}
-	screens, err := loadScreens(env, shared.paging.Cap)
+	screens, err := loadScreens(env, settingsForCompose.paging.Cap)
 	if err != nil {
 		return runConfig{}, err
 	}
@@ -566,7 +603,7 @@ func loadRunConfig(getenv func(string) string) (runConfig, error) {
 	if err != nil {
 		return runConfig{}, err
 	}
-	legal, err := loadLegalLinks(env, graph.bounds.AnonymousAnswerMaxBytes)
+	legalLinks, err := loadLegalLinks(env, graph.bounds.AnonymousAnswerMaxBytes)
 	if err != nil {
 		return runConfig{}, err
 	}
@@ -574,22 +611,54 @@ func loadRunConfig(getenv func(string) string) (runConfig, error) {
 	if err != nil {
 		return runConfig{}, err
 	}
-	serving, err := env.Timeouts(servingDefaults)
+	timeouts, err := env.Timeouts(servingDefaults)
 	return runConfig{
-		composeSettings: shared,
+		composeSettings: settingsForCompose,
 		databaseURL:     databaseURL,
 		addr:            valueOr(env, "ADDR", "localhost:8080"),
 		webDir:          env.Value("WEB_DIR"),
 		trustedProxies:  trustedProxies,
 		graphiql:        env.Value("DEV_GRAPHIQL") != "",
-		inviteTTL:       inviteTTL,
-		reset:           reset,
+		invitation:      invitation,
+		reset:           resetLinkSettings,
 		screens:         screens,
-		legal:           legal,
+		legal:           legalLinks,
 		graph:           graph,
 		hooks:           hooks,
-		serving:         serving,
+		serving:         timeouts,
 	}, err
+}
+
+// loadInvitationSettings reads the invitation link lifetime and the invitation and resend limits from the environment.
+func loadInvitationSettings(env gonsole.Env) (invitationSettings, error) {
+	ttl, err := env.Duration("INVITE_TTL", authkit.DefaultInviteTTL)
+	if err != nil {
+		return invitationSettings{}, err
+	}
+	invitesPerInviter, err := env.Count("INVITES_PER_INVITER", defaultInvitesPerInviter)
+	if err != nil {
+		return invitationSettings{}, err
+	}
+	invitesPerTenant, err := env.Count("INVITES_PER_TENANT", defaultInvitesPerTenant)
+	if err != nil {
+		return invitationSettings{}, err
+	}
+	resendsPerInviter, err := env.Count("INVITE_RESENDS_PER_INVITER", defaultInviteResendsPerInviter)
+	if err != nil {
+		return invitationSettings{}, err
+	}
+	resendsPerTenant, err := env.Count("INVITE_RESENDS_PER_TENANT", defaultInviteResendsPerTenant)
+	if err != nil {
+		return invitationSettings{}, err
+	}
+	window, err := env.Duration("INVITE_LIMIT_WINDOW", defaultInviteLimitWindow)
+	if err != nil {
+		return invitationSettings{}, err
+	}
+	return invitationSettings{
+		ttl: ttl, invitesPerInviter: invitesPerInviter, invitesPerTenant: invitesPerTenant,
+		resendsPerInviter: resendsPerInviter, resendsPerTenant: resendsPerTenant, window: window,
+	}, nil
 }
 
 // valueOr returns the setting's value, or fallback when it is empty.

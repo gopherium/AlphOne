@@ -86,25 +86,25 @@ func TestTheMailDefaultsApply(t *testing.T) {
 func TestTheTokenLifetimesDefaultWithoutAMailer(t *testing.T) {
 	t.Parallel()
 
-	held, err := loadRunConfig(testkit.Getenv(map[string]string{
+	settings, err := loadRunConfig(testkit.Getenv(map[string]string{
 		"ALPHONE_DATABASE_URL": "postgres://localhost/x",
 	}))
 
 	if err != nil {
 		t.Fatalf("loadRunConfig() error = %v, want nil", err)
 	}
-	if held.inviteTTL != authkit.DefaultInviteTTL {
-		t.Errorf("inviteTTL = %v, want the authkit default %v", held.inviteTTL, authkit.DefaultInviteTTL)
+	if settings.invitation.ttl != authkit.DefaultInviteTTL {
+		t.Errorf("invitation.ttl = %v, want the authkit default %v", settings.invitation.ttl, authkit.DefaultInviteTTL)
 	}
-	if held.reset.ttl != authkit.DefaultResetTTL {
-		t.Errorf("resetTTL = %v, want the authkit default %v", held.reset.ttl, authkit.DefaultResetTTL)
+	if settings.reset.ttl != authkit.DefaultResetTTL {
+		t.Errorf("resetTTL = %v, want the authkit default %v", settings.reset.ttl, authkit.DefaultResetTTL)
 	}
 }
 
 func TestTheTokenLifetimesAreReadWithoutAMailer(t *testing.T) {
 	t.Parallel()
 
-	held, err := loadRunConfig(testkit.Getenv(map[string]string{
+	settings, err := loadRunConfig(testkit.Getenv(map[string]string{
 		"ALPHONE_DATABASE_URL": "postgres://localhost/x",
 		"ALPHONE_INVITE_TTL":   "24h",
 		"ALPHONE_RESET_TTL":    "30m",
@@ -113,11 +113,11 @@ func TestTheTokenLifetimesAreReadWithoutAMailer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadRunConfig() error = %v, want nil", err)
 	}
-	if held.inviteTTL != 24*time.Hour {
-		t.Errorf("inviteTTL = %v, want 24h", held.inviteTTL)
+	if settings.invitation.ttl != 24*time.Hour {
+		t.Errorf("invitation.ttl = %v, want 24h", settings.invitation.ttl)
 	}
-	if held.reset.ttl != 30*time.Minute {
-		t.Errorf("resetTTL = %v, want 30m", held.reset.ttl)
+	if settings.reset.ttl != 30*time.Minute {
+		t.Errorf("resetTTL = %v, want 30m", settings.reset.ttl)
 	}
 }
 
@@ -498,5 +498,99 @@ func TestTheResetCooldownRidesItsOwnWindow(t *testing.T) {
 
 	if held.Limit != 1 || held.Window != 30*time.Second {
 		t.Errorf("resetCooldownBudget() = %+v, want one mail per 30s", held)
+	}
+}
+
+func TestTheInvitationLimitsDefault(t *testing.T) {
+	t.Parallel()
+
+	settings, err := loadRunConfig(testkit.Getenv(map[string]string{
+		"ALPHONE_DATABASE_URL": "postgres://localhost/x",
+	}))
+
+	if err != nil {
+		t.Fatalf("loadRunConfig() error = %v, want nil", err)
+	}
+	want := invitationSettings{
+		ttl:               authkit.DefaultInviteTTL,
+		invitesPerInviter: 10,
+		invitesPerTenant:  20,
+		resendsPerInviter: 5,
+		resendsPerTenant:  10,
+		window:            24 * time.Hour,
+	}
+	if settings.invitation != want {
+		t.Errorf("invitation = %+v, want the defaults %+v", settings.invitation, want)
+	}
+}
+
+func TestTheInvitationLimitsAreReadFromTheEnvironment(t *testing.T) {
+	t.Parallel()
+
+	settings, err := loadRunConfig(testkit.Getenv(map[string]string{
+		"ALPHONE_DATABASE_URL":               "postgres://localhost/x",
+		"ALPHONE_INVITE_TTL":                 "48h",
+		"ALPHONE_INVITES_PER_INVITER":        "3",
+		"ALPHONE_INVITES_PER_TENANT":         "7",
+		"ALPHONE_INVITE_RESENDS_PER_INVITER": "2",
+		"ALPHONE_INVITE_RESENDS_PER_TENANT":  "4",
+		"ALPHONE_INVITE_LIMIT_WINDOW":        "6h",
+	}))
+
+	if err != nil {
+		t.Fatalf("loadRunConfig() error = %v, want nil", err)
+	}
+	want := invitationSettings{
+		ttl:               48 * time.Hour,
+		invitesPerInviter: 3,
+		invitesPerTenant:  7,
+		resendsPerInviter: 2,
+		resendsPerTenant:  4,
+		window:            6 * time.Hour,
+	}
+	if settings.invitation != want {
+		t.Errorf("invitation = %+v, want %+v", settings.invitation, want)
+	}
+}
+
+func TestAMalformedInvitationLimitIsRejectedWithItsName(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]struct {
+		key string
+		raw string
+	}{
+		"invitations per inviter in words": {"ALPHONE_INVITES_PER_INVITER", "a few"},
+		"no invitations per inviter":       {"ALPHONE_INVITES_PER_INVITER", "0"},
+		"negative invitations per tenant":  {"ALPHONE_INVITES_PER_TENANT", "-1"},
+		"resends per inviter in words":     {"ALPHONE_INVITE_RESENDS_PER_INVITER", "many"},
+		"no resends per tenant":            {"ALPHONE_INVITE_RESENDS_PER_TENANT", "0"},
+		"a window in words":                {"ALPHONE_INVITE_LIMIT_WINDOW", "a day"},
+		"no window":                        {"ALPHONE_INVITE_LIMIT_WINDOW", "0s"},
+		"a negative window":                {"ALPHONE_INVITE_LIMIT_WINDOW", "-1h"},
+	}
+	for testName, tc := range tests {
+		t.Run(testName, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := loadRunConfig(testkit.Getenv(map[string]string{
+				"ALPHONE_DATABASE_URL": "postgres://localhost/x",
+				tc.key:                 tc.raw,
+			}))
+
+			if err == nil || !strings.HasPrefix(err.Error(), tc.key+": ") {
+				t.Errorf("loadRunConfig() with %s=%q error = %v, want it rejected naming %s", tc.key, tc.raw, err, tc.key)
+			}
+		})
+	}
+}
+
+func TestEachInvitationLimitCountsOverTheWindow(t *testing.T) {
+	t.Parallel()
+
+	invitation := invitationSettings{window: 6 * time.Hour}
+
+	if got := invitation.budget(7); got.Limit != 7 || got.Window != 6*time.Hour {
+		t.Errorf("budget(7) = %+v, want limit 7 over 6h", got)
 	}
 }

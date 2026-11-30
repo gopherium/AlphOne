@@ -18,85 +18,94 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gopherium/framework/gonsole/testkit"
 )
 
-// coreSettings returns one valid value for every core setting the server reads, the mail ones legal together.
+// coreSettings returns a copy of coreSettingValues the caller may change.
 func coreSettings() map[string]string {
-	return map[string]string{
-		"ALPHONE_DATABASE_URL":                     "postgres://localhost:5433/alphone",
-		"ALPHONE_ADDR":                             "127.0.0.1:9000",
-		"ALPHONE_WEB_DIR":                          "/srv/alphone/web",
-		"ALPHONE_TRUSTED_PROXIES":                  "10.0.0.0/8,192.168.0.0/16",
-		"ALPHONE_WEBHOOK_ALLOWED_HOSTS":            "127.0.0.1/32,n8n:5678",
-		"ALPHONE_WEBHOOK_PAYLOAD_AGE":              "240h",
-		"ALPHONE_DEV_GRAPHIQL":                     "1",
-		"ALPHONE_TENANT_MACHINE_GRACE":             "72h",
-		"ALPHONE_TENANTS_HELD":                     "8",
-		"ALPHONE_TENANTS_REFRESH":                  "30s",
-		"ALPHONE_CONTACT_MATCH_MAX":                "40",
-		"ALPHONE_SMTP_HOST":                        "mail.example.com",
-		"ALPHONE_SMTP_PORT":                        "2525",
-		"ALPHONE_SMTP_USERNAME":                    "crm",
-		"ALPHONE_SMTP_PASSWORD":                    "correct horse battery",
-		"ALPHONE_SMTP_FROM":                        "crm@example.com",
-		"ALPHONE_SMTP_TLS":                         "opportunistic",
-		"ALPHONE_PUBLIC_URL":                       "https://crm.example.com",
-		"ALPHONE_PRIVACY_URL":                      "https://example.com/legal/privacy",
-		"ALPHONE_TERMS_URL":                        "https://example.com/legal/terms",
-		"ALPHONE_MAIL_TEMPLATE_DIR":                "/srv/alphone/mail",
-		"ALPHONE_INVITE_TTL":                       "24h",
-		"ALPHONE_RESET_TTL":                        "30m",
-		"ALPHONE_RESET_ATTEMPTS":                   "5",
-		"ALPHONE_RESET_LINKS":                      "4",
-		"ALPHONE_RESET_COOLDOWN":                   "2m",
-		"ALPHONE_GRAPH_PAGE_SIZE":                  "25",
-		"ALPHONE_GRAPH_PAGE_CAP":                   "400",
-		"ALPHONE_GRAPH_OPERATIONS_PER_USER":        "12",
-		"ALPHONE_GRAPH_OPERATION_TIMEOUT":          "45s",
-		"ALPHONE_GRAPH_BODY_MAX_BYTES":             "524288",
-		"ALPHONE_GRAPH_UPLOAD_MAX_BYTES":           "3145728",
-		"ALPHONE_GRAPH_RETRY_AFTER":                "2s",
-		"ALPHONE_GRAPH_ANONYMOUS_MAX_BYTES":        "8192",
-		"ALPHONE_GRAPH_ANONYMOUS_PER_IP":           "3",
-		"ALPHONE_GRAPH_ANONYMOUS_CEILING":          "12",
-		"ALPHONE_GRAPH_ANONYMOUS_MAX_TOKENS":       "48",
-		"ALPHONE_GRAPH_ANONYMOUS_QUERY_MAX_BYTES":  "768",
-		"ALPHONE_GRAPH_ANONYMOUS_ANSWER_MAX_BYTES": "12288",
-		"ALPHONE_STREAMS_PER_USER":                 "4",
-		"ALPHONE_STREAM_LIFETIME":                  "3m",
-		"ALPHONE_TOAST_DURATION":                   "9s",
-		"ALPHONE_TOAST_ACTION_DURATION":            "14s",
-		"ALPHONE_DIALOG_WRITE_TIMEOUT":             "45s",
-		"ALPHONE_LIST_PAGE_SIZES":                  "5,15,30",
-		"ALPHONE_LIST_PAGE_SIZE":                   "15",
-		"ALPHONE_FORMAT_LOCALE":                    "de-DE",
-		"ALPHONE_PLUGIN_SCREENS_BUDGET":            "250ms",
-		"ALPHONE_PLUGIN_HOOK_TIMED_FIRINGS":        "40",
-		"ALPHONE_HTTP_READ_HEADER_TIMEOUT":         "5s",
-		"ALPHONE_HTTP_READ_TIMEOUT":                "20s",
-		"ALPHONE_HTTP_IDLE_TIMEOUT":                "90s",
-		"ALPHONE_SHUTDOWN_GRACE":                   "15s",
-		"ALPHONE_SHUTDOWN_CANCEL_GRACE":            "3s",
-		"ALPHONE_SHUTDOWN_STOP_GRACE":              "4s",
-		"ALPHONE_STORAGE_DRIVER":                   "s3",
-		"ALPHONE_STORAGE_MAX_BYTES":                "1048576",
-		"ALPHONE_STORAGE_CHUNK_BYTES":              "65536",
-		"ALPHONE_STORAGE_CLEANUP_TIMEOUT":          "3s",
-		"ALPHONE_STORAGE_SWEEP_INTERVAL":           "15m",
-		"ALPHONE_STORAGE_SWEEP_AGE":                "6h",
-		"ALPHONE_STORAGE_SWEEP_BATCH":              "250",
-		"ALPHONE_STORAGE_S3_ENDPOINT":              "https://files.example.com",
-		"ALPHONE_STORAGE_S3_REGION":                "garage",
-		"ALPHONE_STORAGE_S3_BUCKET":                "example-files",
-		"ALPHONE_STORAGE_S3_ACCESS_KEY_ID":         "GKexample",
-		"ALPHONE_STORAGE_S3_SECRET_ACCESS_KEY":     "example-secret",
-		"ALPHONE_STORAGE_S3_PATH_STYLE":            "true",
-		"ALPHONE_STORAGE_S3_CHECKSUM":              "when_required",
-		"ALPHONE_ENCRYPTION_KEY":                   currentEncryptionKey,
-		"ALPHONE_ENCRYPTION_PREVIOUS_KEYS":         olderEncryptionKey,
-	}
+	return maps.Clone(coreSettingValues)
+}
+
+// coreSettingValues holds one valid value for every core setting the server reads, the mail ones legal together.
+var coreSettingValues = map[string]string{
+	"ALPHONE_DATABASE_URL":                     "postgres://localhost:5433/alphone",
+	"ALPHONE_ADDR":                             "127.0.0.1:9000",
+	"ALPHONE_WEB_DIR":                          "/srv/alphone/web",
+	"ALPHONE_TRUSTED_PROXIES":                  "10.0.0.0/8,192.168.0.0/16",
+	"ALPHONE_WEBHOOK_ALLOWED_HOSTS":            "127.0.0.1/32,n8n:5678",
+	"ALPHONE_WEBHOOK_PAYLOAD_AGE":              "240h",
+	"ALPHONE_DEV_GRAPHIQL":                     "1",
+	"ALPHONE_TENANT_MACHINE_GRACE":             "72h",
+	"ALPHONE_TENANTS_HELD":                     "8",
+	"ALPHONE_TENANTS_REFRESH":                  "30s",
+	"ALPHONE_CONTACT_MATCH_MAX":                "40",
+	"ALPHONE_SMTP_HOST":                        "mail.example.com",
+	"ALPHONE_SMTP_PORT":                        "2525",
+	"ALPHONE_SMTP_USERNAME":                    "crm",
+	"ALPHONE_SMTP_PASSWORD":                    "correct horse battery",
+	"ALPHONE_SMTP_FROM":                        "crm@example.com",
+	"ALPHONE_SMTP_TLS":                         "opportunistic",
+	"ALPHONE_PUBLIC_URL":                       "https://crm.example.com",
+	"ALPHONE_PRIVACY_URL":                      "https://example.com/legal/privacy",
+	"ALPHONE_TERMS_URL":                        "https://example.com/legal/terms",
+	"ALPHONE_MAIL_TEMPLATE_DIR":                "/srv/alphone/mail",
+	"ALPHONE_INVITE_TTL":                       "24h",
+	"ALPHONE_INVITES_PER_INVITER":              "12",
+	"ALPHONE_INVITES_PER_TENANT":               "30",
+	"ALPHONE_INVITE_RESENDS_PER_INVITER":       "6",
+	"ALPHONE_INVITE_RESENDS_PER_TENANT":        "15",
+	"ALPHONE_INVITE_LIMIT_WINDOW":              "12h",
+	"ALPHONE_RESET_TTL":                        "30m",
+	"ALPHONE_RESET_ATTEMPTS":                   "5",
+	"ALPHONE_RESET_LINKS":                      "4",
+	"ALPHONE_RESET_COOLDOWN":                   "2m",
+	"ALPHONE_GRAPH_PAGE_SIZE":                  "25",
+	"ALPHONE_GRAPH_PAGE_CAP":                   "400",
+	"ALPHONE_GRAPH_OPERATIONS_PER_USER":        "12",
+	"ALPHONE_GRAPH_OPERATION_TIMEOUT":          "45s",
+	"ALPHONE_GRAPH_BODY_MAX_BYTES":             "524288",
+	"ALPHONE_GRAPH_UPLOAD_MAX_BYTES":           "3145728",
+	"ALPHONE_GRAPH_RETRY_AFTER":                "2s",
+	"ALPHONE_GRAPH_ANONYMOUS_MAX_BYTES":        "8192",
+	"ALPHONE_GRAPH_ANONYMOUS_PER_IP":           "3",
+	"ALPHONE_GRAPH_ANONYMOUS_CEILING":          "12",
+	"ALPHONE_GRAPH_ANONYMOUS_MAX_TOKENS":       "48",
+	"ALPHONE_GRAPH_ANONYMOUS_QUERY_MAX_BYTES":  "768",
+	"ALPHONE_GRAPH_ANONYMOUS_ANSWER_MAX_BYTES": "12288",
+	"ALPHONE_STREAMS_PER_USER":                 "4",
+	"ALPHONE_STREAM_LIFETIME":                  "3m",
+	"ALPHONE_TOAST_DURATION":                   "9s",
+	"ALPHONE_TOAST_ACTION_DURATION":            "14s",
+	"ALPHONE_DIALOG_WRITE_TIMEOUT":             "45s",
+	"ALPHONE_LIST_PAGE_SIZES":                  "5,15,30",
+	"ALPHONE_LIST_PAGE_SIZE":                   "15",
+	"ALPHONE_FORMAT_LOCALE":                    "de-DE",
+	"ALPHONE_PLUGIN_SCREENS_BUDGET":            "250ms",
+	"ALPHONE_PLUGIN_HOOK_TIMED_FIRINGS":        "40",
+	"ALPHONE_HTTP_READ_HEADER_TIMEOUT":         "5s",
+	"ALPHONE_HTTP_READ_TIMEOUT":                "20s",
+	"ALPHONE_HTTP_IDLE_TIMEOUT":                "90s",
+	"ALPHONE_SHUTDOWN_GRACE":                   "15s",
+	"ALPHONE_SHUTDOWN_CANCEL_GRACE":            "3s",
+	"ALPHONE_SHUTDOWN_STOP_GRACE":              "4s",
+	"ALPHONE_STORAGE_DRIVER":                   "s3",
+	"ALPHONE_STORAGE_MAX_BYTES":                "1048576",
+	"ALPHONE_STORAGE_CHUNK_BYTES":              "65536",
+	"ALPHONE_STORAGE_CLEANUP_TIMEOUT":          "3s",
+	"ALPHONE_STORAGE_SWEEP_INTERVAL":           "15m",
+	"ALPHONE_STORAGE_SWEEP_AGE":                "6h",
+	"ALPHONE_STORAGE_SWEEP_BATCH":              "250",
+	"ALPHONE_STORAGE_S3_ENDPOINT":              "https://files.example.com",
+	"ALPHONE_STORAGE_S3_REGION":                "garage",
+	"ALPHONE_STORAGE_S3_BUCKET":                "example-files",
+	"ALPHONE_STORAGE_S3_ACCESS_KEY_ID":         "GKexample",
+	"ALPHONE_STORAGE_S3_SECRET_ACCESS_KEY":     "example-secret",
+	"ALPHONE_STORAGE_S3_PATH_STYLE":            "true",
+	"ALPHONE_STORAGE_S3_CHECKSUM":              "when_required",
+	"ALPHONE_ENCRYPTION_KEY":                   currentEncryptionKey,
+	"ALPHONE_ENCRYPTION_PREVIOUS_KEYS":         olderEncryptionKey,
 }
 
 // settingsReadElsewhere names the example file settings that gonsole, a command or the Go tests read, not the server.
@@ -627,6 +636,29 @@ func TestTheExampleFileStatesTheCommandFallbacks(t *testing.T) {
 	}
 }
 
+func TestTheExampleFileStatesTheInvitationLimitDefaults(t *testing.T) {
+	t.Parallel()
+
+	exampleValues := exampleSettings(t)
+	defaults := map[string]string{
+		"ALPHONE_INVITES_PER_INVITER":        strconv.Itoa(defaultInvitesPerInviter),
+		"ALPHONE_INVITES_PER_TENANT":         strconv.Itoa(defaultInvitesPerTenant),
+		"ALPHONE_INVITE_RESENDS_PER_INVITER": strconv.Itoa(defaultInviteResendsPerInviter),
+		"ALPHONE_INVITE_RESENDS_PER_TENANT":  strconv.Itoa(defaultInviteResendsPerTenant),
+	}
+
+	for key, want := range defaults {
+		if exampleValues[key] != want {
+			t.Errorf("the example file states %s=%q, want the default %q", key, exampleValues[key], want)
+		}
+	}
+	window, err := time.ParseDuration(exampleValues["ALPHONE_INVITE_LIMIT_WINDOW"])
+	if err != nil || window != defaultInviteLimitWindow {
+		t.Errorf("the example file states ALPHONE_INVITE_LIMIT_WINDOW=%q, want the default %v",
+			exampleValues["ALPHONE_INVITE_LIMIT_WINDOW"], defaultInviteLimitWindow)
+	}
+}
+
 func TestABadEncryptionKeyIsNamedWithoutShowingIt(t *testing.T) {
 	t.Parallel()
 
@@ -738,6 +770,12 @@ func TestSettingRefusalsNameTheSettingAndTheReason(t *testing.T) {
 		"a match past a query row bound": {
 			"ALPHONE_CONTACT_MATCH_MAX", "2147483648", "must stand at or below 2147483647",
 		},
+		"invitations per inviter in words": {"ALPHONE_INVITES_PER_INVITER", "many", "must be a whole number"},
+		"no invitations per tenant":        {"ALPHONE_INVITES_PER_TENANT", "0", "must stand above zero"},
+		"resends per inviter in words":     {"ALPHONE_INVITE_RESENDS_PER_INVITER", "a few", "must be a whole number"},
+		"no resends per tenant":            {"ALPHONE_INVITE_RESENDS_PER_TENANT", "0", "must stand above zero"},
+		"a limit window in words":          {"ALPHONE_INVITE_LIMIT_WINDOW", "a day", "must be a duration like 30s"},
+		"no limit window":                  {"ALPHONE_INVITE_LIMIT_WINDOW", "0s", "must stand above zero"},
 	}
 	for testName, tt := range tests {
 		t.Run(testName, func(t *testing.T) {

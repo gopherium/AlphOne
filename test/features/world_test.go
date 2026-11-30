@@ -100,6 +100,8 @@ type world struct {
 	entryField   string
 	reader       *feedReader
 	down         *teardown
+
+	secondAdminSessionCookie string
 }
 
 // teardown holds what one world releases, once, when its scenario ends or else when its test does.

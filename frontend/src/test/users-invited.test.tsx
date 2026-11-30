@@ -335,6 +335,36 @@ test('says inside the resend why it failed in the words the reason names, the di
 	expect(screen.queryByText(/no account holds/)).not.toBeInTheDocument()
 })
 
+test('says inside the resend that the invitation limit is reached, the dialog open and no toast', async () => {
+	server.use(
+		graphql.mutation('ResendInvite', () =>
+			HttpResponse.json({
+				data: null,
+				errors: [
+					{
+						message: 'the invitation limit is reached, try again later',
+						extensions: {
+							code: 'RATE_LIMITED',
+							reason: 'invitation_limit_reached',
+							retryAfter: 172800,
+							meta: { retryAfter: 172800 },
+						},
+					},
+				],
+			}),
+		),
+	)
+	renderAt('/users')
+	const modal = await openResend()
+
+	await userEvent.click(modal.getByRole('button', { name: 'Resend invitation' }))
+
+	expect(await modal.findByText('The limit on invitations is reached for now. Try again later.')).toBeInTheDocument()
+	expect(screen.getByRole('dialog', { name: 'Resend invitation' })).toBeInTheDocument()
+	expect(document.querySelector('.godmin-toast')).toBeNull()
+	expect(screen.queryByText(/the invitation limit is reached/)).not.toBeInTheDocument()
+})
+
 test('says plainly inside the resend that it failed when the server names no reason, the dialog open', async () => {
 	server.use(
 		graphql.mutation('ResendInvite', () =>
