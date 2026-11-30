@@ -20,6 +20,7 @@ export function errorTemplates(): Record<string, string> {
 			DOMAIN,
 		),
 		rate_limited: __('Too many attempts. Wait %(retryAfter)s seconds and try again.', DOMAIN),
+		invitation_limit_reached: __('The limit on invitations is reached for now. Try again later.', DOMAIN),
 		scope_missing: __('This token does not reach %(scope)s.', DOMAIN),
 		capability_missing: __('Your role does not allow %(capability)s.', DOMAIN),
 		contact_name_required: __('A contact needs a name.', DOMAIN),

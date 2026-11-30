@@ -110,12 +110,22 @@ async function executeWrite<TData, TVariables>(
 }
 
 /**
- * Returns the plain error a refused account write fails with, carrying its reason as code.
+ * Returns the plain error a rejected account write fails with, carrying its reason as code.
  * @param reason - The stable reason the server named.
  * @returns The error.
  */
-function refusedWrite(reason: string): Error {
+function writeErrorOf(reason: string): Error {
 	return Object.assign(new Error('account write refused'), { code: reason })
+}
+
+/**
+ * Returns the error a rate limited account write fails with, carrying the reason as code when the server named one.
+ * @param reason - The stable reason the server named, if any.
+ * @returns The error.
+ */
+function rateLimitErrorOf(reason: string | undefined): RateLimitedError {
+	const error = new RateLimitedError('too many requests')
+	return reason === undefined ? error : Object.assign(error, { code: reason })
 }
 
 /**
@@ -124,9 +134,9 @@ function refusedWrite(reason: string): Error {
  * @returns A plain error carrying the reason the answer names, else one naming the status.
  */
 async function refusedRequest(response: Response): Promise<Error> {
-	const answer = (await response.json().catch(() => undefined)) as GraphResult<unknown> | null | undefined
-	const reason = answer?.errors?.[0]?.extensions?.reason
-	return reason ? refusedWrite(reason) : new Error(`graphql request failed with status ${response.status}`)
+	const body = (await response.json().catch(() => undefined)) as GraphResult<unknown> | null | undefined
+	const reason = body?.errors?.[0]?.extensions?.reason
+	return reason ? writeErrorOf(reason) : new Error(`graphql request failed with status ${response.status}`)
 }
 
 /**
@@ -294,12 +304,12 @@ function refuseAccountWrite<TData>(result: GraphResult<TData>): void {
 	if (code === 'UNAUTHENTICATED') {
 		throw new UnauthorizedError('session expired')
 	}
+	const error = firstError(result)
 	if (code === 'RATE_LIMITED') {
-		throw new RateLimitedError('too many requests')
+		throw rateLimitErrorOf(error?.extensions?.reason)
 	}
-	const first = result.errors?.[0]
-	if (first) {
-		refuseAccountReason(first)
+	if (error) {
+		refuseAccountReason(error)
 	}
 }
 
@@ -325,7 +335,7 @@ function refuseUnmappedReason(error: GraphError): void {
 		throw new ValidationError(error.message, { code: reason, meta })
 	}
 	if (reason !== undefined) {
-		throw refusedWrite(reason)
+		throw writeErrorOf(reason)
 	}
 }
 
