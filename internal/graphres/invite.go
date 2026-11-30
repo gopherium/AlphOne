@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/gopherium/gouncer"
 	"github.com/gopherium/gouncer/authkit"
@@ -25,18 +26,128 @@ func deliveredPayload() *model.InvitePayload {
 	return &model.InvitePayload{Delivered: true}
 }
 
+// errInvitationLimitReached rejects an invitation or a resend past one of its limits.
+var errInvitationLimitReached = errors.New("the invitation limit is reached, try again later")
+
+// invitationLimitError returns the rejection a call past an invitation or resend limit answers, with its wait.
+func invitationLimitError(retryAfter time.Duration) error {
+	seconds := int(retryAfter.Seconds())
+	return sdk.GraphError{
+		Code:       "RATE_LIMITED",
+		Reason:     "invitation_limit_reached",
+		Meta:       map[string]any{"retryAfter": seconds},
+		Extensions: map[string]any{"retryAfter": seconds},
+		Err:        errInvitationLimitReached,
+	}
+}
+
+// invitationLimitPair holds the per inviter and per tenant limiters one kind of call counts against.
+type invitationLimitPair struct {
+	callKind   string
+	perInviter AttemptLimiter
+	perTenant  AttemptLimiter
+}
+
+// invitationLimits returns the pair an invitation counts against.
+func (r *Resolver) invitationLimits() invitationLimitPair {
+	return invitationLimitPair{
+		callKind: "invitations", perInviter: r.InvitationLimiterPerInviter, perTenant: r.InvitationLimiterPerTenant,
+	}
+}
+
+// resendLimits returns the pair a resend counts against.
+func (r *Resolver) resendLimits() invitationLimitPair {
+	return invitationLimitPair{
+		callKind: "resends", perInviter: r.ResendLimiterPerInviter, perTenant: r.ResendLimiterPerTenant,
+	}
+}
+
+// invitationLimit is one limiter beside the key a call counts under and the name the log gives the limit.
+type invitationLimit struct {
+	limiter AttemptLimiter
+	key     string
+	name    string
+}
+
+// limitsOf returns the limits of the pair whose limiter is set, each beside the key the caller of ctx counts under.
+func (p invitationLimitPair) limitsOf(ctx context.Context) []invitationLimit {
+	var limits []invitationLimit
+	if p.perInviter != nil {
+		limits = append(limits, invitationLimit{
+			limiter: p.perInviter, key: authkit.IdentityFromContext(ctx).ID.String(), name: p.callKind + " per account",
+		})
+	}
+	if p.perTenant != nil {
+		limits = append(limits, invitationLimit{
+			limiter: p.perTenant, key: sdk.TenantOrDefault(ctx).String(), name: p.callKind + " per workspace",
+		})
+	}
+	return limits
+}
+
+// checkInvitationLimits rejects a call past a limit of the pair or else counts it on both, only while a mailer is set.
+func (m MutationResolvers) checkInvitationLimits(ctx context.Context, pair invitationLimitPair) error {
+	if m.root.Mailer == nil {
+		return nil
+	}
+	limits := pair.limitsOf(ctx)
+	m.root.invitationLimitsMu.Lock()
+	defer m.root.invitationLimitsMu.Unlock()
+	for _, limit := range limits {
+		if err := m.checkInvitationLimit(ctx, limit); err != nil {
+			return err
+		}
+	}
+	return countCallOnEveryLimit(limits)
+}
+
+// countCallOnEveryLimit counts one call against each of the limits.
+func countCallOnEveryLimit(limits []invitationLimit) error {
+	for _, limit := range limits {
+		if err := limit.limiter.RecordFailure(limit.key); err != nil {
+			return fmt.Errorf("counting the call against the %s limit: %w", limit.name, err)
+		}
+	}
+	return nil
+}
+
+// checkInvitationLimit rejects a call past one limit, logging which limit rejected it.
+func (m MutationResolvers) checkInvitationLimit(ctx context.Context, limit invitationLimit) error {
+	isAllowed, retryAfter, err := limit.limiter.Check(limit.key)
+	if err != nil {
+		return fmt.Errorf("checking the %s limit: %w", limit.name, err)
+	}
+	if isAllowed {
+		return nil
+	}
+	m.logInvitationLimit(ctx, limit.name)
+	return invitationLimitError(retryAfter)
+}
+
+// logInvitationLimit records the inviter of ctx and the limit that rejected its call, never the address.
+func (m MutationResolvers) logInvitationLimit(ctx context.Context, limitName string) {
+	if m.root.Logger == nil {
+		return
+	}
+	m.root.Logger.WarnContext(ctx, "invitation limit reached",
+		"inviter", authkit.IdentityFromContext(ctx).ID.String(), "limit", limitName)
+}
+
 // Invite creates an invited account under the role it names and delivers the activation link.
 func (m MutationResolvers) Invite(
-	ctx context.Context, email, name string, named *string,
+	ctx context.Context, email, name string, requestedRole *string,
 ) (*model.InvitePayload, error) {
-	stood := role.Member.String()
-	if named != nil {
-		stood = *named
+	roleName := role.Member.String()
+	if requestedRole != nil {
+		roleName = *requestedRole
 	}
-	if err := m.root.refuseGrant(authkit.IdentityFromContext(ctx).Role, stood); err != nil {
+	if err := m.root.refuseGrant(authkit.IdentityFromContext(ctx).Role, roleName); err != nil {
 		return nil, err
 	}
-	token, err := m.root.Onboarding.InviteInto(ctx, sdk.TenantOrDefault(ctx), email, name, stood)
+	if err := m.checkInvitationLimits(ctx, m.root.invitationLimits()); err != nil {
+		return nil, err
+	}
+	token, err := m.root.Onboarding.InviteInto(ctx, sdk.TenantOrDefault(ctx), email, name, roleName)
 	if errors.Is(err, gouncer.ErrEmailTaken) {
 		return m.resend(ctx, email)
 	}
@@ -48,6 +159,9 @@ func (m MutationResolvers) Invite(
 
 // ResendInvite replaces a pending account's activation link, answering every address the same way.
 func (m MutationResolvers) ResendInvite(ctx context.Context, email string) (*model.InvitePayload, error) {
+	if err := m.checkInvitationLimits(ctx, m.root.resendLimits()); err != nil {
+		return nil, err
+	}
 	return m.resend(ctx, email)
 }
 

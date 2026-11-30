@@ -92,7 +92,7 @@ func (p *placingInvites) placedIn(email string) uuid.UUID {
 func newInviteResolver(store *testkit.Store, mailer graphres.Mailer) *graphres.Resolver {
 	roles := stewardRoles()
 	invites := authkit.NewInvites(authkit.InvitesConfig{Store: store, ResetTokensLive: 3, Roles: roles})
-	held := &graphres.Resolver{
+	resolver := &graphres.Resolver{
 		Version:      "9.9.9",
 		Auth:         authkit.New(authkit.Config{Store: store, CookieName: "alphone_session"}),
 		Admin:        adminOver(store, roles),
@@ -106,9 +106,9 @@ func newInviteResolver(store *testkit.Store, mailer graphres.Mailer) *graphres.R
 		Roles:        roles,
 	}
 	if mailer != nil {
-		held.Mailer = mailer
+		resolver.Mailer = mailer
 	}
-	return held
+	return resolver
 }
 
 // invitePayload holds the answer shape of the invite and resend mutations.
