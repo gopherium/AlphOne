@@ -190,8 +190,47 @@ server, because a watcher on `:latest` applies it on its own.
 - `ALPHONE_DIALOG_WRITE_TIMEOUT` is new and defaults to 60s. A dialog
   that waits on a save now stops waiting after that long and counts the
   save as failed, where earlier releases waited for good. A value
-  AlphOne rejects stops `serve`, see
+  AlphOne rejects stops `serve` and `alphone check`, see
   [Lists, toasts and formats](/self-hosting/configuration/#lists-toasts-and-formats).
+- A webhook delivery that was sent or failed for good keeps its payload,
+  the event body it carried, for `ALPHONE_WEBHOOK_PAYLOAD_AGE`, 30 days
+  unless you set it. The first start after the update clears the payload
+  of every such delivery settled longer ago than that, and keeps the rest
+  of the delivery. To keep older payloads, set a longer age before you
+  update. A value AlphOne rejects stops `serve`, see
+  [Webhooks](/self-hosting/configuration/#webhooks).
+- The first start after the update builds an index over the webhook
+  deliveries before AlphOne listens. It takes longer the more deliveries
+  were sent or failed for good.
+- The email plugin now keeps mail for your contacts. The first start
+  creates its `plugin_email` schema with empty tables. Mail arrives only
+  through `alphone email:ingest` and the demo data, see
+  [Stored mail](/email/overview/). Once a workspace holds a mailbox, the
+  menu shows an **Email** row that opens its inbox, see
+  [Email](/guides/email/). Admins gain `email.manage_mailbox`,
+  `email.delete_messages` and `email.delete_files`, and API tokens gain
+  an `email` area. A token that holds every area, as one made without
+  `-scope` does, also reads the stored mail, and on an admin's account
+  it can delete mail too.
+- The email settings, `ALPHONE_PLUGIN_SCREENS_BUDGET` and
+  `ALPHONE_PLUGIN_HOOK_TIMED_FIRINGS` are new and optional. A value
+  AlphOne rejects, such as `ALPHONE_EMAIL_SYNC_WINDOW` above `720h`,
+  stops `serve` and `alphone check`, see
+  [Email plugin](/self-hosting/configuration/#email-plugin) and
+  [Plugin hooks](/self-hosting/configuration/#plugin-hooks). Earlier
+  releases ignore these settings, so after `docker compose pull alphone`
+  run `docker compose run --rm alphone check` before
+  `docker compose up -d alphone`.
+- The GraphQL API rejects a query that asks the same field with the same
+  arguments under two names, with the reason `repeated_field`. A program
+  that asks one field under two aliases needs to ask it once, see
+  [One name for each field](/reference/graphql-api/#one-name-for-each-field).
+- When the mail relay does not take an invitation, the server log now
+  names the invitee's address beside the relay's error.
+- A plugin route that panics now answers `500` with AlphOne's internal
+  error, where earlier releases closed the connection. The server log
+  gets one `plugin route panicked` line that names the plugin, see
+  [Behavior worth knowing](/self-hosting/configuration/#behavior-worth-knowing).
 - What's Up Docker before 9.1.0 rebuilds the container from the old
   container's settings. Those name no command, because older images had
   none, so the new version only lists the commands, exits 0 and
@@ -245,6 +284,15 @@ does not send it again. Its replies to such a person go out in `to`, where
 Meta expects a phone number, so do not answer those conversations on it. A
 page left open from the newer release cannot load a chat until it is
 reloaded.
+
+A release from before AlphOne kept mail also starts on a database the
+newer version migrated. Its email plugin does nothing, so the stored mail
+stays in the `plugin_email` schema with nothing to read it, and
+`email:ingest` is gone. A token that holds only the `email` area reaches
+nothing. The webhook payloads the newer release cleared do not come
+back. A page left open from the newer release can fail to read the admin
+settings and the mail, and can show an Email row whose inbox says
+**Mail could not be loaded.** until it is reloaded.
 
 If you ever roll a migration back by hand, know that the role each
 account holds is the thing most easily lost. It lives in a `role`
