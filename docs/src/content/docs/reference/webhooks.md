@@ -80,8 +80,9 @@ For anything more, refetch through the API with `data.id`.
 `subject`, and `text`. `contact_ids` lists every contact the mail is linked
 to, and `subject` is the subject as AlphOne keeps it. `text` is the mail's
 text cut at 16 KiB by default, and empty for an encrypted mail. It never
-carries HTML or attachments. No part of the API reads a stored mail, so
-`text` is all of the body a workflow receives, and each id in
+carries HTML or attachments. The whole mail reads through the API, see
+[Reading mail through the API](/email/overview/#reading-mail-through-the-api),
+and in the inbox of the admin, see [Email](/guides/email/). Each id in
 `contact_ids` reads through the `contact` query.
 - `whatsapp.message.received` carries `conversation_id`, `contact_id`,
 `contact_name`, `external_id`, and `text`.

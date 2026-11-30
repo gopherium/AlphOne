@@ -66,7 +66,8 @@ On a narrow screen the list keeps the **From** column alone, with the
 subject and its badges under the sender's name.
 
 A workspace that holds a mailbox but no mail yet shows **You're set up.
-No mail yet.**
+No mail yet.** When AlphOne cannot read the mail, the inbox shows **Mail
+could not be loaded.**
 
 ## In Spanish
 
@@ -88,3 +89,4 @@ of the English ones on this page.
 | Encrypted message | Mensaje cifrado |
 | No text could be read | No se ha podido leer el texto |
 | You're set up. No mail yet. | Todo listo. Todavía no hay correo. |
+| Mail could not be loaded. | No se ha podido cargar el correo. |

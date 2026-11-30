@@ -16,7 +16,8 @@ AlphOne does not connect to a mailbox. Mail reaches it in two ways:
 
 Every member of the workspace can read the stored mail back through the
 API and download its files, see
-[Reading mail through the API](#reading-mail-through-the-api). An admin
+[Reading mail through the API](#reading-mail-through-the-api), and list
+it in the inbox, see [Email](/guides/email/). An admin
 can delete a mail, a thread or the files of a mail to free space, see
 [Deleting mail and freeing space](#deleting-mail-and-freeing-space).
 
