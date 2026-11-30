@@ -42,6 +42,11 @@ also writes the typed GraphQL client your queries import, in
 `plugins/invoices/frontend/gql/`. `pnpm install` links your package into
 the app and records it in `pnpm-lock.yaml`.
 
+Write each key of `plugin.json` in lower case, as above, and only once.
+`make generate` stops on a key spelled in another case, such as `Name`,
+or written twice, and its error names the key. It also stops on text
+that is not valid UTF-8.
+
 Commit all of these with your plugin. CI fails when any of them is out
 of date. You never edit `frontend/package.json` or `codegen.ts` for
 your plugin.
@@ -1324,13 +1329,16 @@ nav: [{
 ```
 
 The SDK passes on a few icons from `@wordpress/icons`: `calendar`,
-`check`, `chevronLeft`, `chevronRight`, `close`, `comment`,
-`commentAuthorAvatar`, `inbox`, `institution`, `key`, `language`,
-`list`, `menu`, `moveTo`, `notAllowed`, `pencil`, `people`, `trash` and
-`upload`. The core rows carry `calendar` for Tasks,
-`commentAuthorAvatar` for Contacts, `people` for Users and `language`
-for Language. Fields carries `list`, Import carries `upload` and
-WhatsApp carries `comment`, and each empty list draws the icon of its
+`caution`, `check`, `chevronLeft`, `chevronRight`, `close`, `comment`,
+`commentAuthorAvatar`, `commentReplyLink`, `envelope`, `file`,
+`formatBold`, `formatItalic`, `formatListBullets`,
+`formatListNumbered`, `inbox`, `inlineImage`, `institution`, `key`,
+`language`, `link`, `list`, `lock`, `menu`, `moveTo`, `notAllowed`,
+`pencil`, `people`, `quote`, `trash` and `upload`. The core rows carry
+`calendar` for Tasks, `commentAuthorAvatar` for Contacts, `people` for
+Users and `language` for Language. Fields carries `list`, Import
+carries `upload`, WhatsApp carries `comment` and Email carries
+`envelope`, and each empty list draws the icon of its
 row. Rows that list like items, such as the WhatsApp conversations,
 each carry the same icon, so their labels line up under the sub menu
 title.
