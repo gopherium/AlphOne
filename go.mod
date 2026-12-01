@@ -24,7 +24,7 @@ require (
 	github.com/gopherium/framework/postgresblob v0.1.0
 	github.com/gopherium/gouncer v0.5.0
 	github.com/gopherium/gouncer/authkit v0.24.0
-	github.com/gopherium/gouncer/authkit/postgres v0.15.0
+	github.com/gopherium/gouncer/authkit/postgres v0.15.1
 	github.com/gopherium/gouncer/authkit/ratelimit v0.3.1
 	github.com/hashicorp/golang-lru/v2 v2.0.7
 	github.com/jackc/pgx/v5 v5.13.0
