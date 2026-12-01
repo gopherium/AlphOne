@@ -64,12 +64,12 @@ of your plugin's `frontend` folder, such as
   before first paint, so a sheet imported there would grow the first
   paint. A sheet imported by a screen loads with that screen's code.
 - Start every class you write with `alphone-plugin-` and your plugin's
-  id, such as `alphone-plugin-invoices-total`. The word `plugin` keeps
-  your classes apart from the admin's own. A sheet stays loaded for the
-  rest of the visit once a screen brought it in, so a class name two
-  plugins share would take both plugins' rules. When a rule has to reach
-  a class of the shared kit, start its selector with a class of your
-  own, such as
+  id, such as `alphone-plugin-invoices-total`. The admin's own classes
+  start with `alphone-` too, and the word `plugin` keeps yours apart
+  from them. A sheet stays loaded for the rest of the visit once a
+  screen brought it in, so a class name two plugins share would take
+  both plugins' rules. When a rule has to reach a class of the shared
+  kit, start its selector with a class of your own, such as
   `.alphone-plugin-invoices-list .dataviews-view-table__cell-content-wrapper`,
   so it reaches your screen alone.
 - Put the rules for a phone in one `@media` block at the end of the
