@@ -40,18 +40,19 @@ type RequiredFieldProps = Omit<FieldProps, 'value' | 'required' | 'customValidit
 	value: string
 	/** rejected is what the server said about the value the field holds, if anything. */
 	rejected: FieldProps['customValidity']
-	/** empty is the words the field shows under it while it holds nothing but spaces. */
-	empty: string
+	/** missingValueMessage is the words the field shows under it while it holds nothing but spaces. */
+	missingValueMessage: string
 }
 
 /**
  * Renders a field the form needs filled, its words under it once the reader leaves it or sends the form.
- * @param props - The value, what the server said about it, the words for an empty field and the field's own props.
+ * @param props - The value, what the server said about it, the words for a missing value and the field's own props.
  * @returns The field.
  */
-function RequiredField({ rejected, empty, ...field }: RequiredFieldProps) {
-	const blank = field.value.trim() === '' ? { type: 'invalid' as const, message: empty } : undefined
-	return <ValidatedInputControl {...field} required customValidity={rejected ?? blank} />
+function RequiredField({ rejected, missingValueMessage, ...fieldProps }: RequiredFieldProps) {
+	const missingValueValidity =
+		fieldProps.value.trim() === '' ? { type: 'invalid' as const, message: missingValueMessage } : undefined
+	return <ValidatedInputControl {...fieldProps} required customValidity={rejected ?? missingValueValidity} />
 }
 
 /**
@@ -125,18 +126,18 @@ function InvitationForm({
 	const queryClient = useQueryClient()
 	const toaster = useToaster()
 	const isUnmounted = useIsUnmounted()
-	const grantable = useSession()?.grantable ?? []
+	const grantableRoles = useSession()?.grantable ?? []
 	const [email, setEmail] = useState('')
 	const [name, setName] = useState('')
-	const [role, setRole] = useState(() => startingRole(grantable))
+	const [role, setRole] = useState(() => startingRole(grantableRoles))
 	const form = useRef<HTMLFormElement>(null)
 	const rejectedFields = { email: useRefusedField(form, email), name: useRefusedField(form, name) }
 	const inviteMutation = useMutation({
 		mutationFn: (input: NewInvite) => invite({ ...input, email: input.email.trim(), name: input.name.trim() }),
-		onError: (error, input) => {
-			const field = inviteBox(error)
+		onError: (error, sentInvite) => {
+			const fieldName = inviteBox(error)
 			const failure = inviteFailure(error)
-			if (field === undefined || !rejectedFields[field].refuse(failure, input[field])) {
+			if (fieldName === undefined || !rejectedFields[fieldName].refuse(failure, sentInvite[fieldName])) {
 				toaster.show(writeFailure(__('Could not send the invitation.', 'alphone'), failure))
 			}
 		},
@@ -170,7 +171,7 @@ function InvitationForm({
 				autoComplete="off"
 				value={email}
 				rejected={rejectedFields.email.validity}
-				empty={__('Please enter an email address.', 'alphone')}
+				missingValueMessage={__('Please enter an email address.', 'alphone')}
 				onChange={(event) => setEmail(event.target.value)}
 			/>
 			<RequiredField
@@ -178,10 +179,10 @@ function InvitationForm({
 				autoComplete="off"
 				value={name}
 				rejected={rejectedFields.name.validity}
-				empty={__('Please provide a name.', 'alphone')}
+				missingValueMessage={__('Please provide a name.', 'alphone')}
 				onChange={(event) => setName(event.target.value)}
 			/>
-			<RoleSelect grantable={grantable} value={role} onChange={setRole} roleLabels={roleLabels()} />
+			<RoleSelect grantable={grantableRoles} value={role} onChange={setRole} roleLabels={roleLabels()} />
 			<Button type="submit" loading={inviteMutation.isPending}>
 				{__('Send invitation', 'alphone')}
 			</Button>

@@ -30,8 +30,8 @@ import {
 } from './tokenFormat'
 import { apiTokenCreateMutation } from './tokenOperations'
 
-/** nameReason is the reason a mint fails for that is about its name. */
-const nameReason = 'token_name_required'
+/** nameRequiredReason is the reason a mint fails for that is about its name. */
+const nameRequiredReason = 'token_name_required'
 
 /** grants is the access a token may be granted in one area. */
 type Grants = Record<string, 'read' | 'write' | undefined>
@@ -120,7 +120,7 @@ export function NewTokenScreen() {
 	const [grants, setGrants] = useState<Grants>({})
 	const [lifetime, setLifetime] = useState(defaultLifetime)
 	const [secret, setSecret] = useState<string | null>(null)
-	const [mint, runMint] = useGraphMutation(apiTokenCreateMutation)
+	const [{ fetching: isMinting }, runMint] = useGraphMutation(apiTokenCreateMutation)
 	const form = useRef<HTMLFormElement>(null)
 	const refusedName = useRefusedField(form, name)
 	const areas = grantableAreas()
@@ -129,7 +129,7 @@ export function NewTokenScreen() {
 		const result = await runMint({ name, scopes, ttlDays: lifetimeDays(lifetime) })
 		if (result.data) {
 			setSecret(result.data.apiTokenCreate.secret)
-		} else if (graphExtensions(result.error).reason !== nameReason || !refusedName.refuse(result.error, name)) {
+		} else if (graphExtensions(result.error).reason !== nameRequiredReason || !refusedName.refuse(result.error, name)) {
 			toaster.show(writeFailure(__('Could not create the token.', 'alphone'), result.error))
 		}
 	}
@@ -198,8 +198,8 @@ export function NewTokenScreen() {
 				</label>
 				<Button
 					type="submit"
-					disabled={name.trim() === '' || scopes.length === 0 || mint.fetching}
-					loading={mint.fetching}
+					disabled={name.trim() === '' || scopes.length === 0 || isMinting}
+					loading={isMinting}
 				>
 					{__('Create token', 'alphone')}
 				</Button>
