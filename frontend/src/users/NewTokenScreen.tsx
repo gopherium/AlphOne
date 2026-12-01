@@ -12,15 +12,16 @@ import {
 	ValidatedInputControl,
 	__,
 	graphExtensions,
+	rejectionMessage,
 	sprintf,
 	useGraphMutation,
-	useRefusedField,
+	useRejectedField,
 	useToaster,
 	writeFailure,
 } from '@alphone/frontend-sdk'
-import type { TokenArea } from '@alphone/frontend-sdk'
+import type { GraphFailure, TokenArea } from '@alphone/frontend-sdk'
 import { Link } from '@tanstack/react-router'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 
 import {
 	defaultLifetime,
@@ -32,6 +33,15 @@ import { apiTokenCreateMutation } from './tokenOperations'
 
 /** nameRequiredReason is the reason a mint fails for that is about its name. */
 const nameRequiredReason = 'token_name_required'
+
+/**
+ * Returns the words a failed mint rejected the token name with.
+ * @param error - The failure the mint answered with.
+ * @returns The server's words, or an empty string when the failure is not about the name.
+ */
+function nameRejectionMessage(error: GraphFailure | undefined): string {
+	return graphExtensions(error).reason === nameRequiredReason ? rejectionMessage(error) : ''
+}
 
 /** grants is the access a token may be granted in one area. */
 type Grants = Record<string, 'read' | 'write' | undefined>
@@ -121,15 +131,15 @@ export function NewTokenScreen() {
 	const [lifetime, setLifetime] = useState(defaultLifetime)
 	const [secret, setSecret] = useState<string | null>(null)
 	const [{ fetching: isMinting }, runMint] = useGraphMutation(apiTokenCreateMutation)
-	const form = useRef<HTMLFormElement>(null)
-	const refusedName = useRefusedField(form, name)
+	const rejectedName = useRejectedField(name)
+	const { ref: nameFieldRef, validity: nameValidity } = rejectedName
 	const areas = grantableAreas()
 	const scopes = scopesOf(areas, grants)
 	const submit = async () => {
 		const result = await runMint({ name, scopes, ttlDays: lifetimeDays(lifetime) })
 		if (result.data) {
 			setSecret(result.data.apiTokenCreate.secret)
-		} else if (graphExtensions(result.error).reason !== nameRequiredReason || !refusedName.refuse(result.error, name)) {
+		} else if (!rejectedName.reject(nameRejectionMessage(result.error), name)) {
 			toaster.show(writeFailure(__('Could not create the token.', 'alphone'), result.error))
 		}
 	}
@@ -151,7 +161,6 @@ export function NewTokenScreen() {
 	return (
 		<PageScreen title={__('New token', 'alphone')} breadcrumbs={breadcrumbs} headingLevel={2}>
 			<form
-				ref={form}
 				className="godmin-form"
 				onSubmit={(event) => {
 					event.preventDefault()
@@ -159,9 +168,10 @@ export function NewTokenScreen() {
 				}}
 			>
 				<ValidatedInputControl
+					ref={nameFieldRef}
 					label={__('Name', 'alphone')}
 					value={name}
-					customValidity={refusedName.validity}
+					customValidity={nameValidity}
 					onChange={(event) => setName(event.target.value)}
 				/>
 				<Fieldset.Root>

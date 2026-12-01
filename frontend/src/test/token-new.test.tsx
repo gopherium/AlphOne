@@ -2,6 +2,7 @@
 
 import type { FrontendPlugin } from '@alphone/frontend-sdk'
 import { HttpResponse, graphql, server } from '@alphone/frontend-sdk/testing'
+import { getAnnouncement } from '@gopherium/godmin/testing'
 import { resetLocale } from '@gopherium/gottext/testing'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -329,6 +330,18 @@ test('says under the name what the server said about it, and takes it away as th
 	await userEvent.type(name, 's')
 
 	await waitFor(() => expect(screen.queryByText('A token needs a name.')).not.toBeInTheDocument())
+})
+
+test('says aloud what the server said about the name as the focus moves there', async () => {
+	configureAppErrorText()
+	server.use(graphql.mutation('ApiTokenCreate', () => HttpResponse.json(nameRefused)))
+	renderAt('/users/tokens/new')
+
+	await fillMintForm()
+	await userEvent.click(screen.getByRole('button', { name: 'Create token' }))
+
+	await waitFor(() => expect(getAnnouncement('assertive')).toContain('A token needs a name.'))
+	expect(screen.getByLabelText('Name')).toHaveFocus()
 })
 
 test('says in a toast what the server said about a name the reader changed while the mint was on its way', async () => {
