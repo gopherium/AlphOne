@@ -38,7 +38,7 @@ import { MANAGE_USERS, useSession } from './session'
 import type { Capability, Role, Session } from './session'
 
 export { HttpResponse, http, seedSession, server } from '@gopherium/react-auth/testing'
-export { setViewport } from '@gopherium/godmin/testing'
+export { getAnnouncement, setViewport } from '@gopherium/godmin/testing'
 export { resetLocaleData, setLocaleData } from '@wordpress/i18n'
 export { delay } from 'msw'
 

@@ -8,6 +8,7 @@ import { pipe, subscribe } from 'wonka'
 
 import { ValidationError, validationMessage } from '../errors'
 import { configureErrorText, createGraphClient, graphError, graphExtensions, reasonText, writeFailure } from '../graph'
+import { rejectionMessage } from '../index'
 import { HttpResponse, graphql, http, server } from '../testing'
 
 const versionQuery = gql`
@@ -578,6 +579,81 @@ test.each([
 	const result = await graph.client.query(versionQuery, {}).toPromise()
 
 	expect(writeFailure('Could not save it.', result.error)).toBe('Could not save it.')
+})
+
+test('gives the words of a VALIDATION answer as its rejection message', async () => {
+	respondWithError('Version', 'VALIDATION', 'the title must not be empty')
+	const { graph } = newClient()
+
+	const result = await graph.client.query(versionQuery, {}).toPromise()
+
+	expect(rejectionMessage(result.error)).toBe('the title must not be empty')
+})
+
+test('gives the words of a CONFLICT answer as its rejection message', async () => {
+	respondWithError('Version', 'CONFLICT', 'contact: identity already exists')
+	const { graph } = newClient()
+
+	const result = await graph.client.query(versionQuery, {}).toPromise()
+
+	expect(rejectionMessage(result.error)).toBe('contact: identity already exists')
+})
+
+test('gives the template words of the reason a VALIDATION answer names as its rejection message', async () => {
+	configureErrorText({
+		templates: () => ({ contact_name_required: 'Type a name for the contact.' }),
+		fallback: () => 'Something went wrong.',
+	})
+	server.use(
+		graphql.query('Version', () =>
+			HttpResponse.json({
+				data: null,
+				errors: [{
+					message: 'contact: empty name',
+					extensions: { code: 'VALIDATION', reason: 'contact_name_required' },
+				}],
+			})),
+	)
+	const { graph } = newClient()
+
+	const result = await graph.client.query(versionQuery, {}).toPromise()
+
+	expect(rejectionMessage(result.error)).toBe('Type a name for the contact.')
+})
+
+test('gives the message of a validation error a call threw as its rejection message', () => {
+	expect(rejectionMessage(new ValidationError('the title must not be empty'))).toBe('the title must not be empty')
+})
+
+/** Returns an answer carrying one graph error with the given message and extensions. */
+function graphErrorAnswer(message: string, extensions: Record<string, unknown>) {
+	return HttpResponse.json({ data: null, errors: [{ message, extensions }] })
+}
+
+/** Returns the error the Version query ends with once the server sends the given answer. */
+async function versionQueryError(answer: () => Response) {
+	server.use(graphql.query('Version', answer))
+	const { graph } = newClient()
+	return (await graph.client.query(versionQuery, {}).toPromise()).error
+}
+
+test.each([
+	{ failure: 'a plain error', error: () => Promise.resolve(new Error('stream ended')) },
+	{ failure: 'a network failure', error: () => versionQueryError(() => HttpResponse.error()) },
+	{
+		failure: 'an expired session',
+		error: () => versionQueryError(() => graphErrorAnswer('session expired', { code: 'UNAUTHENTICATED' })),
+	},
+	{
+		failure: 'a NOT_FOUND answer that names a reason',
+		error: () =>
+			versionQueryError(() => graphErrorAnswer('not for the reader', { code: 'NOT_FOUND', reason: 'named_reason' })),
+	},
+	{ failure: 'no failure', error: () => versionQueryError(() => HttpResponse.json({ data: { version: '9.9.9' } })) },
+])('gives no rejection message for $failure', async ({ error }) => {
+	configureErrorText({ templates: () => ({ named_reason: 'The words of the reason.' }), fallback: () => '' })
+
+	expect(rejectionMessage(await error())).toBe('')
 })
 
 test('fills a template from the numbers the answer carries, written in the format locale', async () => {

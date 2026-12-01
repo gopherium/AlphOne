@@ -164,13 +164,22 @@ function namesReason(error: unknown): error is CombinedError {
 }
 
 /**
+ * Returns the words a graph failure rejected a value with.
+ * @param failure - The failure a graph operation answered with, or what its call threw.
+ * @returns The server's words when it rejected the value, or an empty string for any other failure.
+ */
+export function rejectionMessage(failure: unknown): string {
+	return validationMessage(graphError(failure), '')
+}
+
+/**
  * Returns what a failed write says: what failed, then the server's words when it named a reason or rejected the values.
  * @param failureSummary - The sentence naming what failed.
  * @param error - The failure the write answered with.
  * @returns The words of the toast.
  */
 export function writeFailure(failureSummary: string, error: unknown): string {
-	const message = namesReason(error) ? spokenMessage(error) : validationMessage(graphError(error), '')
+	const message = namesReason(error) ? spokenMessage(error) : rejectionMessage(error)
 	return message === '' ? failureSummary : `${failureSummary} ${message}`
 }
 

@@ -183,6 +183,8 @@ export { channelName, configureChannelNames } from './channels'
 export { ValidationError, validationMessage } from './errors'
 export { useLastAnswer } from './lastAnswer'
 export { useRefusedField } from './refusedField'
+export { useRejectedField } from './rejectedField'
+export type { RejectedField, RejectedValidity } from './rejectedField'
 export { MANAGE_USERS, useSession } from './session'
 export { can } from '@gopherium/react-auth'
 export type { Capability, Role, Session } from './session'
@@ -194,6 +196,7 @@ export {
 	graphFetch,
 	graphKeysOf,
 	reasonText,
+	rejectionMessage,
 	writeFailure,
 } from './graph'
 export type { ErrorCopy, StoredReason } from './graph'
