@@ -1141,9 +1141,10 @@ render: ({ item }) => listDate(item.createdAt)
 A failed write shows in one of two places, and the reader's edits stay in
 the fields.
 
-A server message about one field goes under that field, and the focus moves
-there. `useRefusedField` holds the message and `ValidatedInputControl` shows
-it. It goes as the reader edits.
+A server message about one field goes under that field. `useRejectedField`
+holds the words, and the field, such as a `ValidatedInputControl`, takes the
+hook's `ref` and `validity`. The focus moves to the field, and a screen reader
+hears the words at once. The words go as the reader edits.
 
 Anything else goes in a toast. `writeFailure` returns what failed, then the
 server's words when it named a reason or rejected the values. A form in a
@@ -1151,32 +1152,85 @@ dialog that stays open shows it inside the dialog instead, as
 [Dialogs](#dialogs) says.
 
 ```tsx
-const form = useRef<HTMLFormElement>(null)
-const refusedName = useRefusedField(form, name)
+const rejectedName = useRejectedField(name)
+const { ref: nameFieldRef, validity: nameValidity } = rejectedName
 
 const save = async () => {
 	const result = await runSave({ name })
-	if (!result.data && !refusedName.refuse(result.error, name)) {
+	if (!result.data && !rejectedName.reject(rejectionMessage(result.error), name)) {
 		toaster.show(writeFailure(__('Could not save the invoice.', 'acme-billing'), result.error))
 	}
 }
 
-<form ref={form}>
+<form>
 	<ValidatedInputControl
+		ref={nameFieldRef}
 		label={__('Name', 'acme-billing')}
 		value={name}
-		customValidity={refusedName.validity}
+		customValidity={nameValidity}
 		onChange={(event) => setName(event.target.value)}
 	/>
 </form>
 ```
 
-`refuse` answers false when the failure has no words to show, or when the
-field no longer holds what was sent, so the toast covers those cases too.
+Take `ref` and `validity` out of the hook's result before you render, as the
+snippet does. The linter's React rules read `rejectedName.validity` next to
+`rejectedName.ref` as a ref read during render, and warn.
+
+`rejectionMessage` answers the server's words when it rejected the values, and
+an empty string for any other failure. It comes from `@alphone/frontend-sdk`,
+as the hook does.
+
+`reject` puts the words under the field and answers true. It answers false
+when there are no words, when the value changed since it was sent, or when the
+field is not on the page inside a form, so the toast covers those cases too. A
+field that never took the `ref` always gets false, so every message about it
+lands in the toast.
 
 A field holding a message blocks its form until the message goes. When another
-control changes what the server would answer, pass both to `useRefusedField`,
-such as `${channel}:${value}`, and hand `refuse` the same string.
+control changes what the server would answer, pass both to `useRejectedField`,
+such as `${channel}:${value}`, and hand `reject` the same string.
+
+The hook works inside a `FormDialog` too. In its `onSubmit`, answer
+`{ close: false }` when `reject` answers true, so the dialog stays open with
+the words under the field. Answer `{ error }` when it answers false, so the
+dialog says why inside, as [Dialogs](#dialogs) shows.
+
+To test that the words are spoken, send the form with `await userEvent.click`
+on the submit button, as a reader would. Then read what was spoken with
+`getAnnouncement('assertive')` from `@alphone/frontend-sdk/testing`, inside a
+`waitFor`. Check it with `toContain`, never `toBe`, because the announcer adds
+a no-break space to words it spoke the last time.
+
+```tsx
+import {
+	adminSession,
+	getAnnouncement,
+	graphql,
+	HttpResponse,
+	renderPluginAt,
+	server,
+} from '@alphone/frontend-sdk/testing'
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, test } from 'vitest'
+
+import { plugin } from '../index'
+
+const managing = { ...adminSession, capabilities: ['invoices.manage_invoices'] }
+
+const nameTooLongError = { message: 'That name is too long.', extensions: { code: 'VALIDATION' } }
+
+test('says aloud what the server said about the name', async () => {
+	server.use(graphql.mutation('SaveInvoice', () => HttpResponse.json({ errors: [nameTooLongError] })))
+	renderPluginAt(plugin, '/invoices/new', { session: managing })
+
+	await userEvent.type(await screen.findByLabelText('Name'), 'Maria Perez')
+	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+	await waitFor(() => expect(getAnnouncement('assertive')).toContain(nameTooLongError.message))
+})
+```
 
 A screen that reads again after a failed write passes what the read holds to
 `useLastAnswer`, so a read that fails too leaves the form and its edits on
@@ -1501,7 +1555,7 @@ last one is a convention a reviewer will hold you to.
 | Draw an empty list with `EmptyState` | `ListEmpty` | source invariant |
 | Leave a table outside the scrolling region | Wrap it in `godmin-table-scroll` | source invariant |
 | Let a screen spill sideways on a phone | Keep it inside the canvas | end to end fit sweep |
-| Put failure copy in a plain `Text` | `ErrorNotice` for a failed load, `useRefusedField` for a message about one field, the dialog itself for a failure in a dialog that stays open, a toast for any other failed write | screen tests assert the alert role, the field's description, the dialog's words or the toast |
+| Put failure copy in a plain `Text` | `ErrorNotice` for a failed load, `useRejectedField` for a message about one field, the dialog itself for a failure in a dialog that stays open, a toast for any other failed write | screen tests assert the alert role, the field's description, the dialog's words or the toast |
 | Cap the page width yourself | Let the page span the canvas | end to end geometry test |
 | Hand roll a load more button | `LoadMore` | convention |
 
