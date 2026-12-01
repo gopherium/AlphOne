@@ -23,18 +23,19 @@ import {
 	graphError,
 	sprintf,
 	graphExtensions,
+	rejectionMessage,
 	trash,
 	useConnection,
 	useGraph,
 	useGraphMutation,
-	useRefusedField,
+	useRejectedField,
 	useToaster,
 	writeFailure,
 } from '@alphone/frontend-sdk'
-import type { ConnectionResult, DialogAnswer, GraphFailure } from '@alphone/frontend-sdk'
+import type { ConnectionResult, DialogAnswer, GraphFailure, RejectedField } from '@alphone/frontend-sdk'
 import { getRouteApi } from '@tanstack/react-router'
-import { useId, useRef, useState } from 'react'
-import type { ComponentProps, ReactNode, RefObject } from 'react'
+import { useId, useState } from 'react'
+import type { ReactNode } from 'react'
 
 import { ContactTasks } from '../tasks/ContactTasks'
 import type { ListedTask } from '../tasks/TaskList'
@@ -133,11 +134,10 @@ function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: Conn
 	const identitiesHeadingId = useId()
 	const addIdentityFormId = useId()
 	const nameFormId = useId()
-	const form = useRef<HTMLFormElement>(null)
 	const [draft, setDraft] = useState<string | null>(null)
 	const [{ fetching: isRenaming }, runRename] = useGraphMutation(renameContactMutation)
 	const name = draft ?? contact.name
-	const refusedName = useRefusedField(form, name)
+	const rejectedName = useRejectedField(name)
 	const isNameChanged = draft !== null && draft !== contact.name
 	const isNameBlank = name.trim() === ''
 	const submitRename = async () => {
@@ -146,7 +146,7 @@ function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: Conn
 			setDraft(null)
 			toaster.show(__('Name updated.', 'alphone'))
 			refreshContact()
-		} else if (!refusedName.refuse(result.error, name)) {
+		} else if (!rejectedName.reject(rejectionMessage(result.error), name)) {
 			toaster.show(writeFailure(__('Could not save the contact.', 'alphone'), result.error))
 		}
 	}
@@ -171,10 +171,9 @@ function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: Conn
 				<>
 					<NameForm
 						id={nameFormId}
-						form={form}
 						name={name}
 						isSaving={isRenaming}
-						validity={refusedName.validity}
+						rejectedName={rejectedName}
 						onEdit={(editedName) => setDraft(editedName === contact.name ? null : editedName)}
 						onSubmit={() => void submitRename()}
 					/>
@@ -389,9 +388,9 @@ function AddIdentityForm({ contact, id }: { contact: ContactDetail; id: string }
 	const [identifier, setIdentifier] = useState('')
 	const [label, setLabel] = useState('')
 	const [{ fetching: isAdding }, runAdd] = useGraphMutation(addContactIdentityMutation)
-	const form = useRef<HTMLFormElement>(null)
 	const identityKey = `${channel}:${identifier}`
-	const refusedValue = useRefusedField(form, identityKey)
+	const rejectedIdentifier = useRejectedField(identityKey)
+	const { ref: identifierFieldRef, validity: identifierValidity } = rejectedIdentifier
 	const channels = channelItems()
 	const submitIdentity = async () => {
 		const result = await runAdd({
@@ -407,7 +406,7 @@ function AddIdentityForm({ contact, id }: { contact: ContactDetail; id: string }
 		}
 		const failure = identityError(result.error)
 		const isChannelReason = channelReasons.includes(graphExtensions(result.error).reason)
-		if (isChannelReason || !refusedValue.refuse(failure, identityKey)) {
+		if (isChannelReason || !rejectedIdentifier.reject(rejectionMessage(failure), identityKey)) {
 			toaster.show(writeFailure(__('Could not add the identity.', 'alphone'), failure))
 		}
 	}
@@ -415,7 +414,6 @@ function AddIdentityForm({ contact, id }: { contact: ContactDetail; id: string }
 	return (
 		<form
 			id={id}
-			ref={form}
 			className="godmin-form godmin-form--inline"
 			onSubmit={(event) => {
 				event.preventDefault()
@@ -430,9 +428,10 @@ function AddIdentityForm({ contact, id }: { contact: ContactDetail; id: string }
 					onValueChange={(item) => setChannel(channelItemOf(item).value)}
 				/>
 				<ValidatedInputControl
+					ref={identifierFieldRef}
 					label={__('Value', 'alphone')}
 					value={identifier}
-					customValidity={refusedValue.validity}
+					customValidity={identifierValidity}
 					onChange={(event) => setIdentifier(event.target.value)}
 				/>
 				<InputControl
@@ -454,29 +453,26 @@ function AddIdentityForm({ contact, id }: { contact: ContactDetail; id: string }
 
 /**
  * Renders the name field in the form the page's Save button submits.
- * @param props - The form's id and element, the name shown, whether it is saving, its validity and the two callbacks.
+ * @param props - The form's id, the name shown, whether it is saving, the hook result and the two callbacks.
  * @returns The name form.
  */
 function NameForm({
 	id,
-	form,
 	name,
 	isSaving,
-	validity,
+	rejectedName: { ref, validity },
 	onEdit,
 	onSubmit,
 }: {
 	id: string
-	form: RefObject<HTMLFormElement | null>
 	name: string
 	isSaving: boolean
-	validity: ComponentProps<typeof ValidatedInputControl>['customValidity']
+	rejectedName: RejectedField
 	onEdit: (name: string) => void
 	onSubmit: () => void
 }) {
 	return (
 		<form
-			ref={form}
 			id={id}
 			className="godmin-form"
 			onSubmit={(event) => {
@@ -485,6 +481,7 @@ function NameForm({
 			}}
 		>
 			<ValidatedInputControl
+				ref={ref}
 				label={__('Name', 'alphone')}
 				value={name}
 				readOnly={isSaving}

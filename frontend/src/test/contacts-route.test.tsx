@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { HttpResponse, graphql, server, textClasses } from '@alphone/frontend-sdk/testing'
+import { getAnnouncement } from '@gopherium/godmin/testing'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { resetLocaleData, setLocaleData } from '@wordpress/i18n'
@@ -149,6 +150,25 @@ test('reports invalid contact details on create', async () => {
 	await userEvent.type(name, 'Y')
 
 	await waitFor(() => expect(screen.queryByText('name is required')).not.toBeInTheDocument())
+})
+
+test('says aloud what the server said about a new contact name as the focus moves there', async () => {
+	server.use(
+		graphql.mutation('CreateContact', () =>
+			HttpResponse.json({
+				data: null,
+				errors: [{ message: 'name is required', extensions: { code: 'VALIDATION' } }],
+			}),
+		),
+	)
+	renderAt('/contacts/new')
+
+	const name = await screen.findByLabelText('Name')
+	await userEvent.type(name, 'Maria Perez')
+	await userEvent.click(screen.getByRole('button', { name: 'Create contact' }))
+
+	await waitFor(() => expect(getAnnouncement('assertive')).toContain('name is required'))
+	expect(name).toHaveFocus()
 })
 
 test('says in a toast that the contact could not be created when the failure is about no field', async () => {
@@ -585,6 +605,15 @@ test('reports invalid contact details on rename', async () => {
 	expect(name).toHaveAccessibleDescription('invalid contact details')
 	expect(name).toHaveFocus()
 	expect(document.querySelector('.godmin-toast')).toBeNull()
+})
+
+test('says aloud what the server said about a renamed contact as the focus moves there', async () => {
+	server.use(graphql.mutation('RenameContact', () => HttpResponse.json(refusedRename)))
+
+	const name = await saveEditedName()
+
+	await waitFor(() => expect(getAnnouncement('assertive')).toContain('invalid contact details'))
+	expect(name).toHaveFocus()
 })
 
 test('takes the message about a name away as the reader edits it', async () => {
