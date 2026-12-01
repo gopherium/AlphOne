@@ -28,11 +28,11 @@ export interface CreatedContact {
 export function NewContactScreen({
 	onCreated,
 }: {
-	onCreated: (created: CreatedContact) => void
+	onCreated: (contact: CreatedContact) => void
 }) {
 	const toaster = useToaster()
 	const [name, setName] = useState('')
-	const [create, runCreate] = useGraphMutation(createContactMutation)
+	const [{ fetching: isCreating }, runCreate] = useGraphMutation(createContactMutation)
 	const form = useRef<HTMLFormElement>(null)
 	const refusedName = useRefusedField(form, name)
 	const submit = async () => {
@@ -64,8 +64,8 @@ export function NewContactScreen({
 					/>
 					<Button
 						type="submit"
-						disabled={name.trim() === '' || create.fetching}
-						loading={create.fetching}
+						disabled={name.trim() === '' || isCreating}
+						loading={isCreating}
 					>
 						{__('Create contact', 'alphone')}
 					</Button>

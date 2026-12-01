@@ -128,24 +128,24 @@ function UnloadedContact({ children }: { children: ReactNode }) {
  * @returns The contact's page.
  */
 function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: ConnectionResult<ListedTask> }) {
-	const settled = useContactRefresh()
+	const refreshContact = useContactRefresh()
 	const toaster = useToaster()
-	const identitiesHeading = useId()
-	const addIdentityForm = useId()
-	const nameForm = useId()
+	const identitiesHeadingId = useId()
+	const addIdentityFormId = useId()
+	const nameFormId = useId()
 	const form = useRef<HTMLFormElement>(null)
 	const [draft, setDraft] = useState<string | null>(null)
-	const [rename, runRename] = useGraphMutation(renameContactMutation)
+	const [{ fetching: isRenaming }, runRename] = useGraphMutation(renameContactMutation)
 	const name = draft ?? contact.name
 	const refusedName = useRefusedField(form, name)
-	const changed = draft !== null && draft !== contact.name
-	const blank = name.trim() === ''
+	const isNameChanged = draft !== null && draft !== contact.name
+	const isNameBlank = name.trim() === ''
 	const submitRename = async () => {
 		const result = await runRename({ id: contact.id, name })
 		if (result.data) {
 			setDraft(null)
 			toaster.show(__('Name updated.', 'alphone'))
-			settled()
+			refreshContact()
 		} else if (!refusedName.refuse(result.error, name)) {
 			toaster.show(writeFailure(__('Could not save the contact.', 'alphone'), result.error))
 		}
@@ -153,16 +153,16 @@ function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: Conn
 
 	return (
 		<PageScreen
-			title={blank ? __('Contact', 'alphone') : name}
+			title={isNameBlank ? __('Contact', 'alphone') : name}
 			headingLevel={2}
 			breadcrumbs={<ContactBreadcrumbs />}
 			actions={
 				<Button
 					type="submit"
-					form={nameForm}
+					form={nameFormId}
 					size="compact"
-					disabled={!changed || blank || rename.fetching}
-					loading={rename.fetching}
+					disabled={!isNameChanged || isNameBlank || isRenaming}
+					loading={isRenaming}
 				>
 					{__('Save', 'alphone')}
 				</Button>
@@ -170,17 +170,17 @@ function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: Conn
 			aside={
 				<>
 					<NameForm
-						id={nameForm}
+						id={nameFormId}
 						form={form}
 						name={name}
-						saving={rename.fetching}
+						isSaving={isRenaming}
 						validity={refusedName.validity}
-						onEdit={(edited) => setDraft(edited === contact.name ? null : edited)}
+						onEdit={(editedName) => setDraft(editedName === contact.name ? null : editedName)}
 						onSubmit={() => void submitRename()}
 					/>
-					<SectionTitle id={identitiesHeading}>{__('Identities', 'alphone')}</SectionTitle>
-					<IdentityList contact={contact} labelledBy={identitiesHeading} addFormId={addIdentityForm} />
-					<AddIdentityForm contact={contact} id={addIdentityForm} />
+					<SectionTitle id={identitiesHeadingId}>{__('Identities', 'alphone')}</SectionTitle>
+					<IdentityList contact={contact} labelledBy={identitiesHeadingId} addFormId={addIdentityFormId} />
+					<AddIdentityForm contact={contact} id={addIdentityFormId} />
 					<Text className="alphone-contacts__created">
 						{sprintf(__('Created %(date)s', 'alphone'), { date: formatDate(contact.createdAt) })}
 					</Text>
@@ -191,7 +191,7 @@ function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: Conn
 			<ContactTasks contactId={contact.id} tasks={tasks} />
 			<ContactPanels contactId={contact.id} panels={contactPanels} />
 			<UnsavedChangesDialog
-				when={changed}
+				when={isNameChanged}
 				title={__('Discard changes?', 'alphone')}
 				description={__('The name is not saved.', 'alphone')}
 				discardLabel={__('Discard', 'alphone')}
@@ -346,7 +346,7 @@ function RemoveIdentityDialog({
 	onClose: () => void
 }) {
 	const graph = useGraph()
-	const settled = useContactRefresh()
+	const refreshContact = useContactRefresh()
 	const toaster = useToaster()
 	const remove = async (signal: AbortSignal): Promise<DialogAnswer | undefined> => {
 		const result = await dialogWrite(
@@ -360,7 +360,7 @@ function RemoveIdentityDialog({
 		}
 		onRemoved()
 		toaster.show(__('Identity removed.', 'alphone'))
-		settled()
+		refreshContact()
 		return undefined
 	}
 
@@ -383,15 +383,15 @@ function RemoveIdentityDialog({
  * @returns The add identity form.
  */
 function AddIdentityForm({ contact, id }: { contact: ContactDetail; id: string }) {
-	const settled = useContactRefresh()
+	const refreshContact = useContactRefresh()
 	const toaster = useToaster()
 	const [channel, setChannel] = useState('email')
 	const [identifier, setIdentifier] = useState('')
 	const [label, setLabel] = useState('')
-	const [add, runAdd] = useGraphMutation(addContactIdentityMutation)
+	const [{ fetching: isAdding }, runAdd] = useGraphMutation(addContactIdentityMutation)
 	const form = useRef<HTMLFormElement>(null)
-	const identity = `${channel}:${identifier}`
-	const refusedValue = useRefusedField(form, identity)
+	const identityKey = `${channel}:${identifier}`
+	const refusedValue = useRefusedField(form, identityKey)
 	const channels = channelItems()
 	const submitIdentity = async () => {
 		const result = await runAdd({
@@ -402,12 +402,12 @@ function AddIdentityForm({ contact, id }: { contact: ContactDetail; id: string }
 			setIdentifier('')
 			setLabel('')
 			toaster.show(__('Identity added.', 'alphone'))
-			settled()
+			refreshContact()
 			return
 		}
 		const failure = identityError(result.error)
-		const aboutChannel = channelReasons.includes(graphExtensions(result.error).reason)
-		if (aboutChannel || !refusedValue.refuse(failure, identity)) {
+		const isChannelReason = channelReasons.includes(graphExtensions(result.error).reason)
+		if (isChannelReason || !refusedValue.refuse(failure, identityKey)) {
 			toaster.show(writeFailure(__('Could not add the identity.', 'alphone'), failure))
 		}
 	}
@@ -442,8 +442,8 @@ function AddIdentityForm({ contact, id }: { contact: ContactDetail; id: string }
 				/>
 				<Button
 					type="submit"
-					disabled={identifier.trim() === '' || add.fetching}
-					loading={add.fetching}
+					disabled={identifier.trim() === '' || isAdding}
+					loading={isAdding}
 				>
 					{__('Add identity', 'alphone')}
 				</Button>
@@ -461,7 +461,7 @@ function NameForm({
 	id,
 	form,
 	name,
-	saving,
+	isSaving,
 	validity,
 	onEdit,
 	onSubmit,
@@ -469,7 +469,7 @@ function NameForm({
 	id: string
 	form: RefObject<HTMLFormElement | null>
 	name: string
-	saving: boolean
+	isSaving: boolean
 	validity: ComponentProps<typeof ValidatedInputControl>['customValidity']
 	onEdit: (name: string) => void
 	onSubmit: () => void
@@ -487,7 +487,7 @@ function NameForm({
 			<ValidatedInputControl
 				label={__('Name', 'alphone')}
 				value={name}
-				readOnly={saving}
+				readOnly={isSaving}
 				customValidity={validity}
 				onChange={(event) => onEdit(event.target.value)}
 			/>
