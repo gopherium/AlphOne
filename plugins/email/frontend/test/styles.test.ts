@@ -87,10 +87,10 @@ test('draws the subject line of the cell in the normal foreground past the sende
 })
 
 test('keeps a subject 4em wide beside its marks and no wider than its words, so the marks drop under it first', () => {
-	const line = '.alphone-plugin-email-inbox__cell > .alphone-plugin-email-inbox__line'
-	const subject = `${line} > .alphone-plugin-email-inbox__text`
+	const subjectSelector =
+		'.alphone-plugin-email-inbox__cell > .alphone-plugin-email-inbox__line > .alphone-plugin-email-inbox__text'
 
-	expect(declarations(subject)).toEqual({ flex: '1 1 4em', 'max-inline-size': 'max-content' })
+	expect(declarations(subjectSelector)).toEqual({ flex: '1 1 4em', 'max-inline-size': 'max-content' })
 })
 
 test('sets a line and the marks beside it in a row capped at the same width', () => {
