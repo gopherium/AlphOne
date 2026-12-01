@@ -173,6 +173,13 @@ test('names the list region after the inbox', async () => {
 	expect(await screen.findByRole('region', { name: 'Inbox' }, settled)).toBeInTheDocument()
 })
 
+test('draws the inbox inside the root class its sheet reaches the shared table through', async () => {
+	openInbox()
+
+	const inboxRegion = await screen.findByRole('region', { name: 'Inbox' }, settled)
+	expect(inboxRegion.closest('.alphone-plugin-email-inbox')).not.toBeNull()
+})
+
 test('holds only the view options in the row above the list, since the server serves no search', async () => {
 	openInbox()
 
