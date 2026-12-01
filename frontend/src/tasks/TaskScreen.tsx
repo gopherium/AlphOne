@@ -117,15 +117,15 @@ function TaskForm({ task }: { task: DetailedTask }) {
 	const [dueOn, setDueOn] = useState(task.dueOn)
 	const [time, setTime] = useState(task.dueTime ?? '')
 	const [priority, setPriority] = useState(task.priority)
-	const [save, runSave] = useGraphMutation(updateTaskMutation)
-	const [toggle, runToggle] = useGraphMutation(updateTaskMutation)
+	const [{ fetching: isSaving }, runSave] = useGraphMutation(updateTaskMutation)
+	const [{ fetching: isToggling }, runToggle] = useGraphMutation(updateTaskMutation)
 	const refusedTitle = useRefusedField(form, title)
-	const status = task.status === 'done' ? 'open' : 'done'
-	const settled = (message: string) => {
+	const nextStatus = task.status === 'done' ? 'open' : 'done'
+	const showToastAndRefetch = (message: string) => {
 		toaster.show(message)
 		graph.refetch(taskOperations)
 	}
-	const failed = (error: unknown) => {
+	const showSaveFailure = (error: unknown) => {
 		toaster.show(writeFailure(__('Could not save the task.', 'alphone'), error))
 	}
 	const submitSave = async () => {
@@ -134,17 +134,17 @@ function TaskForm({ task }: { task: DetailedTask }) {
 			input: { title, dueOn, ...timeChange(time, task.dueTime), priority },
 		})
 		if (result.data) {
-			settled(__('Task saved.', 'alphone'))
+			showToastAndRefetch(__('Task saved.', 'alphone'))
 		} else if (graphExtensions(result.error).reason !== titleRequired || !refusedTitle.refuse(result.error, title)) {
-			failed(result.error)
+			showSaveFailure(result.error)
 		}
 	}
 	const submitToggle = async () => {
-		const result = await runToggle({ id: task.id, input: { status } })
+		const result = await runToggle({ id: task.id, input: { status: nextStatus } })
 		if (result.data) {
-			settled(statusMessage(status))
+			showToastAndRefetch(statusMessage(nextStatus))
 		} else {
-			failed(result.error)
+			showSaveFailure(result.error)
 		}
 	}
 
@@ -179,14 +179,14 @@ function TaskForm({ task }: { task: DetailedTask }) {
 			<div className="alphone-tasks__actions">
 				<Button
 					type="submit"
-					disabled={title.trim() === '' || !isValidDate(dueOn) || save.fetching}
-					loading={save.fetching}
+					disabled={title.trim() === '' || !isValidDate(dueOn) || isSaving}
+					loading={isSaving}
 				>
 					{__('Save', 'alphone')}
 				</Button>
 				<Button
 					variant="outline"
-					loading={toggle.fetching}
+					loading={isToggling}
 					onClick={() => void submitToggle()}
 				>
 					{task.status === 'done' ? __('Reopen', 'alphone') : __('Complete', 'alphone')}
