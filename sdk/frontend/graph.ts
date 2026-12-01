@@ -164,14 +164,14 @@ function namesReason(error: unknown): error is CombinedError {
 }
 
 /**
- * Returns what a failed write says: what failed, then the server's words when it named a reason or refused the values.
- * @param failed - The sentence naming what failed.
+ * Returns what a failed write says: what failed, then the server's words when it named a reason or rejected the values.
+ * @param failureSummary - The sentence naming what failed.
  * @param error - The failure the write answered with.
  * @returns The words of the toast.
  */
-export function writeFailure(failed: string, error: unknown): string {
-	const words = namesReason(error) ? spokenMessage(error) : validationMessage(graphError(error), '')
-	return words === '' ? failed : `${failed} ${words}`
+export function writeFailure(failureSummary: string, error: unknown): string {
+	const message = namesReason(error) ? spokenMessage(error) : validationMessage(graphError(error), '')
+	return message === '' ? failureSummary : `${failureSummary} ${message}`
 }
 
 /**
