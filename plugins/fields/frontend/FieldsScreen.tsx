@@ -20,12 +20,13 @@ import {
 	formatNumber,
 	keyFromLabel,
 	list,
+	rejectionMessage,
 	sprintf,
 	useGraph,
 	useGraphMutation,
 	useGraphQuery,
 	useLastAnswer,
-	useRefusedField,
+	useRejectedField,
 	useToaster,
 	writeFailure,
 } from '@alphone/frontend-sdk'
@@ -656,8 +657,8 @@ function AddFieldForm({ knownNames, onAnswered }: { knownNames: KnownNames; onAn
 	const [rejectedNames, setRejectedNames] = useState<readonly string[]>([])
 	const kinds = kindItems()
 	const [{ fetching: isDefining }, define] = useGraphMutation(defineFieldMutation)
-	const form = useRef<HTMLFormElement>(null)
-	const refusedLabel = useRefusedField(form, label)
+	const rejectedLabel = useRejectedField(label)
+	const { ref: labelFieldRef, validity: labelValidity } = rejectedLabel
 	const isRepeater = kind === 'REPEATER'
 	const submit = async () => {
 		const isLabelTaken = labelHeld(label, knownNames.live)
@@ -681,14 +682,13 @@ function AddFieldForm({ knownNames, onAnswered }: { knownNames: KnownNames; onAn
 		if (RACED.has(reason)) {
 			setRejectedNames((names) => [...names, name])
 		}
-		if (!aboutFormLabel(reason, isRepeater) || !refusedLabel.refuse(result.error, label)) {
+		if (!aboutFormLabel(reason, isRepeater) || !rejectedLabel.reject(rejectionMessage(result.error), label)) {
 			toaster.show(writeFailure(__('Could not add the field.', 'alphone-fields'), result.error))
 		}
 	}
 
 	return (
 		<form
-			ref={form}
 			className="godmin-form godmin-form--inline"
 			onSubmit={(event) => {
 				event.preventDefault()
@@ -701,10 +701,11 @@ function AddFieldForm({ knownNames, onAnswered }: { knownNames: KnownNames; onAn
 			<div className="godmin-form__row">
 				<div className="godmin-form__grow">
 					<ValidatedInputControl
+						ref={labelFieldRef}
 						label={__('Label', 'alphone-fields')}
 						autoComplete="off"
 						value={label}
-						customValidity={refusedLabel.validity}
+						customValidity={labelValidity}
 						onChange={(event) => {
 							setLabel(event.target.value)
 							setIsLabelTakenNoticeShown(false)
