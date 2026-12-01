@@ -11,23 +11,19 @@ import {
 	Text,
 	ValidatedInputControl,
 	__,
-	graphExtensions,
 	useGraph,
 	useGraphMutation,
 	useGraphQuery,
-	useRefusedField,
+	useRejectedField,
 	useToaster,
 	writeFailure,
 } from '@alphone/frontend-sdk'
 import { Link } from '@tanstack/react-router'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 
-import { isValidDate, statusMessage, timeChange } from './format'
+import { isValidDate, statusMessage, timeChange, titleRejectionMessage } from './format'
 import { taskDetailQuery, updateTaskMutation } from './operations'
 import { PrioritySelect } from './PrioritySelect'
-
-/** titleRequired is the reason a task write fails for that is about its title. */
-export const titleRequired = 'task_title_required'
 
 /** taskOperations names the documents a task write must refresh. */
 const taskOperations = ['TaskDetail', 'DayTasks', 'OverdueTasks']
@@ -112,14 +108,14 @@ function ContactLink({ contact }: { contact: { id: string; name: string } }) {
 function TaskForm({ task }: { task: DetailedTask }) {
 	const graph = useGraph()
 	const toaster = useToaster()
-	const form = useRef<HTMLFormElement>(null)
 	const [title, setTitle] = useState(task.title)
 	const [dueOn, setDueOn] = useState(task.dueOn)
 	const [time, setTime] = useState(task.dueTime ?? '')
 	const [priority, setPriority] = useState(task.priority)
 	const [{ fetching: isSaving }, runSave] = useGraphMutation(updateTaskMutation)
 	const [{ fetching: isToggling }, runToggle] = useGraphMutation(updateTaskMutation)
-	const refusedTitle = useRefusedField(form, title)
+	const rejectedTitle = useRejectedField(title)
+	const { ref: titleFieldRef, validity: titleValidity } = rejectedTitle
 	const nextStatus = task.status === 'done' ? 'open' : 'done'
 	const showToastAndRefetch = (message: string) => {
 		toaster.show(message)
@@ -135,7 +131,7 @@ function TaskForm({ task }: { task: DetailedTask }) {
 		})
 		if (result.data) {
 			showToastAndRefetch(__('Task saved.', 'alphone'))
-		} else if (graphExtensions(result.error).reason !== titleRequired || !refusedTitle.refuse(result.error, title)) {
+		} else if (!rejectedTitle.reject(titleRejectionMessage(result.error), title)) {
 			showSaveFailure(result.error)
 		}
 	}
@@ -150,7 +146,6 @@ function TaskForm({ task }: { task: DetailedTask }) {
 
 	return (
 		<form
-			ref={form}
 			className="godmin-form"
 			onSubmit={(event) => {
 				event.preventDefault()
@@ -158,9 +153,10 @@ function TaskForm({ task }: { task: DetailedTask }) {
 			}}
 		>
 			<ValidatedInputControl
+				ref={titleFieldRef}
 				label={__('Title', 'alphone')}
 				value={title}
-				customValidity={refusedTitle.validity}
+				customValidity={titleValidity}
 				onChange={(event) => setTitle(event.target.value)}
 			/>
 			<InputControl

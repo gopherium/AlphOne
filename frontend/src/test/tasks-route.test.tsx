@@ -2,6 +2,7 @@
 
 import { rememberFormatLocale } from '@alphone/frontend-sdk'
 import { HttpResponse, graphql, http, server, textClasses } from '@alphone/frontend-sdk/testing'
+import { getAnnouncement } from '@gopherium/godmin/testing'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test } from 'vitest'
@@ -743,6 +744,20 @@ test('shows under Task title what the server says, with the focus there, until t
 
 	await waitFor(() => expect(screen.queryByText(emptyTitle)).not.toBeInTheDocument())
 	expect(title).toBeValid()
+})
+
+test('says aloud what the server said about the title as the focus moves there', async () => {
+	server.use(graphql.mutation('CreateTask', () => HttpResponse.json(emptyTitleAnswer)))
+	renderAt('/tasks')
+	await screen.findByText('Call the supplier')
+	const title = screen.getByRole('textbox', { name: 'Task title' })
+
+	await userEvent.type(title, 'X')
+	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
+
+	await screen.findByText(emptyTitle)
+	expect(title).toHaveFocus()
+	await waitFor(() => expect(getAnnouncement('assertive')).toContain(emptyTitle))
 })
 
 test('shows nothing when a title the server turned down before an add is typed again', async () => {

@@ -7,23 +7,22 @@ import {
 	Text,
 	ValidatedInputControl,
 	__,
-	graphExtensions,
 	sprintf,
 	useGraph,
 	useGraphMutation,
 	useGraphQuery,
-	useRefusedField,
+	useRejectedField,
 	useToaster,
 	writeFailure,
 } from '@alphone/frontend-sdk'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 
 import { contactNameQuery, contactsQuery } from '../contacts/operations'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
-import { isValidDate, timeInput } from './format'
+import { isValidDate, timeInput, titleRejectionMessage } from './format'
 import { createTaskMutation } from './operations'
 import { PrioritySelect } from './PrioritySelect'
-import { TaskBreadcrumbs, titleRequired } from './TaskScreen'
+import { TaskBreadcrumbs } from './TaskScreen'
 
 const searchDebounceMs = 300
 const contactSearchLimit = 20
@@ -83,8 +82,8 @@ export function NewTaskScreen({
 	const [priority, setPriority] = useState(0)
 	const { contact, setContact, isContactLoading } = usePickedContact(contactId)
 	const [{ fetching: isCreating }, runCreate] = useGraphMutation(createTaskMutation)
-	const form = useRef<HTMLFormElement>(null)
-	const refusedTitle = useRefusedField(form, title)
+	const rejectedTitle = useRejectedField(title)
+	const { ref: titleFieldRef, validity: titleValidity } = rejectedTitle
 	const submit = async () => {
 		const result = await runCreate({
 			input: {
@@ -99,7 +98,7 @@ export function NewTaskScreen({
 			toaster.show(__('Task added.', 'alphone'))
 			graph.refetch(['DayTasks', 'OverdueTasks'])
 			onCreated(result.data.createTask.task)
-		} else if (graphExtensions(result.error).reason !== titleRequired || !refusedTitle.refuse(result.error, title)) {
+		} else if (!rejectedTitle.reject(titleRejectionMessage(result.error), title)) {
 			toaster.show(writeFailure(__('Could not create the task.', 'alphone'), result.error))
 		}
 	}
@@ -107,7 +106,6 @@ export function NewTaskScreen({
 	return (
 		<PageScreen title={__('New task', 'alphone')} breadcrumbs={<TaskBreadcrumbs date={date} />} headingLevel={2}>
 			<form
-				ref={form}
 				className="godmin-form"
 				onSubmit={(event) => {
 					event.preventDefault()
@@ -115,9 +113,10 @@ export function NewTaskScreen({
 				}}
 			>
 				<ValidatedInputControl
+					ref={titleFieldRef}
 					label={__('Title', 'alphone')}
 					value={title}
-					customValidity={refusedTitle.validity}
+					customValidity={titleValidity}
 					onChange={(event) => setTitle(event.target.value)}
 				/>
 				<InputControl
