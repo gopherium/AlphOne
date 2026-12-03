@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { renderHook, waitFor } from '@testing-library/react'
+import { useLayoutEffect } from 'react'
 import type { ReactNode } from 'react'
 import { gql } from 'urql'
 import { expect, test, vi } from 'vitest'
@@ -25,6 +26,15 @@ const tasksQuery = gql`
 				hasNextPage
 				endCursor
 			}
+		}
+	}
+`
+
+const renameTaskMutation = gql`
+	mutation RenameTask($id: ID!, $title: String!) {
+		renameTask(id: $id, title: $title) {
+			id
+			title
 		}
 	}
 `
@@ -239,21 +249,28 @@ test('keeps the loaded pages and reports the failure when a reread fails', async
 	expect(titles(result.current.rows)).toEqual(['Call the supplier', 'Send the quote', 'Book the courier'])
 })
 
+/** Returns the first task title in the query's own document. */
+function firstTitleIn(data: unknown) {
+	return (data as { tasks?: { edges: { node: TaskNode }[] } | null } | undefined)?.tasks?.edges[0]?.node.title
+}
+
 test('keeps the newest reread when an older one lands last', async () => {
-	let listed = rowsOf('Approve the pricing', 'Call the supplier', 'Send the quote', 'Book the courier')
-	let hold = false
+	let listedRows = rowsOf('Approve the pricing', 'Call the supplier', 'Send the quote', 'Book the courier')
+	let shouldHoldNextCursorRead = false
 	let release = () => {}
-	const held = new Promise<void>((resolve) => {
+	const releasePromise = new Promise<void>((resolve) => {
 		release = resolve
 	})
 	server.use(
 		graphql.query('Tasks', async ({ variables }) => {
-			if (hold && variables.after) {
-				hold = false
-				await held
+			if (shouldHoldNextCursorRead && variables.after) {
+				shouldHoldNextCursorRead = false
+				await releasePromise
 			}
-			const start = variables.after ? listed.findIndex((row) => row.id === variables.after) + 1 : 0
-			return HttpResponse.json({ data: { tasks: pageOf(listed.slice(start, start + 2), start + 2 < listed.length) } })
+			const start = variables.after ? listedRows.findIndex((row) => row.id === variables.after) + 1 : 0
+			return HttpResponse.json({
+				data: { tasks: pageOf(listedRows.slice(start, start + 2), start + 2 < listedRows.length) },
+			})
 		}),
 	)
 	const graph = createGraphClient({ onSessionExpired: vi.fn() })
@@ -262,19 +279,25 @@ test('keeps the newest reread when an older one lands last', async () => {
 	void result.current.fetchNextPage()
 	await waitFor(() => expect(result.current.rows).toHaveLength(4))
 
-	hold = true
+	shouldHoldNextCursorRead = true
 	graph.refetch(['Tasks'])
-	await waitFor(() => expect(hold).toBe(false))
-	listed = [...rowsOf('Renew the contract'), ...listed]
+	await waitFor(() => expect(shouldHoldNextCursorRead).toBe(false))
+	listedRows = [...rowsOf('Renew the contract'), ...listedRows]
 	graph.refetch(['Tasks'])
-	await waitFor(() => expect(titles(result.current.rows)[0]).toBe('Renew the contract'))
+	await waitFor(() => expect(firstTitleIn(result.current.data)).toBe('Renew the contract'))
 	await waitFor(() => expect(titles(result.current.rows)).toHaveLength(4))
 	release()
 
-	const newest = ['Renew the contract', 'Approve the pricing', 'Call the supplier', 'Send the quote', 'Book the courier']
-	await waitFor(() => expect(titles(result.current.rows)).toEqual(newest))
+	const newestTitles = [
+		'Renew the contract',
+		'Approve the pricing',
+		'Call the supplier',
+		'Send the quote',
+		'Book the courier',
+	]
+	await waitFor(() => expect(titles(result.current.rows)).toEqual(newestTitles))
 	await new Promise((resolve) => setTimeout(resolve, 50))
-	expect(titles(result.current.rows)).toEqual(newest)
+	expect(titles(result.current.rows)).toEqual(newestTitles)
 })
 
 /** Answers the open and done lists a row at a time, holding the later pages of open work until released. */
@@ -865,4 +888,151 @@ test('stays on the first page when asked for more before any rows arrive', async
 
 	await waitFor(() => expect(result.current.rows).toHaveLength(1))
 	expect(asked).toEqual([null])
+})
+
+/**
+ * Answers the tasks query a page at a time after the cursor row, holding the reads a test names.
+ * @param rowsToServe - Returns the rows the server lists when it answers.
+ * @returns The cursors read so far beside the hold of the next read after a cursor.
+ */
+function serveTaskPages(rowsToServe: () => TaskNode[]) {
+	const readCursors: (string | null)[] = []
+	const releasePromises = new Map<string, Promise<void>>()
+	server.use(
+		graphql.query('Tasks', async ({ variables }) => {
+			const cursor = (variables.after as string | null | undefined) ?? null
+			readCursors.push(cursor)
+			const releasePromise = cursor === null ? undefined : releasePromises.get(cursor)
+			if (cursor !== null && releasePromise !== undefined) {
+				releasePromises.delete(cursor)
+				await releasePromise
+			}
+			const rows = rowsToServe()
+			const start = startOf(rows, cursor, false)
+			const end = start + Number(variables.first)
+			return HttpResponse.json({ data: { tasks: pageOf(rows.slice(start, end), end < rows.length) } })
+		}),
+	)
+	return {
+		readCursors,
+		holdReadAfter: (cursor: string) => {
+			let release = () => {}
+			releasePromises.set(
+				cursor,
+				new Promise<void>((resolve) => {
+					release = resolve
+				}),
+			)
+			return () => release()
+		},
+	}
+}
+
+/** Answers the task rename with the task under its new title. */
+function serveTaskRename() {
+	server.use(
+		graphql.mutation('RenameTask', ({ variables }) =>
+			HttpResponse.json({ data: { renameTask: { __typename: 'Task', id: variables.id, title: variables.title } } }),
+		),
+	)
+}
+
+/** Reads the tasks on pages of two, recording the titles the screen shows after each commit. */
+function useConnectionRecordingTitles(titlesPerCommit: string[][]) {
+	const connection = useConnection({
+		query: tasksQuery,
+		variables: { first: 2 },
+		select: (data: { tasks: unknown }) => data.tasks as { edges: { node: TaskNode }[]; pageInfo: never },
+	})
+	useLayoutEffect(() => {
+		titlesPerCommit.push(titles(connection.rows))
+	})
+	return connection
+}
+
+/** Renders the recording hook inside the graph client. */
+function renderAndRecordTitles(graph: GraphClient) {
+	const titlesPerCommit: string[][] = []
+	function Wrapper({ children }: { children: ReactNode }) {
+		return <GraphProvider graph={graph}>{children}</GraphProvider>
+	}
+	const { result } = renderHook(() => useConnectionRecordingTitles(titlesPerCommit), { wrapper: Wrapper })
+	return { result, titlesPerCommit }
+}
+
+/** Renders the recording hook and loads the second page of the rows served. */
+async function loadTwoPagesAndRecordTitles(graph: GraphClient) {
+	const { result, titlesPerCommit } = renderAndRecordTitles(graph)
+	await waitFor(() => expect(result.current.hasNextPage).toBe(true))
+	void result.current.fetchNextPage()
+	await waitFor(() => expect(result.current.rows).toHaveLength(4))
+	return { result, titlesPerCommit }
+}
+
+/** Returns the recorded title lists that show the old title after one showed the new title. */
+function listsShowingOldTitleAfterNew(titlesPerCommit: string[][], oldTitle: string, newTitle: string) {
+	const firstNewTitleIndex = titlesPerCommit.findIndex((recordedTitles) => recordedTitles.includes(newTitle))
+	return titlesPerCommit.filter(
+		(recordedTitles, index) => index > firstNewTitleIndex && recordedTitles.includes(oldTitle),
+	)
+}
+
+/** Renames a task through the graph client. */
+async function renameTask(graph: GraphClient, id: string, title: string) {
+	await graph.client.mutation(renameTaskMutation, { id, title }).toPromise()
+}
+
+test('shows a changed first page row at once after loading more', async () => {
+	const listedRows = rowsOf('Call the supplier', 'Send the quote', 'Book the courier', 'File the report')
+	const taskServer = serveTaskPages(() => listedRows)
+	serveTaskRename()
+	const graph = createGraphClient({ onSessionExpired: vi.fn() })
+	const { result } = await loadTwoPagesAndRecordTitles(graph)
+
+	await renameTask(graph, 'call', 'Call the supplier back')
+
+	await waitFor(() => expect(titles(result.current.rows)[0]).toBe('Call the supplier back'))
+	await settle()
+	expect(taskServer.readCursors).toEqual([null, 'send'])
+})
+
+test('keeps the newest copy of a first page row while a reread drops it from the list', async () => {
+	let listedRows = rowsOf('Call the supplier', 'Send the quote', 'Book the courier', 'File the report')
+	const taskServer = serveTaskPages(() => listedRows)
+	serveTaskRename()
+	const graph = createGraphClient({ onSessionExpired: vi.fn() })
+	const { result, titlesPerCommit } = await loadTwoPagesAndRecordTitles(graph)
+	await renameTask(graph, 'call', 'Call the supplier back')
+	await waitFor(() => expect(titles(result.current.rows)[0]).toBe('Call the supplier back'))
+
+	listedRows = rowsOf('Send the quote', 'Book the courier', 'File the report')
+	const releaseReread = taskServer.holdReadAfter('book')
+	graph.refetch(['Tasks'])
+	await waitFor(() => expect(firstTitleIn(result.current.data)).toBe('Send the quote'))
+	await waitFor(() => expect(taskServer.readCursors).toContain('book'))
+	await settle()
+	releaseReread()
+
+	await waitFor(() => expect(titles(result.current.rows)).toEqual(titles(listedRows)))
+	expect(listsShowingOldTitleAfterNew(titlesPerCommit, 'Call the supplier', 'Call the supplier back')).toEqual([])
+})
+
+test('keeps a first page row change that lands while the next page is in flight', async () => {
+	const listedRows = rowsOf('Call the supplier', 'Send the quote', 'Book the courier', 'File the report')
+	const taskServer = serveTaskPages(() => listedRows)
+	serveTaskRename()
+	const graph = createGraphClient({ onSessionExpired: vi.fn() })
+	const { result, titlesPerCommit } = renderAndRecordTitles(graph)
+	await waitFor(() => expect(result.current.hasNextPage).toBe(true))
+	const releaseNextPage = taskServer.holdReadAfter('send')
+	void result.current.fetchNextPage()
+	await waitFor(() => expect(taskServer.readCursors).toContain('send'))
+
+	await renameTask(graph, 'call', 'Call the supplier back')
+	await waitFor(() => expect(titles(result.current.rows)[0]).toBe('Call the supplier back'))
+	releaseNextPage()
+
+	await waitFor(() => expect(result.current.rows).toHaveLength(4))
+	await settle()
+	expect(listsShowingOldTitleAfterNew(titlesPerCommit, 'Call the supplier', 'Call the supplier back')).toEqual([])
 })
