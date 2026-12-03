@@ -125,7 +125,7 @@ function NoMail() {
  */
 function NoMailbox() {
 	return (
-		<Stack className="alphone-email-inbox__callout" align="center" justify="center">
+		<Stack className="alphone-plugin-email-inbox__callout" align="center" justify="center">
 			<ListEmpty
 				icon={caution}
 				title={__('No mailbox is connected', 'alphone-email')}
@@ -178,7 +178,7 @@ function InboxTable({ list, settings, page, loading }: InboxTableProps) {
 			config={settings === undefined ? undefined : { perPageSizes: settings.listPageSizes }}
 			empty={<NoMail />}
 		>
-			<Stack className="alphone-email-inbox__header" justify="flex-end" align="center">
+			<Stack className="alphone-plugin-email-inbox__header" justify="flex-end" align="center">
 				<DataViews.ViewConfig />
 			</Stack>
 			<DataViews.Layout />
@@ -252,7 +252,7 @@ export function EmailInboxScreen() {
 
 	return (
 		<PageScreen
-			className="alphone-email-inbox"
+			className="alphone-plugin-email-inbox"
 			title={_x('Email', 'admin section', 'alphone-email')}
 			headingLevel={2}
 			subtitle={subtitleOf(mailbox.data)}

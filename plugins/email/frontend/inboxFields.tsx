@@ -27,8 +27,8 @@ const subjectFills = { subject: { width: '100%', maxWidth: 0 } }
 function senderLine(mail: InboxMail) {
 	const sender = senderOf(mail)
 	return (
-		<span className="alphone-email-inbox__line">
-			<span className="alphone-email-inbox__text" title={sender}>
+		<span className="alphone-plugin-email-inbox__line">
+			<span className="alphone-plugin-email-inbox__text" title={sender}>
 				{sender}
 			</span>
 			{mail.direction === 'outbound' ? <Badge intent="none">{__('Sent', 'alphone-email')}</Badge> : null}
@@ -48,7 +48,7 @@ function addressLine(mail: InboxMail) {
 	return (
 		<Text
 			variant="body-sm"
-			className="alphone-email-inbox__text alphone-email-inbox__weak alphone-email-inbox__address"
+			className="alphone-plugin-email-inbox__text alphone-plugin-email-inbox__weak alphone-plugin-email-inbox__address"
 			title={mail.from.email}
 		>
 			{mail.from.email}
@@ -67,14 +67,14 @@ function marksBox(thread: InboxThread) {
 		return null
 	}
 	return (
-		<span className="alphone-email-inbox__marks">
+		<span className="alphone-plugin-email-inbox__marks">
 			{marks.map((mark) => (
 				<Badge key={mark} intent="none">
 					{mark}
 				</Badge>
 			))}
 			{thread.hasAttachments ? (
-				<span className="alphone-email-inbox__file" role="img" title={__('Has attachments', 'alphone-email')}>
+				<span className="alphone-plugin-email-inbox__file" role="img" title={__('Has attachments', 'alphone-email')}>
 					<Icon icon={file} size={16} />
 				</span>
 			) : null}
@@ -90,8 +90,8 @@ function marksBox(thread: InboxThread) {
 function subjectLine(thread: InboxThread) {
 	const subject = subjectOf(thread)
 	return (
-		<span className="alphone-email-inbox__line">
-			<span className="alphone-email-inbox__text" title={subject}>
+		<span className="alphone-plugin-email-inbox__line">
+			<span className="alphone-plugin-email-inbox__text" title={subject}>
 				{subject}
 			</span>
 			{marksBox(thread)}
@@ -107,9 +107,13 @@ function subjectLine(thread: InboxThread) {
 function subjectCell(thread: InboxThread) {
 	const preview = previewOf(thread.latest)
 	return (
-		<span className="alphone-email-inbox__cell">
+		<span className="alphone-plugin-email-inbox__cell">
 			{subjectLine(thread)}
-			<Text variant="body-sm" className="alphone-email-inbox__text alphone-email-inbox__weak" title={preview}>
+			<Text
+				variant="body-sm"
+				className="alphone-plugin-email-inbox__text alphone-plugin-email-inbox__weak"
+				title={preview}
+			>
 				{preview}
 			</Text>
 		</span>

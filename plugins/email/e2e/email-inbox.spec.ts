@@ -142,11 +142,11 @@ function pastCanvas(page: Page): Promise<number> {
  */
 function subjectShortOfRoom(page: Page): Promise<number> {
 	return page.getByRole('region', { name: 'Inbox' }).evaluate((region) => {
-		const lines = [...region.querySelectorAll('.alphone-email-inbox__cell > .alphone-email-inbox__line')]
+		const lines = [...region.querySelectorAll('.alphone-plugin-email-inbox__cell > .alphone-plugin-email-inbox__line')]
 		return Math.max(
 			0,
 			...lines.map((line) => {
-				const text = line.querySelector('.alphone-email-inbox__text') as HTMLElement
+				const text = line.querySelector('.alphone-plugin-email-inbox__text') as HTMLElement
 				const em = parseFloat(getComputedStyle(text).fontSize)
 				const room = Math.min(4 * em, line.getBoundingClientRect().width, text.scrollWidth)
 				return Math.round(room - text.getBoundingClientRect().width)
@@ -162,7 +162,7 @@ function subjectShortOfRoom(page: Page): Promise<number> {
  */
 function linePastColumn(page: Page): Promise<number> {
 	return page.getByRole('region', { name: 'Inbox' }).evaluate((region) => {
-		const lines = [...region.querySelectorAll('.alphone-email-inbox__cell > .alphone-email-inbox__line')]
+		const lines = [...region.querySelectorAll('.alphone-plugin-email-inbox__cell > .alphone-plugin-email-inbox__line')]
 		return Math.max(
 			0,
 			...lines.flatMap((line) => {
@@ -187,11 +187,11 @@ function linePastColumn(page: Page): Promise<number> {
  */
 function marksOffSubjectLine(page: Page): Promise<string[]> {
 	return page.getByRole('region', { name: 'Inbox' }).evaluate((region) => {
-		const lines = [...region.querySelectorAll('.alphone-email-inbox__cell > .alphone-email-inbox__line')]
+		const lines = [...region.querySelectorAll('.alphone-plugin-email-inbox__cell > .alphone-plugin-email-inbox__line')]
 		return lines.flatMap((line) => {
 			const column = line.closest('td') as HTMLElement
 			const edge = column.getBoundingClientRect().right - parseFloat(getComputedStyle(column).paddingRight)
-			const text = line.querySelector('.alphone-email-inbox__text') as HTMLElement
+			const text = line.querySelector('.alphone-plugin-email-inbox__text') as HTMLElement
 			const subject = text.getBoundingClientRect()
 			return [...line.children]
 				.filter((part) => part !== text)
