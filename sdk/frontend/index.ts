@@ -182,7 +182,6 @@ export type { MenuItem, UnsavedChangesDialogProps } from '@gopherium/godmin/rout
 export { channelName, configureChannelNames } from './channels'
 export { ValidationError, validationMessage } from './errors'
 export { useLastAnswer } from './lastAnswer'
-export { useRefusedField } from './refusedField'
 export { useRejectedField } from './rejectedField'
 export type { RejectedField, RejectedValidity } from './rejectedField'
 export { MANAGE_USERS, useSession } from './session'
