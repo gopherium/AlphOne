@@ -11,23 +11,19 @@ import {
 	Text,
 	ValidatedInputControl,
 	__,
-	graphExtensions,
 	useGraph,
 	useGraphMutation,
 	useGraphQuery,
-	useRefusedField,
+	useRejectedField,
 	useToaster,
 	writeFailure,
 } from '@alphone/frontend-sdk'
 import { Link } from '@tanstack/react-router'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 
-import { isValidDate, statusMessage, timeChange } from './format'
+import { isValidDate, statusMessage, timeChange, titleRejectionMessage } from './format'
 import { taskDetailQuery, updateTaskMutation } from './operations'
 import { PrioritySelect } from './PrioritySelect'
-
-/** titleRequired is the reason a task write fails for that is about its title. */
-export const titleRequired = 'task_title_required'
 
 /** taskOperations names the documents a task write must refresh. */
 const taskOperations = ['TaskDetail', 'DayTasks', 'OverdueTasks']
@@ -112,20 +108,20 @@ function ContactLink({ contact }: { contact: { id: string; name: string } }) {
 function TaskForm({ task }: { task: DetailedTask }) {
 	const graph = useGraph()
 	const toaster = useToaster()
-	const form = useRef<HTMLFormElement>(null)
 	const [title, setTitle] = useState(task.title)
 	const [dueOn, setDueOn] = useState(task.dueOn)
 	const [time, setTime] = useState(task.dueTime ?? '')
 	const [priority, setPriority] = useState(task.priority)
-	const [save, runSave] = useGraphMutation(updateTaskMutation)
-	const [toggle, runToggle] = useGraphMutation(updateTaskMutation)
-	const refusedTitle = useRefusedField(form, title)
-	const status = task.status === 'done' ? 'open' : 'done'
-	const settled = (message: string) => {
+	const [{ fetching: isSaving }, runSave] = useGraphMutation(updateTaskMutation)
+	const [{ fetching: isToggling }, runToggle] = useGraphMutation(updateTaskMutation)
+	const rejectedTitle = useRejectedField(title)
+	const { ref: titleFieldRef, validity: titleValidity } = rejectedTitle
+	const nextStatus = task.status === 'done' ? 'open' : 'done'
+	const showToastAndRefetch = (message: string) => {
 		toaster.show(message)
 		graph.refetch(taskOperations)
 	}
-	const failed = (error: unknown) => {
+	const showSaveFailure = (error: unknown) => {
 		toaster.show(writeFailure(__('Could not save the task.', 'alphone'), error))
 	}
 	const submitSave = async () => {
@@ -134,23 +130,22 @@ function TaskForm({ task }: { task: DetailedTask }) {
 			input: { title, dueOn, ...timeChange(time, task.dueTime), priority },
 		})
 		if (result.data) {
-			settled(__('Task saved.', 'alphone'))
-		} else if (graphExtensions(result.error).reason !== titleRequired || !refusedTitle.refuse(result.error, title)) {
-			failed(result.error)
+			showToastAndRefetch(__('Task saved.', 'alphone'))
+		} else if (!rejectedTitle.reject(titleRejectionMessage(result.error), title)) {
+			showSaveFailure(result.error)
 		}
 	}
 	const submitToggle = async () => {
-		const result = await runToggle({ id: task.id, input: { status } })
+		const result = await runToggle({ id: task.id, input: { status: nextStatus } })
 		if (result.data) {
-			settled(statusMessage(status))
+			showToastAndRefetch(statusMessage(nextStatus))
 		} else {
-			failed(result.error)
+			showSaveFailure(result.error)
 		}
 	}
 
 	return (
 		<form
-			ref={form}
 			className="godmin-form"
 			onSubmit={(event) => {
 				event.preventDefault()
@@ -158,9 +153,10 @@ function TaskForm({ task }: { task: DetailedTask }) {
 			}}
 		>
 			<ValidatedInputControl
+				ref={titleFieldRef}
 				label={__('Title', 'alphone')}
 				value={title}
-				customValidity={refusedTitle.validity}
+				customValidity={titleValidity}
 				onChange={(event) => setTitle(event.target.value)}
 			/>
 			<InputControl
@@ -179,14 +175,14 @@ function TaskForm({ task }: { task: DetailedTask }) {
 			<div className="alphone-tasks__actions">
 				<Button
 					type="submit"
-					disabled={title.trim() === '' || !isValidDate(dueOn) || save.fetching}
-					loading={save.fetching}
+					disabled={title.trim() === '' || !isValidDate(dueOn) || isSaving}
+					loading={isSaving}
 				>
 					{__('Save', 'alphone')}
 				</Button>
 				<Button
 					variant="outline"
-					loading={toggle.fetching}
+					loading={isToggling}
 					onClick={() => void submitToggle()}
 				>
 					{task.status === 'done' ? __('Reopen', 'alphone') : __('Complete', 'alphone')}

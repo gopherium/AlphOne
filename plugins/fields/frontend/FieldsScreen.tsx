@@ -20,12 +20,13 @@ import {
 	formatNumber,
 	keyFromLabel,
 	list,
+	rejectionMessage,
 	sprintf,
 	useGraph,
 	useGraphMutation,
 	useGraphQuery,
 	useLastAnswer,
-	useRefusedField,
+	useRejectedField,
 	useToaster,
 	writeFailure,
 } from '@alphone/frontend-sdk'
@@ -120,7 +121,7 @@ export function FieldsScreen() {
 	const [catalogue] = useGraphQuery({ query: fieldCatalogueQuery, requestPolicy: 'cache-and-network' })
 	const answer = useLastAnswer(catalogue.data)
 	const reload = useCatalogueRefresh()
-	const failed = <ErrorNotice>{__('The fields could not be loaded.', 'alphone-fields')}</ErrorNotice>
+	const loadFailureNotice = <ErrorNotice>{__('The fields could not be loaded.', 'alphone-fields')}</ErrorNotice>
 
 	if (catalogue.fetching && !answer) {
 		return (
@@ -132,7 +133,7 @@ export function FieldsScreen() {
 	if (catalogue.error && !answer) {
 		return (
 			<PageScreen title={__('Fields', 'alphone-fields')} headingLevel={2}>
-				{failed}
+				{loadFailureNotice}
 			</PageScreen>
 		)
 	}
@@ -140,11 +141,11 @@ export function FieldsScreen() {
 	return (
 		<PageScreen title={__('Fields', 'alphone-fields')} headingLevel={2}>
 			<Stack direction="column" gap="lg">
-				{catalogue.error ? failed : null}
+				{catalogue.error ? loadFailureNotice : null}
 				<FieldList fields={rows.live} onChanged={reload} readFailure={catalogue.error} />
 				<Stack direction="column" gap="sm">
 					<SectionTitle>{__('Add a field', 'alphone-fields')}</SectionTitle>
-					<AddFieldForm known={rows} onAnswered={reload} />
+					<AddFieldForm knownNames={rows} onAnswered={reload} />
 				</Stack>
 			</Stack>
 		</PageScreen>
@@ -647,27 +648,27 @@ function aboutFormLabel(reason: string, repeater: boolean) {
  * @param props - The names a new field steps past and the reload run after every answer the server gives.
  * @returns The add field form.
  */
-function AddFieldForm({ known, onAnswered }: { known: KnownNames; onAnswered: () => void }) {
+function AddFieldForm({ knownNames, onAnswered }: { knownNames: KnownNames; onAnswered: () => void }) {
 	const toaster = useToaster()
 	const [label, setLabel] = useState('')
-	const [labelTaken, setLabelTaken] = useState(false)
+	const [isLabelTakenNoticeShown, setIsLabelTakenNoticeShown] = useState(false)
 	const [kind, setKind] = useState<FieldKind>('TEXT')
 	const [subFields, setSubFields] = useState<DraftSubField[]>([])
-	const [refused, setRefused] = useState<readonly string[]>([])
+	const [rejectedNames, setRejectedNames] = useState<readonly string[]>([])
 	const kinds = kindItems()
-	const [defined, define] = useGraphMutation(defineFieldMutation)
-	const form = useRef<HTMLFormElement>(null)
-	const refusedLabel = useRefusedField(form, label)
-	const repeater = kind === 'REPEATER'
+	const [{ fetching: isDefining }, define] = useGraphMutation(defineFieldMutation)
+	const rejectedLabel = useRejectedField(label)
+	const { ref: labelFieldRef, validity: labelValidity } = rejectedLabel
+	const isRepeater = kind === 'REPEATER'
 	const submit = async () => {
-		const taken = labelHeld(label, known.live)
-		setLabelTaken(taken)
-		if (taken) {
+		const isLabelTaken = labelHeld(label, knownNames.live)
+		setIsLabelTakenNoticeShown(isLabelTaken)
+		if (isLabelTaken) {
 			return
 		}
-		const name = fieldName(label, known, refused)
-		const sent = repeater ? namedSubFields(subFields) : undefined
-		const result = await define({ name, label, kind, subFields: sent })
+		const name = fieldName(label, knownNames, rejectedNames)
+		const sentSubFields = isRepeater ? namedSubFields(subFields) : undefined
+		const result = await define({ name, label, kind, subFields: sentSubFields })
 		if (!result.error?.networkError) {
 			onAnswered()
 		}
@@ -679,35 +680,35 @@ function AddFieldForm({ known, onAnswered }: { known: KnownNames; onAnswered: ()
 		}
 		const reason = reasonOf(result.error)
 		if (RACED.has(reason)) {
-			setRefused((held) => [...held, name])
+			setRejectedNames((names) => [...names, name])
 		}
-		if (!aboutFormLabel(reason, repeater) || !refusedLabel.refuse(result.error, label)) {
+		if (!aboutFormLabel(reason, isRepeater) || !rejectedLabel.reject(rejectionMessage(result.error), label)) {
 			toaster.show(writeFailure(__('Could not add the field.', 'alphone-fields'), result.error))
 		}
 	}
 
 	return (
 		<form
-			ref={form}
 			className="godmin-form godmin-form--inline"
 			onSubmit={(event) => {
 				event.preventDefault()
 				void submit()
 			}}
 		>
-			{labelTaken ? (
+			{isLabelTakenNoticeShown ? (
 				<ErrorNotice>{__('A field with that label already exists.', 'alphone-fields')}</ErrorNotice>
 			) : null}
 			<div className="godmin-form__row">
 				<div className="godmin-form__grow">
 					<ValidatedInputControl
+						ref={labelFieldRef}
 						label={__('Label', 'alphone-fields')}
 						autoComplete="off"
 						value={label}
-						customValidity={refusedLabel.validity}
+						customValidity={labelValidity}
 						onChange={(event) => {
 							setLabel(event.target.value)
-							setLabelTaken(false)
+							setIsLabelTakenNoticeShown(false)
 						}}
 					/>
 				</div>
@@ -718,8 +719,8 @@ function AddFieldForm({ known, onAnswered }: { known: KnownNames; onAnswered: ()
 					onValueChange={(item) => setKind(kindOf(item).value)}
 				/>
 			</div>
-			{repeater ? <SubFieldRows rows={subFields} onChange={setSubFields} /> : null}
-			<Button type="submit" loading={defined.fetching}>
+			{isRepeater ? <SubFieldRows rows={subFields} onChange={setSubFields} /> : null}
+			<Button type="submit" loading={isDefining}>
 				{__('Add field', 'alphone-fields')}
 			</Button>
 		</form>

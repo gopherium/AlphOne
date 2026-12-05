@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
 import { HttpResponse, graphql, server } from '@alphone/frontend-sdk/testing'
+import { getAnnouncement } from '@gopherium/godmin/testing'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, onTestFinished, test } from 'vitest'
@@ -404,6 +405,19 @@ test('shows under Title what the server says about it, with the focus there, unt
 
 	await waitFor(() => expect(screen.queryByText(emptyTitle)).not.toBeInTheDocument())
 	expect(title).toBeValid()
+})
+
+test('says aloud what the server said about the title as the focus moves there', async () => {
+	server.use(graphql.mutation('UpdateTask', () => HttpResponse.json(emptyTitleAnswer)))
+	renderAt(`/tasks/${taskID}`)
+	const title = await screen.findByLabelText('Title')
+
+	await userEvent.type(title, ' back')
+	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+	await screen.findByText(emptyTitle)
+	expect(title).toHaveFocus()
+	await waitFor(() => expect(getAnnouncement('assertive')).toContain(emptyTitle))
 })
 
 test('shows nothing when a title the server turned down before a save is typed again', async () => {

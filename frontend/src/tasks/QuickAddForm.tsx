@@ -6,19 +6,17 @@ import {
 	ValidatedInputControl,
 	__,
 	_x,
-	graphExtensions,
 	useGraph,
 	useGraphMutation,
-	useRefusedField,
+	useRejectedField,
 	useToaster,
 	writeFailure,
 } from '@alphone/frontend-sdk'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 
-import { addedMessage, isValidDate, timeInput } from './format'
+import { addedMessage, isValidDate, timeInput, titleRejectionMessage } from './format'
 import { createTaskMutation, taskListReads } from './operations'
 import { PrioritySelect } from './PrioritySelect'
-import { titleRequired } from './TaskScreen'
 
 /**
  * Renders the one row form that adds a task, starting on the given day at normal priority.
@@ -37,24 +35,28 @@ export function QuickAddForm({
 }) {
 	const graph = useGraph()
 	const toaster = useToaster()
-	const form = useRef<HTMLFormElement>(null)
-	const titleField = useRef<HTMLInputElement>(null)
+	const titleInput = useRef<HTMLInputElement>(null)
 	const [title, setTitle] = useState('')
-	const [picked, setPicked] = useState<{ on: string; value: string } | null>(null)
+	const [dueOnChoice, setDueOnChoice] = useState<{ day: string; date: string } | null>(null)
 	const [time, setTime] = useState('')
 	const [priority, setPriority] = useState(0)
-	const [add, runAdd] = useGraphMutation(createTaskMutation)
-	const refusedTitle = useRefusedField(form, title)
+	const [{ fetching: isAdding }, runAdd] = useGraphMutation(createTaskMutation)
+	const rejectedTitle = useRejectedField(title)
+	const { ref: titleFieldRef, validity: titleValidity } = rejectedTitle
+	const attachTitleInput = useCallback((element: HTMLInputElement | null) => {
+		titleInput.current = element
+		titleFieldRef(element)
+	}, [titleFieldRef])
 	const shownDay = useRef(day)
 	useLayoutEffect(() => {
 		shownDay.current = day
 	})
-	const dueOn = picked !== null && picked.on === day ? picked.value : day
+	const dueOn = dueOnChoice !== null && dueOnChoice.day === day ? dueOnChoice.date : day
 	const submitAdd = async () => {
 		const result = await runAdd({ input: { title, dueOn, ...timeInput(time), priority, contactId } })
 		if (result.data) {
 			setTitle('')
-			setPicked(null)
+			setDueOnChoice(null)
 			setTime('')
 			setPriority(0)
 			if (viewDay === undefined || dueOn === shownDay.current) {
@@ -63,15 +65,14 @@ export function QuickAddForm({
 				toaster.show(addedMessage(dueOn), { label: _x('View', 'toast action', 'alphone'), onAct: () => viewDay(dueOn) })
 			}
 			graph.refetch(taskListReads)
-			titleField.current?.focus()
-		} else if (graphExtensions(result.error).reason !== titleRequired || !refusedTitle.refuse(result.error, title)) {
+			titleInput.current?.focus()
+		} else if (!rejectedTitle.reject(titleRejectionMessage(result.error), title)) {
 			toaster.show(writeFailure(__('Could not add the task.', 'alphone'), result.error))
 		}
 	}
 
 	return (
 		<form
-			ref={form}
 			className={`godmin-form godmin-form--inline alphone-tasks__add${className === undefined ? '' : ` ${className}`}`}
 			onSubmit={(event) => {
 				event.preventDefault()
@@ -81,10 +82,10 @@ export function QuickAddForm({
 			<div className="godmin-form__row">
 				<div className="godmin-form__grow">
 					<ValidatedInputControl
-						ref={titleField}
+						ref={attachTitleInput}
 						label={__('Task title', 'alphone')}
 						value={title}
-						customValidity={refusedTitle.validity}
+						customValidity={titleValidity}
 						onChange={(event) => setTitle(event.target.value)}
 					/>
 				</div>
@@ -92,7 +93,7 @@ export function QuickAddForm({
 					label={__('Due date', 'alphone')}
 					type="date"
 					value={dueOn}
-					onChange={(event) => setPicked({ on: day, value: event.target.value })}
+					onChange={(event) => setDueOnChoice({ day, date: event.target.value })}
 				/>
 				<InputControl
 					label={__('Time', 'alphone')}
@@ -103,8 +104,8 @@ export function QuickAddForm({
 				<PrioritySelect value={priority} onChange={setPriority} />
 				<Button
 					type="submit"
-					disabled={title.trim() === '' || !isValidDate(dueOn) || add.fetching}
-					loading={add.fetching}
+					disabled={title.trim() === '' || !isValidDate(dueOn) || isAdding}
+					loading={isAdding}
 				>
 					{__('Add task', 'alphone')}
 				</Button>

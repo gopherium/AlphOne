@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { HttpResponse, graphql, server } from '@alphone/frontend-sdk/testing'
+import { getAnnouncement } from '@gopherium/godmin/testing'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test } from 'vitest'
@@ -169,6 +170,15 @@ test('names the owner when the identity belongs to someone else', async () => {
 	expect(value).toHaveAccessibleDescription('Already on contact Bruno.')
 	expect(value).toHaveFocus()
 	expect(document.querySelector('.godmin-toast')).toBeNull()
+})
+
+test('says aloud what the server said about an identity value as the focus moves there', async () => {
+	server.use(graphql.mutation('AddContactIdentity', () => HttpResponse.json(heldByBruno)))
+
+	await addEmailIdentity()
+
+	await waitFor(() => expect(getAnnouncement('assertive')).toContain('Already on contact Bruno.'))
+	expect(screen.getByLabelText('Value')).toHaveFocus()
 })
 
 test('takes the message about an identity away when the reader picks another channel', async () => {

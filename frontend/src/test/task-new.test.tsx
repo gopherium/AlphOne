@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { HttpResponse, graphql, server } from '@alphone/frontend-sdk/testing'
+import { getAnnouncement } from '@gopherium/godmin/testing'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test } from 'vitest'
@@ -386,6 +387,19 @@ test('shows under Title what the server says about it, with the focus there, unt
 
 	await waitFor(() => expect(screen.queryByText(emptyTitle)).not.toBeInTheDocument())
 	expect(title).toBeValid()
+})
+
+test('says aloud what the server said about the title as the focus moves there', async () => {
+	server.use(graphql.mutation('CreateTask', () => HttpResponse.json(emptyTitleAnswer)))
+	renderAt('/tasks/new')
+	const title = await screen.findByLabelText('Title')
+
+	await userEvent.type(title, 'X')
+	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
+
+	await screen.findByText(emptyTitle)
+	expect(title).toHaveFocus()
+	await waitFor(() => expect(getAnnouncement('assertive')).toContain(emptyTitle))
 })
 
 test('says in a toast that the task could not be created when the failure is about no field', async () => {

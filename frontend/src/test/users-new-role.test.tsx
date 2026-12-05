@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { HttpResponse, adminSession, graphql, http, server } from '@alphone/frontend-sdk/testing'
+import { getAnnouncement } from '@gopherium/godmin/testing'
 import { resetLocale } from '@gopherium/gottext/testing'
 import { sessionQueryKey } from '@gopherium/react-auth'
 import { screen, waitFor } from '@testing-library/react'
@@ -243,6 +244,25 @@ test.each([
 	await userEvent.type(field, 'x')
 
 	await waitFor(() => expect(screen.queryByText(answer.words)).not.toBeInTheDocument())
+})
+
+test.each([
+	{
+		fieldLabel: 'Email',
+		code: 'CONFLICT',
+		reason: 'email_taken',
+		message: 'This email is already registered. Please choose another one.',
+	},
+	{ fieldLabel: 'Name', code: 'VALIDATION', reason: 'name_too_long', message: 'This name is too long.' },
+])('says aloud what the server said about the $fieldLabel as the focus moves there', async (answer) => {
+	invitationRefused('the words of the server', { code: answer.code, reason: answer.reason })
+	renderAt('/users/new')
+	await fillAccount()
+
+	await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+
+	await waitFor(() => expect(getAnnouncement('assertive')).toContain(answer.message))
+	expect(screen.getByLabelText(`${answer.fieldLabel} (Required)`)).toHaveFocus()
 })
 
 test('says under the Name box of a Spanish page what the reason is about, in the words of the brick', async () => {

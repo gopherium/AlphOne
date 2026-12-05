@@ -7,23 +7,22 @@ import {
 	Text,
 	ValidatedInputControl,
 	__,
-	graphExtensions,
 	sprintf,
 	useGraph,
 	useGraphMutation,
 	useGraphQuery,
-	useRefusedField,
+	useRejectedField,
 	useToaster,
 	writeFailure,
 } from '@alphone/frontend-sdk'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 
 import { contactNameQuery, contactsQuery } from '../contacts/operations'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
-import { isValidDate, timeInput } from './format'
+import { isValidDate, timeInput, titleRejectionMessage } from './format'
 import { createTaskMutation } from './operations'
 import { PrioritySelect } from './PrioritySelect'
-import { TaskBreadcrumbs, titleRequired } from './TaskScreen'
+import { TaskBreadcrumbs } from './TaskScreen'
 
 const searchDebounceMs = 300
 const contactSearchLimit = 20
@@ -33,29 +32,33 @@ interface PickableContact {
 	name: string
 }
 
-/** PickedContact is the contact a new task links to, its setter, and whether the address contact still loads. */
+/** PickedContact is the contact a new task links to, its setter, and whether the contact the URL names still loads. */
 interface PickedContact {
 	contact: PickableContact | null
 	setContact: (contact: PickableContact | null) => void
-	naming: boolean
+	isContactLoading: boolean
 }
 
 /**
- * Holds the contact a new task links to, starting on the one the address names once it arrives.
- * @param contactId - The contact the address names, none when absent.
- * @returns The linked contact, the setter the picker calls and whether the address contact is still loading.
+ * Holds the contact a new task links to, starting on the one the URL names once it arrives.
+ * @param contactId - The contact the URL names, none when absent.
+ * @returns The linked contact, the setter the picker calls and whether the contact the URL names still loads.
  */
 function usePickedContact(contactId: string | undefined): PickedContact {
-	const [named] = useGraphQuery({
+	const [urlContactResult] = useGraphQuery({
 		query: contactNameQuery,
 		variables: { id: contactId ?? '' },
 		pause: contactId === undefined,
 	})
-	const [picked, setPicked] = useState<PickableContact | null>()
-	if (picked !== undefined) {
-		return { contact: picked, setContact: setPicked, naming: false }
+	const [pickedContact, setPickedContact] = useState<PickableContact | null>()
+	if (pickedContact !== undefined) {
+		return { contact: pickedContact, setContact: setPickedContact, isContactLoading: false }
 	}
-	return { contact: named.data?.contact ?? null, setContact: setPicked, naming: named.fetching }
+	return {
+		contact: urlContactResult.data?.contact ?? null,
+		setContact: setPickedContact,
+		isContactLoading: urlContactResult.fetching,
+	}
 }
 
 /**
@@ -69,7 +72,7 @@ export function NewTaskScreen({
 }: {
 	date: string
 	contactId?: string
-	onCreated: (created: { id: string }) => void
+	onCreated: (task: { id: string }) => void
 }) {
 	const graph = useGraph()
 	const toaster = useToaster()
@@ -77,10 +80,10 @@ export function NewTaskScreen({
 	const [dueOn, setDueOn] = useState(date)
 	const [time, setTime] = useState('')
 	const [priority, setPriority] = useState(0)
-	const { contact, setContact, naming } = usePickedContact(contactId)
-	const [create, runCreate] = useGraphMutation(createTaskMutation)
-	const form = useRef<HTMLFormElement>(null)
-	const refusedTitle = useRefusedField(form, title)
+	const { contact, setContact, isContactLoading } = usePickedContact(contactId)
+	const [{ fetching: isCreating }, runCreate] = useGraphMutation(createTaskMutation)
+	const rejectedTitle = useRejectedField(title)
+	const { ref: titleFieldRef, validity: titleValidity } = rejectedTitle
 	const submit = async () => {
 		const result = await runCreate({
 			input: {
@@ -95,7 +98,7 @@ export function NewTaskScreen({
 			toaster.show(__('Task added.', 'alphone'))
 			graph.refetch(['DayTasks', 'OverdueTasks'])
 			onCreated(result.data.createTask.task)
-		} else if (graphExtensions(result.error).reason !== titleRequired || !refusedTitle.refuse(result.error, title)) {
+		} else if (!rejectedTitle.reject(titleRejectionMessage(result.error), title)) {
 			toaster.show(writeFailure(__('Could not create the task.', 'alphone'), result.error))
 		}
 	}
@@ -103,7 +106,6 @@ export function NewTaskScreen({
 	return (
 		<PageScreen title={__('New task', 'alphone')} breadcrumbs={<TaskBreadcrumbs date={date} />} headingLevel={2}>
 			<form
-				ref={form}
 				className="godmin-form"
 				onSubmit={(event) => {
 					event.preventDefault()
@@ -111,9 +113,10 @@ export function NewTaskScreen({
 				}}
 			>
 				<ValidatedInputControl
+					ref={titleFieldRef}
 					label={__('Title', 'alphone')}
 					value={title}
-					customValidity={refusedTitle.validity}
+					customValidity={titleValidity}
 					onChange={(event) => setTitle(event.target.value)}
 				/>
 				<InputControl
@@ -132,8 +135,8 @@ export function NewTaskScreen({
 				<ContactPicker contact={contact} onPick={setContact} />
 				<Button
 					type="submit"
-					disabled={title.trim() === '' || !isValidDate(dueOn) || create.fetching || naming}
-					loading={create.fetching}
+					disabled={title.trim() === '' || !isValidDate(dueOn) || isCreating || isContactLoading}
+					loading={isCreating}
 				>
 					{__('Create task', 'alphone')}
 				</Button>

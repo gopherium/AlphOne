@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { __, _x, formatDate, formatWeekday, sprintf } from '@alphone/frontend-sdk'
+import { __, _x, formatDate, formatWeekday, graphExtensions, rejectionMessage, sprintf } from '@alphone/frontend-sdk'
+import type { GraphFailure } from '@alphone/frontend-sdk'
+
+/** titleRequiredReason is the reason a task write fails for that is about its title. */
+const titleRequiredReason = 'task_title_required'
 
 /**
  * Formats a date as the YYYY-MM-DD the task API expects, in local time.
@@ -91,6 +95,15 @@ export function timeChange(time: string, held: string | null): { dueTime?: strin
 		return { dueTime: time }
 	}
 	return held === null ? {} : { dueTime: null }
+}
+
+/**
+ * Returns the words the server rejected a task title with.
+ * @param error - The failure a task write answered with.
+ * @returns The server's words when the failure is about the title, or an empty string.
+ */
+export function titleRejectionMessage(error: GraphFailure | undefined): string {
+	return graphExtensions(error).reason === titleRequiredReason ? rejectionMessage(error) : ''
 }
 
 /**

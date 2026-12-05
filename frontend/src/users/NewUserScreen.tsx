@@ -10,11 +10,13 @@ import {
 	ValidatedInputControl,
 	ValidationError,
 	__,
-	useRefusedField,
+	rejectionMessage,
+	useRejectedField,
 	useSession,
 	useToaster,
 	writeFailure,
 } from '@alphone/frontend-sdk'
+import type { RejectedField } from '@alphone/frontend-sdk'
 import {
 	ValidationError as AccountValidationError,
 	fieldError,
@@ -35,23 +37,24 @@ import { roleLabels, startingRole } from './roles'
 type FieldProps = ComponentProps<typeof ValidatedInputControl>
 
 /** RequiredFieldProps are what a field the form needs filled takes beside the props of the WPDS field. */
-type RequiredFieldProps = Omit<FieldProps, 'value' | 'required' | 'customValidity'> & {
+type RequiredFieldProps = Omit<FieldProps, 'value' | 'required' | 'customValidity' | 'ref'> & {
 	/** value is what the field holds. */
 	value: string
-	/** rejected is what the server said about the value the field holds, if anything. */
-	rejected: FieldProps['customValidity']
-	/** empty is the words the field shows under it while it holds nothing but spaces. */
-	empty: string
+	/** rejectedField is the server's rejection of the field's value, if any, and the ref that ties it to the field. */
+	rejectedField: RejectedField
+	/** missingValueMessage is the words the field shows under it while it holds nothing but spaces. */
+	missingValueMessage: string
 }
 
 /**
  * Renders a field the form needs filled, its words under it once the reader leaves it or sends the form.
- * @param props - The value, what the server said about it, the words for an empty field and the field's own props.
+ * @param props - The value, the server's rejection of it, the words for a missing value and the field's own props.
  * @returns The field.
  */
-function RequiredField({ rejected, empty, ...field }: RequiredFieldProps) {
-	const blank = field.value.trim() === '' ? { type: 'invalid' as const, message: empty } : undefined
-	return <ValidatedInputControl {...field} required customValidity={rejected ?? blank} />
+function RequiredField({ rejectedField: { ref, validity }, missingValueMessage, ...fieldProps }: RequiredFieldProps) {
+	const missingValueValidity =
+		fieldProps.value.trim() === '' ? { type: 'invalid' as const, message: missingValueMessage } : undefined
+	return <ValidatedInputControl {...fieldProps} ref={ref} required customValidity={validity ?? missingValueValidity} />
 }
 
 /**
@@ -125,18 +128,17 @@ function InvitationForm({
 	const queryClient = useQueryClient()
 	const toaster = useToaster()
 	const isUnmounted = useIsUnmounted()
-	const grantable = useSession()?.grantable ?? []
+	const grantableRoles = useSession()?.grantable ?? []
 	const [email, setEmail] = useState('')
 	const [name, setName] = useState('')
-	const [role, setRole] = useState(() => startingRole(grantable))
-	const form = useRef<HTMLFormElement>(null)
-	const rejectedFields = { email: useRefusedField(form, email), name: useRefusedField(form, name) }
+	const [role, setRole] = useState(() => startingRole(grantableRoles))
+	const rejectedFields = { email: useRejectedField(email), name: useRejectedField(name) }
 	const inviteMutation = useMutation({
 		mutationFn: (input: NewInvite) => invite({ ...input, email: input.email.trim(), name: input.name.trim() }),
-		onError: (error, input) => {
-			const field = inviteBox(error)
+		onError: (error, sentInvite) => {
+			const fieldName = inviteBox(error)
 			const failure = inviteFailure(error)
-			if (field === undefined || !rejectedFields[field].refuse(failure, input[field])) {
+			if (fieldName === undefined || !rejectedFields[fieldName].reject(rejectionMessage(failure), sentInvite[fieldName])) {
 				toaster.show(writeFailure(__('Could not send the invitation.', 'alphone'), failure))
 			}
 		},
@@ -157,7 +159,6 @@ function InvitationForm({
 
 	return (
 		<form
-			ref={form}
 			className="godmin-form"
 			onSubmit={(event) => {
 				event.preventDefault()
@@ -169,19 +170,19 @@ function InvitationForm({
 				type="email"
 				autoComplete="off"
 				value={email}
-				rejected={rejectedFields.email.validity}
-				empty={__('Please enter an email address.', 'alphone')}
+				rejectedField={rejectedFields.email}
+				missingValueMessage={__('Please enter an email address.', 'alphone')}
 				onChange={(event) => setEmail(event.target.value)}
 			/>
 			<RequiredField
 				label={__('Name', 'alphone')}
 				autoComplete="off"
 				value={name}
-				rejected={rejectedFields.name.validity}
-				empty={__('Please provide a name.', 'alphone')}
+				rejectedField={rejectedFields.name}
+				missingValueMessage={__('Please provide a name.', 'alphone')}
 				onChange={(event) => setName(event.target.value)}
 			/>
-			<RoleSelect grantable={grantable} value={role} onChange={setRole} roleLabels={roleLabels()} />
+			<RoleSelect grantable={grantableRoles} value={role} onChange={setRole} roleLabels={roleLabels()} />
 			<Button type="submit" loading={inviteMutation.isPending}>
 				{__('Send invitation', 'alphone')}
 			</Button>

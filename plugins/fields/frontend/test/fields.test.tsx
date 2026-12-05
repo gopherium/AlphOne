@@ -4,6 +4,7 @@ import { configureErrorText, rememberFormatLocale } from '@alphone/frontend-sdk'
 import {
 	HttpResponse,
 	fakeGraphClient,
+	getAnnouncement,
 	graphql,
 	server,
 	textClasses,
@@ -309,6 +310,19 @@ test('an empty label answered as required shows under Label until the reader typ
 	await userEvent.type(label, 'A')
 
 	await waitFor(() => expect(screen.queryByText('A field needs a label.')).not.toBeInTheDocument())
+})
+
+test('says aloud what the server said about the label as the focus moves there', async () => {
+	speakTemplates()
+	serveFieldCatalogue([])
+	server.use(graphql.mutation('DefineField', () => HttpResponse.json(refusal('VALIDATION', 'field_label_too_long'))))
+
+	renderScreen()
+	await submitField()
+
+	await screen.findByText('That label is too long. Try a shorter one.')
+	expect(screen.getByLabelText('Label')).toHaveFocus()
+	await waitFor(() => expect(getAnnouncement('assertive')).toContain('That label is too long. Try a shorter one.'))
 })
 
 test('a label refused earlier shows nothing when typed again after a define succeeded', async () => {
