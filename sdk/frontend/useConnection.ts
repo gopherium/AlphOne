@@ -16,7 +16,7 @@ export interface ConnectionPage<TNode> {
 export interface ConnectionResult<TNode, TData = unknown> {
 	/** rows are every node loaded so far, first page first, each listed once. */
 	rows: TNode[]
-	/** data is the whole document the first page was selected from. */
+	/** data is the whole document of the first page query's newest answer. */
 	data: TData | undefined
 	/** isPending reports that the first page has not arrived. */
 	isPending: boolean
@@ -70,7 +70,7 @@ interface loadedRows {
 }
 
 /**
- * Pages one Relay connection by cursor, reading every loaded page again in order whenever its list is refetched.
+ * Pages one Relay connection by cursor, listing every row from one reading and reading every page again on a refetch.
  * @param options - The document, its variables, the page selector, and the pause flag.
  * @returns The merged rows beside the load more controls.
  */
@@ -102,10 +102,13 @@ export function useConnection<TData, TVariables extends AnyVariables, TNode>(
 		inputRef,
 		setSnapshot,
 	)
+	useEffect(() => {
+		refreshFirstPage(loader, firstPage, () => setSnapshot(snapshotOf(loader)))
+	})
 	const snapshotForVariables = snapshot.variablesKey === variablesKey ? snapshot : emptySnapshot<TNode>(variablesKey)
 	const lastPage = snapshotForVariables.pages.at(-1) ?? firstPage
 	return {
-		rows: rowsOf([queryPage, ...snapshotForVariables.pages]),
+		rows: rowsOf(snapshotForVariables.pages.length > 0 ? snapshotForVariables.pages : [queryPage]),
 		data: result.data,
 		isPending: result.fetching && queryPage === undefined,
 		isError: result.error !== undefined || snapshotForVariables.hasFailed,
@@ -116,6 +119,42 @@ export function useConnection<TData, TVariables extends AnyVariables, TNode>(
 			await runWaitingJobs(loader, inputRef, () => setSnapshot(snapshotOf(loader)))
 		},
 	}
+}
+
+/**
+ * Takes the query's first page as the loader's own while both list the same rows with other fields, and shows it.
+ * @param loader - The loader.
+ * @param firstPage - The query's first page, if it answers the current variables.
+ * @param showPages - Shows the loader's pages to the screen.
+ */
+function refreshFirstPage<TNode>(
+	loader: pageLoader<TNode>,
+	firstPage: ConnectionPage<TNode> | undefined,
+	showPages: () => void,
+) {
+	if (firstPage === undefined || !hasSameIdsWithChangedFields(firstPage, loader.pages.at(0))) {
+		return
+	}
+	loader.pages = [firstPage, ...loader.pages.slice(1)]
+	showPages()
+}
+
+/**
+ * Reports whether the query's first page lists the loader's first page ids in the same order with changed fields.
+ * @param queryFirstPage - The first page of urql's query.
+ * @param loaderFirstPage - The loader's first page, if it keeps one.
+ * @returns Whether the ids match in order while the rows differ.
+ */
+function hasSameIdsWithChangedFields<TNode>(
+	queryFirstPage: ConnectionPage<TNode>,
+	loaderFirstPage: ConnectionPage<TNode> | undefined,
+) {
+	const queryRows = rowsOf([queryFirstPage])
+	const loaderRows = rowsOf([loaderFirstPage])
+	return (
+		JSON.stringify(queryRows.map(idOf)) === JSON.stringify(loaderRows.map(idOf)) &&
+		JSON.stringify(queryRows) !== JSON.stringify(loaderRows)
+	)
 }
 
 /**
@@ -199,7 +238,7 @@ async function runWaitingJobs<TData, TVariables extends AnyVariables, TNode>(
 }
 
 /**
- * Reads every loaded page again from the first, keeping the pages and marking the failure when a read fails.
+ * Reads every kept page again from the first, replacing them all at once, or keeping them and marking the failure.
  * @param loader - The loader.
  * @param input - What the loader reads with.
  */
@@ -212,15 +251,15 @@ async function reread<TData, TVariables extends AnyVariables, TNode>(
 		loader.hasFailed = false
 		return
 	}
-	const pages = await rereadPages(input.client, input.options, loadedRowsOf(input.firstPage, loader.pages))
+	const pages = await rereadPages(input.client, input.options, loadedRowsOf(loader.pages))
 	if (resetCount === loader.resetCount) {
 		loader.hasFailed = pages === undefined
-		loader.pages = pages ?? loader.pages
+		loader.pages = pages === undefined ? loader.pages : pagesUnlessFirstOnly(pages)
 	}
 }
 
 /**
- * Reads the page after the last one loaded, from the first page only once it answers the current variables.
+ * Reads the page after the last one kept, keeping the query's first page as the first one when the loader keeps none.
  * @param loader - The loader.
  * @param inputRef - What the loader reads with.
  * @param showPages - Shows the loader's pages to the screen.
@@ -231,17 +270,19 @@ async function readNextPage<TData, TVariables extends AnyVariables, TNode>(
 	showPages: () => void,
 ) {
 	const resetCount = loader.resetCount
-	const lastPage = loader.pages.at(-1) ?? inputRef.current.firstPage
+	const pages = loader.pages.length > 0 ? loader.pages : pageListOf(inputRef.current.firstPage)
+	const lastPage = pages.at(-1)
 	if (!lastPage?.pageInfo.hasNextPage) {
 		return
 	}
+	loader.pages = pages
 	loader.isFetchingNextPage = true
 	showPages()
 	const nextPage = await readPage(inputRef.current.client, inputRef.current.options, lastPage.pageInfo.endCursor)
 	if (resetCount === loader.resetCount) {
 		loader.isFetchingNextPage = false
 		loader.hasFailed = nextPage === undefined
-		loader.pages = nextPage === undefined ? loader.pages : [...loader.pages, nextPage]
+		loader.pages = nextPage === undefined ? pagesUnlessFirstOnly(loader.pages) : [...loader.pages, nextPage]
 	}
 }
 
@@ -250,7 +291,7 @@ async function readNextPage<TData, TVariables extends AnyVariables, TNode>(
  * @param client - The graph client reading the pages.
  * @param options - The connection's document, variables and page selector.
  * @param rowsBeforeReread - The rows loaded before the reread.
- * @returns The pages past the first, or undefined when a read failed.
+ * @returns The first page and the pages past it the list keeps, or undefined when a read failed.
  */
 async function rereadPages<TData, TVariables extends AnyVariables, TNode>(
 	client: Client,
@@ -270,7 +311,7 @@ async function rereadPages<TData, TVariables extends AnyVariables, TNode>(
 			break
 		}
 	} while (shouldRereadAnotherPage(pages, rowsBeforeReread))
-	return keptPages(pages.slice(1), rowsBeforeReread)
+	return [pages[0], ...keptPages(pages.slice(1), rowsBeforeReread)]
 }
 
 /**
@@ -311,13 +352,30 @@ function shouldRereadAnotherPage<TNode>(pages: ConnectionPage<TNode>[], rowsBefo
 }
 
 /**
- * Returns the rows a reread reads again, from the first page and the pages past it.
- * @param firstPage - The first page, if it answers the current variables.
- * @param pages - The pages past the first.
- * @returns The page count beside the ids of every loaded row and of the last page's rows.
+ * Returns the rows a reread reads again, from the pages the loader keeps.
+ * @param pages - The pages the loader keeps, the first page first.
+ * @returns The page count past the first beside the ids of every kept row and of the last page's rows.
  */
-function loadedRowsOf<TNode>(firstPage: ConnectionPage<TNode> | undefined, pages: ConnectionPage<TNode>[]): loadedRows {
-	return { pageCountPastFirst: pages.length, rowIds: idsOf([firstPage, ...pages]), lastPageIds: idsOf(pages.slice(-1)) }
+function loadedRowsOf<TNode>(pages: ConnectionPage<TNode>[]): loadedRows {
+	return { pageCountPastFirst: pages.length - 1, rowIds: idsOf(pages), lastPageIds: idsOf(pages.slice(-1)) }
+}
+
+/**
+ * Returns a list holding the page, empty when there is none.
+ * @param page - The page, if there is one.
+ * @returns The list.
+ */
+function pageListOf<TNode>(page: ConnectionPage<TNode> | undefined): ConnectionPage<TNode>[] {
+	return page === undefined ? [] : [page]
+}
+
+/**
+ * Returns the pages, or none when they hold the first page alone.
+ * @param pages - The pages, the first page first.
+ * @returns The pages the loader keeps.
+ */
+function pagesUnlessFirstOnly<TNode>(pages: ConnectionPage<TNode>[]): ConnectionPage<TNode>[] {
+	return pages.length > 1 ? pages : []
 }
 
 /**
