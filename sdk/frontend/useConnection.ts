@@ -103,7 +103,7 @@ export function useConnection<TData, TVariables extends AnyVariables, TNode>(
 		setSnapshot,
 	)
 	useEffect(() => {
-		refreshFirstPage(loader, firstPage, () => setSnapshot(snapshotOf(loader)))
+		copyQueryRowsIntoPages(loader, firstPage, () => setSnapshot(snapshotOf(loader)))
 	})
 	const snapshotForVariables = snapshot.variablesKey === variablesKey ? snapshot : emptySnapshot<TNode>(variablesKey)
 	const lastPage = snapshotForVariables.pages.at(-1) ?? firstPage
@@ -122,39 +122,74 @@ export function useConnection<TData, TVariables extends AnyVariables, TNode>(
 }
 
 /**
- * Takes the query's first page as the loader's own while both list the same rows with other fields, and shows it.
+ * Puts each row of the query's first page in place of every kept row with its id, and shows the pages when one changed.
  * @param loader - The loader.
  * @param firstPage - The query's first page, if it answers the current variables.
  * @param showPages - Shows the loader's pages to the screen.
  */
-function refreshFirstPage<TNode>(
+function copyQueryRowsIntoPages<TNode>(
 	loader: pageLoader<TNode>,
 	firstPage: ConnectionPage<TNode> | undefined,
 	showPages: () => void,
 ) {
-	if (firstPage === undefined || !hasSameIdsWithChangedFields(firstPage, loader.pages.at(0))) {
+	const pagesAfterCopy = pagesWithQueryRows(loader.pages, firstPage)
+	if (pagesAfterCopy === loader.pages) {
 		return
 	}
-	loader.pages = [firstPage, ...loader.pages.slice(1)]
+	loader.pages = pagesAfterCopy
 	showPages()
 }
 
 /**
- * Reports whether the query's first page lists the loader's first page ids in the same order with changed fields.
- * @param queryFirstPage - The first page of urql's query.
- * @param loaderFirstPage - The loader's first page, if it keeps one.
- * @returns Whether the ids match in order while the rows differ.
+ * Returns the kept pages with each row the query's first page lists by id replaced by the query's copy.
+ * @param pages - The pages the loader keeps, the first page first.
+ * @param firstPage - The query's first page, if it answers the current variables.
+ * @returns The pages, the same list when no row changed.
  */
-function hasSameIdsWithChangedFields<TNode>(
-	queryFirstPage: ConnectionPage<TNode>,
-	loaderFirstPage: ConnectionPage<TNode> | undefined,
-) {
-	const queryRows = rowsOf([queryFirstPage])
-	const loaderRows = rowsOf([loaderFirstPage])
-	return (
-		JSON.stringify(queryRows.map(idOf)) === JSON.stringify(loaderRows.map(idOf)) &&
-		JSON.stringify(queryRows) !== JSON.stringify(loaderRows)
-	)
+function pagesWithQueryRows<TNode>(
+	pages: ConnectionPage<TNode>[],
+	firstPage: ConnectionPage<TNode> | undefined,
+): ConnectionPage<TNode>[] {
+	const queryRowsById = rowsByIdOf(firstPage)
+	const pagesAfterCopy = pages.map((page) => pageWithQueryRows(page, queryRowsById))
+	return pagesAfterCopy.some((page, index) => page !== pages[index]) ? pagesAfterCopy : pages
+}
+
+/**
+ * Returns the page with each row the query lists by id replaced by the query's copy.
+ * @param page - The kept page.
+ * @param queryRowsById - The rows of the query's first page by their id.
+ * @returns The page, the same page when no row changed.
+ */
+function pageWithQueryRows<TNode>(
+	page: ConnectionPage<TNode>,
+	queryRowsById: Map<unknown, TNode>,
+): ConnectionPage<TNode> {
+	const edgesAfterCopy = page.edges.map((edge) => edgeWithQueryRow(edge, queryRowsById))
+	return edgesAfterCopy.some((edge, index) => edge !== page.edges[index]) ? { ...page, edges: edgesAfterCopy } : page
+}
+
+/**
+ * Returns the edge holding the query's copy of its row when that copy differs.
+ * @param edge - The kept edge.
+ * @param queryRowsById - The rows of the query's first page by their id.
+ * @returns The edge, the same edge when the query lists its row unchanged or not at all.
+ */
+function edgeWithQueryRow<TNode>(edge: { node: TNode }, queryRowsById: Map<unknown, TNode>): { node: TNode } {
+	const queryRow = queryRowsById.get(idOf(edge.node))
+	if (queryRow === undefined || JSON.stringify(queryRow) === JSON.stringify(edge.node)) {
+		return edge
+	}
+	return { ...edge, node: queryRow }
+}
+
+/**
+ * Returns the rows of a page by their id.
+ * @param page - The page, if there is one.
+ * @returns The rows by id, rows without one left out.
+ */
+function rowsByIdOf<TNode>(page: ConnectionPage<TNode> | undefined): Map<unknown, TNode> {
+	return new Map(rowsOf([page]).filter((row) => idOf(row) !== undefined).map((row) => [idOf(row), row]))
 }
 
 /**
@@ -225,7 +260,7 @@ async function runWaitingJobs<TData, TVariables extends AnyVariables, TNode>(
 		}
 		if (loader.isRereadWanted) {
 			loader.isRereadWanted = false
-			await reread(loader, inputRef.current)
+			await reread(loader, inputRef)
 		} else {
 			loader.isNextPageWanted = false
 			await readNextPage(loader, inputRef, showPages)
@@ -238,23 +273,24 @@ async function runWaitingJobs<TData, TVariables extends AnyVariables, TNode>(
 }
 
 /**
- * Reads every kept page again from the first, replacing them all at once, or keeping them and marking the failure.
+ * Rereads the kept pages and replaces them at once with the query's rows copied in, or keeps them and marks a failure.
  * @param loader - The loader.
- * @param input - What the loader reads with.
+ * @param inputRef - What the loader reads with.
  */
 async function reread<TData, TVariables extends AnyVariables, TNode>(
 	loader: pageLoader<TNode>,
-	input: loaderInput<TData, TVariables, TNode>,
+	inputRef: { current: loaderInput<TData, TVariables, TNode> },
 ) {
 	const resetCount = loader.resetCount
 	if (loader.pages.length === 0) {
 		loader.hasFailed = false
 		return
 	}
-	const pages = await rereadPages(input.client, input.options, loadedRowsOf(loader.pages))
+	const pages = await rereadPages(inputRef.current.client, inputRef.current.options, loadedRowsOf(loader.pages))
 	if (resetCount === loader.resetCount) {
+		const firstPage = inputRef.current.firstPage
 		loader.hasFailed = pages === undefined
-		loader.pages = pages === undefined ? loader.pages : pagesUnlessFirstOnly(pages)
+		loader.pages = pages === undefined ? loader.pages : pagesWithQueryRows(pagesUnlessFirstOnly(pages), firstPage)
 	}
 }
 
