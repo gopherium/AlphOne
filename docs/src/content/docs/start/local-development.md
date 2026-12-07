@@ -61,6 +61,11 @@ the seeder against a production database.
 `make seed` runs `go run ./cmd/alphone seed -yes`. Without `-yes` the
 seeder only says what it would store.
 
+When your `.env` sets `ALPHONE_SMTP_HOST`, the seeder exits 1 and stores
+nothing. Comment the host out, or run
+`go run ./cmd/alphone seed -yes -allow-mail-relay` when the relay only
+delivers to a test inbox.
+
 To create another account instead, use `account:create-admin`. It
 prompts for a password on stdin, minimum 12 characters:
 
@@ -142,7 +147,9 @@ That drops every schema AlphOne owns, `core`, `auth`, `gonsole` with the
 account command records, `storage` with the files plugins keep, and one
 per plugin, then runs `make seed`,
 which re-migrates and refills. It destroys every local record, so never
-point it at anything you care about.
+point it at anything you care about. With `ALPHONE_SMTP_HOST` in your
+`.env`, the schemas are still dropped but the seed step exits 1, so
+comment the host out first.
 
 ## Working on the n8n integration
 
@@ -258,9 +265,10 @@ hand reads the `ALPHONE_TEST_S3_*` settings listed in `.env.example`
 from the environment or `.env`, and fails at once when one is missing.
 
 End-to-end tests drive a real browser against a real server. `make e2e`
-rebuilds the isolated database, seeds it, and runs Playwright, so every
-run starts from the same state. `make e2e-serve` runs the server against
-that database on its own, for driving the app by hand.
+rebuilds the isolated database, creates its admin account, and runs
+Playwright, so every run starts from the same state. `make e2e-serve`
+runs the server against that database on its own, for driving the app
+by hand.
 
 The core specs live in `test/e2e/tests`. A plugin keeps its own
 `.spec.ts` files in `plugins/<id>/e2e`, and Playwright runs them as a
