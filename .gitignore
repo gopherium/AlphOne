@@ -12,3 +12,5 @@ go.work.sum
 .claude/
 .mcp.json
 /scripts/
+/test/load/.token
+/test/load/results/
