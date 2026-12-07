@@ -35,7 +35,7 @@ export function QuickAddForm({
 }) {
 	const graph = useGraph()
 	const toaster = useToaster()
-	const titleInput = useRef<HTMLInputElement>(null)
+	const titleInputRef = useRef<HTMLInputElement>(null)
 	const [title, setTitle] = useState('')
 	const [dueOnChoice, setDueOnChoice] = useState<{ day: string; date: string } | null>(null)
 	const [time, setTime] = useState('')
@@ -44,28 +44,28 @@ export function QuickAddForm({
 	const rejectedTitle = useRejectedField(title)
 	const { ref: titleFieldRef, validity: titleValidity } = rejectedTitle
 	const attachTitleInput = useCallback((element: HTMLInputElement | null) => {
-		titleInput.current = element
+		titleInputRef.current = element
 		titleFieldRef(element)
 	}, [titleFieldRef])
-	const shownDay = useRef(day)
+	const shownDayRef = useRef(day)
 	useLayoutEffect(() => {
-		shownDay.current = day
+		shownDayRef.current = day
 	})
 	const dueOn = dueOnChoice !== null && dueOnChoice.day === day ? dueOnChoice.date : day
-	const submitAdd = async () => {
+	const addTask = async () => {
 		const result = await runAdd({ input: { title, dueOn, ...timeInput(time), priority, contactId } })
 		if (result.data) {
 			setTitle('')
 			setDueOnChoice(null)
 			setTime('')
 			setPriority(0)
-			if (viewDay === undefined || dueOn === shownDay.current) {
+			if (viewDay === undefined || dueOn === shownDayRef.current) {
 				toaster.show(__('Task added.', 'alphone'))
 			} else {
 				toaster.show(addedMessage(dueOn), { label: _x('View', 'toast action', 'alphone'), onAct: () => viewDay(dueOn) })
 			}
 			graph.refetch(taskListReads)
-			titleInput.current?.focus()
+			titleInputRef.current?.focus()
 		} else if (!rejectedTitle.reject(titleRejectionMessage(result.error), title)) {
 			toaster.show(writeFailure(__('Could not add the task.', 'alphone'), result.error))
 		}
@@ -76,7 +76,7 @@ export function QuickAddForm({
 			className={`godmin-form godmin-form--inline alphone-tasks__add${className === undefined ? '' : ` ${className}`}`}
 			onSubmit={(event) => {
 				event.preventDefault()
-				void submitAdd()
+				void addTask()
 			}}
 		>
 			<div className="godmin-form__row">
