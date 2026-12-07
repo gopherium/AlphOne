@@ -31,12 +31,12 @@ import {
 } from './tokenFormat'
 import { apiTokenCreateMutation } from './tokenOperations'
 
-/** nameRequiredReason is the reason a mint fails for that is about its name. */
+/** nameRequiredReason is the reason a token create fails for that is about its name. */
 const nameRequiredReason = 'token_name_required'
 
 /**
- * Returns the words a failed mint rejected the token name with.
- * @param error - The failure the mint answered with.
+ * Returns the words a failed create rejected the token name with.
+ * @param error - The failure the create answered with.
  * @returns The server's words, or an empty string when the failure is not about the name.
  */
 function nameRejectionMessage(error: GraphFailure | undefined): string {
@@ -93,17 +93,17 @@ function GrantBox({
 }
 
 /**
- * Renders the minted secret with the control copying it.
+ * Renders the secret of a new token with the control copying it.
  * @returns The secret panel.
  */
-function MintedSecret({ secret }: { secret: string }) {
-	const [copied, setCopied] = useState<boolean | null>(null)
-	const copy = async () => {
+function TokenSecret({ secret }: { secret: string }) {
+	const [isCopied, setIsCopied] = useState<boolean | null>(null)
+	const copySecret = async () => {
 		try {
 			await navigator.clipboard.writeText(secret)
-			setCopied(true)
+			setIsCopied(true)
 		} catch {
-			setCopied(false)
+			setIsCopied(false)
 		}
 	}
 
@@ -111,17 +111,17 @@ function MintedSecret({ secret }: { secret: string }) {
 		<Stack direction="column" gap="sm">
 			<Text>{__('Copy the secret now, it is never shown again.', 'alphone')}</Text>
 			<code>{secret}</code>
-			<Button variant="outline" aria-label={__('Copy secret', 'alphone')} onClick={() => void copy()}>
+			<Button variant="outline" aria-label={__('Copy secret', 'alphone')} onClick={() => void copySecret()}>
 				{__('Copy secret', 'alphone')}
 			</Button>
-			{copied === true ? <Text role="status">{__('Copied.', 'alphone')}</Text> : null}
-			{copied === false ? <Text role="alert">{__('Copy it by hand.', 'alphone')}</Text> : null}
+			{isCopied === true ? <Text role="status">{__('Copied.', 'alphone')}</Text> : null}
+			{isCopied === false ? <Text role="alert">{__('Copy it by hand.', 'alphone')}</Text> : null}
 		</Stack>
 	)
 }
 
 /**
- * Renders the form minting a scoped token, showing its secret exactly once.
+ * Renders the form creating a scoped token, showing its secret exactly once.
  * @returns The new token screen.
  */
 export function NewTokenScreen() {
@@ -130,13 +130,13 @@ export function NewTokenScreen() {
 	const [grants, setGrants] = useState<Grants>({})
 	const [lifetime, setLifetime] = useState(defaultLifetime)
 	const [secret, setSecret] = useState<string | null>(null)
-	const [{ fetching: isMinting }, runMint] = useGraphMutation(apiTokenCreateMutation)
+	const [{ fetching: isCreating }, runCreate] = useGraphMutation(apiTokenCreateMutation)
 	const rejectedName = useRejectedField(name)
 	const { ref: nameFieldRef, validity: nameValidity } = rejectedName
 	const areas = grantableAreas()
 	const scopes = scopesOf(areas, grants)
-	const submit = async () => {
-		const result = await runMint({ name, scopes, ttlDays: lifetimeDays(lifetime) })
+	const createToken = async () => {
+		const result = await runCreate({ name, scopes, ttlDays: lifetimeDays(lifetime) })
 		if (result.data) {
 			setSecret(result.data.apiTokenCreate.secret)
 		} else if (!rejectedName.reject(nameRejectionMessage(result.error), name)) {
@@ -154,7 +154,7 @@ export function NewTokenScreen() {
 	if (secret !== null) {
 		return (
 			<PageScreen title={__('New token', 'alphone')} breadcrumbs={breadcrumbs} headingLevel={2}>
-				<MintedSecret secret={secret} />
+				<TokenSecret secret={secret} />
 			</PageScreen>
 		)
 	}
@@ -164,7 +164,7 @@ export function NewTokenScreen() {
 				className="godmin-form"
 				onSubmit={(event) => {
 					event.preventDefault()
-					void submit()
+					void createToken()
 				}}
 			>
 				<ValidatedInputControl
@@ -208,8 +208,8 @@ export function NewTokenScreen() {
 				</label>
 				<Button
 					type="submit"
-					disabled={name.trim() === '' || scopes.length === 0 || isMinting}
-					loading={isMinting}
+					disabled={name.trim() === '' || scopes.length === 0 || isCreating}
+					loading={isCreating}
 				>
 					{__('Create token', 'alphone')}
 				</Button>
