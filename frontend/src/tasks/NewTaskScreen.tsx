@@ -15,7 +15,7 @@ import {
 	useToaster,
 	writeFailure,
 } from '@alphone/frontend-sdk'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 
 import { contactNameQuery, contactsQuery } from '../contacts/operations'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
@@ -76,6 +76,7 @@ export function NewTaskScreen({
 }) {
 	const graph = useGraph()
 	const toaster = useToaster()
+	const formId = useId()
 	const [title, setTitle] = useState('')
 	const [dueOn, setDueOn] = useState(date)
 	const [time, setTime] = useState('')
@@ -104,8 +105,24 @@ export function NewTaskScreen({
 	}
 
 	return (
-		<PageScreen title={__('New task', 'alphone')} breadcrumbs={<TaskBreadcrumbs date={date} />} headingLevel={2}>
+		<PageScreen
+			title={__('New task', 'alphone')}
+			breadcrumbs={<TaskBreadcrumbs date={date} />}
+			headingLevel={2}
+			actions={
+				<Button
+					type="submit"
+					form={formId}
+					size="compact"
+					disabled={title.trim() === '' || !isValidDate(dueOn) || isCreating || isContactLoading}
+					loading={isCreating}
+				>
+					{__('Create task', 'alphone')}
+				</Button>
+			}
+		>
 			<form
+				id={formId}
 				className="godmin-form"
 				onSubmit={(event) => {
 					event.preventDefault()
@@ -133,13 +150,6 @@ export function NewTaskScreen({
 				/>
 				<PrioritySelect value={priority} onChange={setPriority} />
 				<ContactPicker contact={contact} onPick={setContact} />
-				<Button
-					type="submit"
-					disabled={title.trim() === '' || !isValidDate(dueOn) || isCreating || isContactLoading}
-					loading={isCreating}
-				>
-					{__('Create task', 'alphone')}
-				</Button>
 			</form>
 		</PageScreen>
 	)

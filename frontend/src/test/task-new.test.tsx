@@ -8,7 +8,7 @@ import { beforeEach, expect, test } from 'vitest'
 
 import { sessionQueryKey } from '@gopherium/react-auth'
 import { createAppRouter } from '../router'
-import { renderAt, renderRoutedAt } from './render'
+import { compactClasses, renderAt, renderRoutedAt } from './render'
 
 const createdID = '0198c000-0000-7000-8000-000000000301'
 const contactID = '0198c000-0000-7000-8000-000000000302'
@@ -132,6 +132,22 @@ test('leads the breadcrumb back to the day being viewed', async () => {
 
 	expect(await screen.findByRole('heading', { level: 2, name: 'Tasks' })).toBeInTheDocument()
 	expect(router.state.location.search).toEqual({ date: '2026-08-10' })
+})
+
+test('sets Create task last in the page header, compact, naming the form of the task fields', async () => {
+	renderAt('/tasks/new')
+
+	const createButton = await screen.findByRole('button', { name: 'Create task' })
+	const pageHeader = createButton.closest('.godmin-page__head') as HTMLElement
+	expect(pageHeader).not.toBeNull()
+	expect(within(pageHeader).getAllByRole('button').at(-1)).toBe(createButton)
+	expect([...createButton.classList]).toEqual(expect.arrayContaining(compactClasses()))
+	const taskForm = screen.getByLabelText('Title').closest('form') as HTMLFormElement
+	expect(createButton).toHaveAttribute('type', 'submit')
+	expect(createButton).toHaveAttribute('form', taskForm.id)
+	for (const label of ['Due date', 'Time', 'Priority', 'Link a contact']) {
+		expect(taskForm).toContainElement(screen.getByLabelText(label))
+	}
 })
 
 test('creates a task and opens its detail', async () => {

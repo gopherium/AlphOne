@@ -37,6 +37,9 @@ const baselineDay = '2125-10-20'
 /** enterSaveDay is the day the check saving with Enter adds its task on, kept clear of the days other tests fill. */
 const enterSaveDay = '2125-11-17'
 
+/** enterCreateDay is the day the check creating with Enter adds a task on, kept clear of the days other tests fill. */
+const enterCreateDay = '2125-12-15'
+
 /** ListedRow is a task row as the time checks read it, its title beside the text of its time column. */
 type ListedRow = { title: string | null; time: string }
 
@@ -785,6 +788,22 @@ test('saves the task with Enter in the Title field', async ({ page, request }) =
 	await expect(page.getByRole('heading', { name: `${title} today` })).toBeVisible()
 	await expect(page.locator('.godmin-toasts').getByText('Task saved.', { exact: true })).toBeVisible()
 	expect(writes.map((body) => JSON.parse(body).variables.input.title)).toEqual([`${title} today`])
+})
+
+test('creates a task from the new task page with Enter in the Title field', async ({ page }) => {
+	const title = `Order more boxes ${Date.now()}`
+	const writes = taskWrites(page)
+
+	await page.goto(`/tasks/new?date=${enterCreateDay}`)
+	const titleField = page.getByRole('textbox', { name: 'Title' })
+	await titleField.fill(title)
+	await titleField.press('Enter')
+
+	await expect(page.getByRole('heading', { name: title })).toBeVisible()
+	await expect(page.locator('.godmin-toasts').getByText('Task added.', { exact: true })).toBeVisible()
+	expect(writes.map((body) => JSON.parse(body).variables.input)).toEqual([
+		expect.objectContaining({ title, dueOn: enterCreateDay }),
+	])
 })
 
 test('adds a task from a contact and links it back', async ({ page }) => {
