@@ -19,7 +19,7 @@ import {
 	writeFailure,
 } from '@alphone/frontend-sdk'
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 
 import { isValidDate, statusMessage, timeChange, titleRejectionMessage } from './format'
 import { taskDetailQuery, updateTaskMutation } from './operations'
@@ -79,12 +79,7 @@ export function TaskScreen({ taskId }: { taskId: string }) {
 			</PageScreen>
 		)
 	}
-	return (
-		<PageScreen title={task.title} breadcrumbs={<TaskBreadcrumbs date={task.dueOn} />} headingLevel={2}>
-			{task.contact ? <ContactLink contact={task.contact} /> : null}
-			<TaskForm key={`${task.title}-${task.dueOn}-${task.dueTime}`} task={task} />
-		</PageScreen>
-	)
+	return <TaskRecord key={`${task.title}-${task.dueOn}-${task.dueTime}`} task={task} />
 }
 
 /**
@@ -102,12 +97,14 @@ function ContactLink({ contact }: { contact: { id: string; name: string } }) {
 }
 
 /**
- * Renders the editable fields of a loaded task.
- * @returns The task form.
+ * Renders a loaded task as its page, its fields in a form and Complete or Reopen then Save in the page header.
+ * @param props - The task.
+ * @returns The task's page.
  */
-function TaskForm({ task }: { task: DetailedTask }) {
+function TaskRecord({ task }: { task: DetailedTask }) {
 	const graph = useGraph()
 	const toaster = useToaster()
+	const formId = useId()
 	const [title, setTitle] = useState(task.title)
 	const [dueOn, setDueOn] = useState(task.dueOn)
 	const [time, setTime] = useState(task.dueTime ?? '')
@@ -145,49 +142,57 @@ function TaskForm({ task }: { task: DetailedTask }) {
 	}
 
 	return (
-		<form
-			className="godmin-form"
-			onSubmit={(event) => {
-				event.preventDefault()
-				void submitSave()
-			}}
+		<PageScreen
+			title={task.title}
+			breadcrumbs={<TaskBreadcrumbs date={task.dueOn} />}
+			headingLevel={2}
+			actions={
+				<>
+					<Button variant="outline" size="compact" loading={isToggling} onClick={() => void submitToggle()}>
+						{task.status === 'done' ? __('Reopen', 'alphone') : __('Complete', 'alphone')}
+					</Button>
+					<Button
+						type="submit"
+						form={formId}
+						size="compact"
+						disabled={title.trim() === '' || !isValidDate(dueOn) || isSaving}
+						loading={isSaving}
+					>
+						{__('Save', 'alphone')}
+					</Button>
+				</>
+			}
 		>
-			<ValidatedInputControl
-				ref={titleFieldRef}
-				label={__('Title', 'alphone')}
-				value={title}
-				customValidity={titleValidity}
-				onChange={(event) => setTitle(event.target.value)}
-			/>
-			<InputControl
-				label={__('Due date', 'alphone')}
-				type="date"
-				value={dueOn}
-				onChange={(event) => setDueOn(event.target.value)}
-			/>
-			<InputControl
-				label={__('Time', 'alphone')}
-				type="time"
-				value={time}
-				onChange={(event) => setTime(event.target.value)}
-			/>
-			<PrioritySelect value={priority} onChange={setPriority} />
-			<div className="alphone-tasks__actions">
-				<Button
-					type="submit"
-					disabled={title.trim() === '' || !isValidDate(dueOn) || isSaving}
-					loading={isSaving}
-				>
-					{__('Save', 'alphone')}
-				</Button>
-				<Button
-					variant="outline"
-					loading={isToggling}
-					onClick={() => void submitToggle()}
-				>
-					{task.status === 'done' ? __('Reopen', 'alphone') : __('Complete', 'alphone')}
-				</Button>
-			</div>
-		</form>
+			{task.contact ? <ContactLink contact={task.contact} /> : null}
+			<form
+				id={formId}
+				className="godmin-form"
+				onSubmit={(event) => {
+					event.preventDefault()
+					void submitSave()
+				}}
+			>
+				<ValidatedInputControl
+					ref={titleFieldRef}
+					label={__('Title', 'alphone')}
+					value={title}
+					customValidity={titleValidity}
+					onChange={(event) => setTitle(event.target.value)}
+				/>
+				<InputControl
+					label={__('Due date', 'alphone')}
+					type="date"
+					value={dueOn}
+					onChange={(event) => setDueOn(event.target.value)}
+				/>
+				<InputControl
+					label={__('Time', 'alphone')}
+					type="time"
+					value={time}
+					onChange={(event) => setTime(event.target.value)}
+				/>
+				<PrioritySelect value={priority} onChange={setPriority} />
+			</form>
+		</PageScreen>
 	)
 }

@@ -34,6 +34,9 @@ const badgeDay = '2125-09-22'
 /** baselineDay is the day the phone time baseline check lists its tasks on, kept clear of the days other tests fill. */
 const baselineDay = '2125-10-20'
 
+/** enterSaveDay is the day the check saving with Enter adds its task on, kept clear of the days other tests fill. */
+const enterSaveDay = '2125-11-17'
+
 /** ListedRow is a task row as the time checks read it, its title beside the text of its time column. */
 type ListedRow = { title: string | null; time: string }
 
@@ -766,6 +769,22 @@ test('opens a task from the day list', async ({ page }) => {
 	await page.getByRole('button', { name: 'Save' }).click()
 
 	await expect(page.getByRole('heading', { name: `${title} today` })).toBeVisible()
+})
+
+test('saves the task with Enter in the Title field', async ({ page, request }) => {
+	const title = `Confirm the delivery ${Date.now()}`
+	const task = await createTask(request, { title, dueOn: enterSaveDay })
+	const writes = taskWrites(page)
+
+	await page.goto(`/tasks/${task.id}`)
+	const titleField = page.getByRole('textbox', { name: 'Title' })
+	await expect(titleField).toHaveValue(title)
+	await titleField.fill(`${title} today`)
+	await titleField.press('Enter')
+
+	await expect(page.getByRole('heading', { name: `${title} today` })).toBeVisible()
+	await expect(page.locator('.godmin-toasts').getByText('Task saved.', { exact: true })).toBeVisible()
+	expect(writes.map((body) => JSON.parse(body).variables.input.title)).toEqual([`${title} today`])
 })
 
 test('adds a task from a contact and links it back', async ({ page }) => {

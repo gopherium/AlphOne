@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, onTestFinished, test } from 'vitest'
 
 import { sessionQueryKey } from '@gopherium/react-auth'
-import { renderAt, renderRoutedAt } from './render'
+import { buttonClasses, compactClasses, renderAt, renderRoutedAt } from './render'
 
 const taskID = '0198c000-0000-7000-8000-000000000201'
 const contactID = '0198c000-0000-7000-8000-000000000202'
@@ -153,6 +153,28 @@ test('shows the task with its due date and priority', async () => {
 	expect(screen.getByLabelText('Due date')).toHaveValue('2026-08-10')
 	expect(screen.getByLabelText('Priority')).toHaveTextContent('Normal')
 })
+
+test(
+	'sets Complete and Save last in the page header, compact, with Save naming the form of the task fields',
+	async () => {
+		renderAt(`/tasks/${taskID}`)
+		await screen.findByRole('heading', { level: 2, name: 'Call the supplier' })
+
+		const completeButton = screen.getByRole('button', { name: 'Complete' })
+		const saveButton = screen.getByRole('button', { name: 'Save' })
+		const header = saveButton.closest('.godmin-page__head') as HTMLElement
+		expect(header).not.toBeNull()
+		expect(within(header).getAllByRole('button').slice(-2)).toEqual([completeButton, saveButton])
+		expect([...completeButton.classList]).toEqual(buttonClasses('outline', 'compact'))
+		expect([...saveButton.classList]).toEqual(expect.arrayContaining(compactClasses()))
+		const taskForm = screen.getByLabelText('Title').closest('form') as HTMLFormElement
+		expect(saveButton).toHaveAttribute('type', 'submit')
+		expect(saveButton).toHaveAttribute('form', taskForm.id)
+		for (const label of ['Due date', 'Time', 'Priority']) {
+			expect(taskForm).toContainElement(screen.getByLabelText(label))
+		}
+	},
+)
 
 test('shows an unmapped priority as normal', async () => {
 	stored = { ...stored, priority: 5 }
