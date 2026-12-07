@@ -19,7 +19,7 @@ import { createTaskMutation, taskListReads } from './operations'
 import { PrioritySelect } from './PrioritySelect'
 
 /**
- * Renders the one row form that adds a task, starting on the given day at normal priority.
+ * Renders the form adding a task, its fields on one row and Add task under it, from the given day at normal priority.
  * @returns The quick add form.
  */
 export function QuickAddForm({
@@ -102,14 +102,14 @@ export function QuickAddForm({
 					onChange={(event) => setTime(event.target.value)}
 				/>
 				<PrioritySelect value={priority} onChange={setPriority} />
-				<Button
-					type="submit"
-					disabled={title.trim() === '' || !isValidDate(dueOn) || isAdding}
-					loading={isAdding}
-				>
-					{__('Add task', 'alphone')}
-				</Button>
 			</div>
+			<Button
+				type="submit"
+				disabled={title.trim() === '' || !isValidDate(dueOn) || isAdding}
+				loading={isAdding}
+			>
+				{__('Add task', 'alphone')}
+			</Button>
 		</form>
 	)
 }

@@ -457,27 +457,31 @@ test('adds a task for the contact with no time while the Time field stays empty'
 	expect(created[0]).not.toHaveProperty('due_time')
 })
 
-test('lays the task title, the due date, the time, the priority and Add task on one form row', async () => {
-	renderAt(`/contacts/${contactID}`)
-	await screen.findByRole('list', { name: 'Contact tasks' })
-	const title = screen.getByRole('textbox', { name: 'Task title' })
-	const due = screen.getByLabelText('Due date')
-	const time = screen.getByLabelText('Time')
-	const priority = screen.getByLabelText('Priority')
-	const add = screen.getByRole('button', { name: 'Add task' })
+test(
+	'lays the task title, the due date, the time and the priority on one form row, and Add task under it',
+	async () => {
+		renderAt(`/contacts/${contactID}`)
+		await screen.findByRole('list', { name: 'Contact tasks' })
+		const title = screen.getByRole('textbox', { name: 'Task title' })
+		const due = screen.getByLabelText('Due date')
+		const time = screen.getByLabelText('Time')
+		const priority = screen.getByLabelText('Priority')
+		const add = screen.getByRole('button', { name: 'Add task' })
 
-	const row = title.closest('.godmin-form__row')
-	expect(row).not.toBeNull()
-	expect(row?.parentElement).toHaveClass('godmin-form')
-	const cells = [...(row as Element).children]
-	expect(cells).toHaveLength(5)
-	const fieldCells = [title, due, time, priority].map((field) => cells.find((cell) => cell.contains(field)))
-	expect(fieldCells).not.toContain(undefined)
-	expect(new Set(fieldCells).size).toBe(4)
-	expect(fieldCells.map((cell) => cells.indexOf(cell as Element))).toEqual([0, 1, 2, 3])
-	expect(add.parentElement).toBe(row)
-	expect(cells.at(-1)).toBe(add)
-})
+		const row = title.closest('.godmin-form__row')
+		expect(row).not.toBeNull()
+		expect(row?.parentElement).toHaveClass('godmin-form')
+		const cells = [...(row as Element).children]
+		expect(cells).toHaveLength(4)
+		const fieldCells = [title, due, time, priority].map((field) => cells.find((cell) => cell.contains(field)))
+		expect(fieldCells).not.toContain(undefined)
+		expect(new Set(fieldCells).size).toBe(4)
+		expect(fieldCells.map((cell) => cells.indexOf(cell as Element))).toEqual([0, 1, 2, 3])
+		expect(row?.contains(add)).toBe(false)
+		expect(add.parentElement).toBe(row?.parentElement)
+		expect(row?.nextElementSibling).toBe(add)
+	},
+)
 
 test('lets the contact task form fill its column as one row', async () => {
 	renderAt(`/contacts/${contactID}`)

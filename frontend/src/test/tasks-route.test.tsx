@@ -550,28 +550,31 @@ test('does not add a task without a title', async () => {
 	)
 })
 
-test('lays the task title, the due date, the time, the priority and Add task on one form row', async () => {
-	renderAt('/tasks')
-	await screen.findByText('Call the supplier')
-	const title = screen.getByRole('textbox', { name: 'Task title' })
-	const due = screen.getByLabelText('Due date')
-	const time = screen.getByLabelText('Time')
-	const priority = screen.getByLabelText('Priority')
-	const add = screen.getByRole('button', { name: 'Add task' })
+test(
+	'lays the task title, the due date, the time and the priority on one form row, and Add task under it',
+	async () => {
+		renderAt('/tasks')
+		await screen.findByText('Call the supplier')
+		const title = screen.getByRole('textbox', { name: 'Task title' })
+		const due = screen.getByLabelText('Due date')
+		const time = screen.getByLabelText('Time')
+		const priority = screen.getByLabelText('Priority')
+		const add = screen.getByRole('button', { name: 'Add task' })
 
-	const row = title.closest('.godmin-form__row')
-	expect(row).not.toBeNull()
-	expect(row?.parentElement).toHaveClass('godmin-form')
-	const cells = [...(row as Element).children]
-	expect(cells).toHaveLength(5)
-	const fieldCells = [title, due, time, priority].map((field) => cells.find((cell) => cell.contains(field)))
-	expect(fieldCells).not.toContain(undefined)
-	expect(new Set(fieldCells).size).toBe(4)
-	expect(fieldCells.map((cell) => cells.indexOf(cell as Element))).toEqual([0, 1, 2, 3])
-	expect(fieldCells).not.toContain(add)
-	expect(add.parentElement).toBe(row)
-	expect(cells.at(-1)).toBe(add)
-})
+		const row = title.closest('.godmin-form__row')
+		expect(row).not.toBeNull()
+		expect(row?.parentElement).toHaveClass('godmin-form')
+		const cells = [...(row as Element).children]
+		expect(cells).toHaveLength(4)
+		const fieldCells = [title, due, time, priority].map((field) => cells.find((cell) => cell.contains(field)))
+		expect(fieldCells).not.toContain(undefined)
+		expect(new Set(fieldCells).size).toBe(4)
+		expect(fieldCells.map((cell) => cells.indexOf(cell as Element))).toEqual([0, 1, 2, 3])
+		expect(row?.contains(add)).toBe(false)
+		expect(add.parentElement).toBe(row?.parentElement)
+		expect(row?.nextElementSibling).toBe(add)
+	},
+)
 
 test('lets the quick add form fill its column as one row', async () => {
 	renderAt('/tasks')
