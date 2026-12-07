@@ -340,6 +340,14 @@ msgid "Save"
 msgstr "Guardar"
 
 #, fuzzy
+msgid "Save changes"
+msgstr "Guardar cambios"
+
+#, fuzzy
+msgid "Saving changes"
+msgstr "Guardando cambios"
+
+#, fuzzy
 msgid "Scopes"
 msgstr "Ámbitos"
 

@@ -427,6 +427,12 @@ msgstr[1] ""
 msgid "Save"
 msgstr ""
 
+msgid "Save changes"
+msgstr ""
+
+msgid "Saving changes"
+msgstr ""
+
 msgid "Scopes"
 msgstr ""
 
