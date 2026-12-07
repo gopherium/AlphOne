@@ -21,7 +21,7 @@ import {
 } from '@alphone/frontend-sdk'
 import type { GraphFailure, TokenArea } from '@alphone/frontend-sdk'
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 
 import {
 	defaultLifetime,
@@ -126,6 +126,7 @@ function TokenSecret({ secret }: { secret: string }) {
  */
 export function NewTokenScreen() {
 	const toaster = useToaster()
+	const formId = useId()
 	const [name, setName] = useState('')
 	const [grants, setGrants] = useState<Grants>({})
 	const [lifetime, setLifetime] = useState(defaultLifetime)
@@ -159,8 +160,24 @@ export function NewTokenScreen() {
 		)
 	}
 	return (
-		<PageScreen title={__('New token', 'alphone')} breadcrumbs={breadcrumbs} headingLevel={2}>
+		<PageScreen
+			title={__('New token', 'alphone')}
+			breadcrumbs={breadcrumbs}
+			headingLevel={2}
+			actions={
+				<Button
+					type="submit"
+					form={formId}
+					size="compact"
+					disabled={name.trim() === '' || scopes.length === 0 || isCreating}
+					loading={isCreating}
+				>
+					{__('Create token', 'alphone')}
+				</Button>
+			}
+		>
 			<form
+				id={formId}
 				className="godmin-form"
 				onSubmit={(event) => {
 					event.preventDefault()
@@ -206,13 +223,6 @@ export function NewTokenScreen() {
 						))}
 					</select>
 				</label>
-				<Button
-					type="submit"
-					disabled={name.trim() === '' || scopes.length === 0 || isCreating}
-					loading={isCreating}
-				>
-					{__('Create token', 'alphone')}
-				</Button>
 			</form>
 		</PageScreen>
 	)

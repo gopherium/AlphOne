@@ -12,7 +12,7 @@ import { configureAppErrorText } from '../i18n/errors'
 import { startAppLocale } from '../i18n/start'
 import { plugins } from '../plugins'
 import { gate } from './gate'
-import { renderAt, renderRoutedAt } from './render'
+import { compactClasses, renderAt, renderRoutedAt } from './render'
 
 const secret = 'a1_dGVzdHNlY3JldHZhbHVlZm9ydGhlbWludGZvcm0'
 
@@ -131,6 +131,23 @@ test('serves the new token screen at /users/tokens/new', async () => {
 	renderAt('/users/tokens/new')
 
 	expect(await screen.findByRole('heading', { level: 2, name: 'New token' })).toBeInTheDocument()
+})
+
+test('sets Create token last in the page header, compact, naming the form of the token fields', async () => {
+	renderAt('/users/tokens/new')
+	await screen.findByRole('heading', { level: 2, name: 'New token' })
+
+	const createButton = screen.getByRole('button', { name: 'Create token' })
+	const pageHeader = createButton.closest('.godmin-page__head') as HTMLElement
+	expect(pageHeader).not.toBeNull()
+	expect(within(pageHeader).getAllByRole('button').at(-1)).toBe(createButton)
+	expect([...createButton.classList]).toEqual(expect.arrayContaining(compactClasses()))
+	const tokenForm = screen.getByLabelText('Name').closest('form') as HTMLFormElement
+	expect(createButton).toHaveAttribute('type', 'submit')
+	expect(createButton).toHaveAttribute('form', tokenForm.id)
+	expect(tokenForm).toContainElement(screen.getByRole('group', { name: 'Areas' }))
+	expect(tokenForm).toContainElement(screen.getByRole('checkbox', { name: 'Read tasks' }))
+	expect(tokenForm).toContainElement(screen.getByLabelText('Expires'))
 })
 
 test('leads the breadcrumb back to the token list', async () => {
