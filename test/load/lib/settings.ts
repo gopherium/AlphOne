@@ -9,6 +9,12 @@ const wholeNumberPattern = /^[0-9]+$/
 /** durationPattern matches a k6 duration such as 90s, 2m or 1h30m. */
 const durationPattern = /^([0-9]+(ms|s|m|h))+$/
 
+/** durationPartPattern matches each number and unit of a k6 duration. */
+const durationPartPattern = /([0-9]+)(ms|s|m|h)/g
+
+/** unitSeconds is how many seconds one of each duration unit lasts. */
+const unitSeconds: Record<string, number> = { ms: 0.001, s: 1, m: 60, h: 3600 }
+
 /**
  * Returns a count setting, its default when it is unset or empty.
  * @param env - The environment to read.
@@ -44,6 +50,19 @@ export function durationSetting(env: Env, name: string, fallback: string): strin
 		throw new Error(`${name} must be a duration such as 90s or 2m, got "${text}"`)
 	}
 	return text
+}
+
+/**
+ * Returns how many seconds a k6 duration lasts.
+ * @param duration - The duration text, such as 90s or 1h30m.
+ * @returns The seconds its parts add up to.
+ */
+export function durationSeconds(duration: string): number {
+	let seconds = 0
+	for (const part of duration.matchAll(durationPartPattern)) {
+		seconds += Number(part[1]) * unitSeconds[part[2]]
+	}
+	return seconds
 }
 
 /**

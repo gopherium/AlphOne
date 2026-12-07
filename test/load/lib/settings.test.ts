@@ -3,7 +3,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { choiceSetting, countSetting, durationSetting, fractionSetting, requiredSetting } from './settings.ts'
+import {
+	choiceSetting, countSetting, durationSeconds, durationSetting, fractionSetting, requiredSetting,
+} from './settings.ts'
 
 test('a count setting left unset or empty gives its default', () => {
 	assert.equal(countSetting({}, 'LOAD_USERS', 20), 20)
@@ -32,6 +34,13 @@ test('a duration setting k6 cannot read is rejected', () => {
 		assert.throws(() => durationSetting({ LOAD_DURATION: value }, 'LOAD_DURATION', '2m'),
 			/LOAD_DURATION must be a duration such as 90s or 2m/)
 	}
+})
+
+test('a duration is as many seconds as its parts add up to', () => {
+	assert.equal(durationSeconds('90s'), 90)
+	assert.equal(durationSeconds('2m'), 120)
+	assert.equal(durationSeconds('1h30m'), 5400)
+	assert.equal(durationSeconds('1m30s500ms'), 90.5)
 })
 
 test('a fraction setting reads a number above 0 up to 1', () => {
