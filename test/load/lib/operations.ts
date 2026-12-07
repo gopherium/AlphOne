@@ -23,12 +23,12 @@ export interface TaskSeed {
 	contactId: string
 }
 
-/** seededContacts reads a page of the seeded contacts, sorted by name. */
-export const seededContacts: Operation<{ limit: number }> = {
+/** seededContacts reads the page of seeded contacts that starts at an offset, sorted by name. */
+export const seededContacts: Operation<number> = {
 	name: 'seededContacts',
-	document: 'query LoadSeededContacts($q: String, $limit: Int) '
-		+ '{ contactPage(q: $q, limit: $limit) { total items { id name } } }',
-	variables: (page) => ({ q: seededContactPrefix, limit: page.limit }),
+	document: 'query LoadSeededContacts($q: String, $offset: Int) '
+		+ '{ contactPage(q: $q, offset: $offset) { total items { id name } } }',
+	variables: (offset) => ({ q: seededContactPrefix, offset }),
 }
 
 /** contactPage searches the contact page for the first letters of a seeded contact's name. */
