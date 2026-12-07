@@ -11,7 +11,7 @@ import {
 	useToaster,
 	writeFailure,
 } from '@alphone/frontend-sdk'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 
 import { ContactBreadcrumbs } from './ContactBreadcrumbs'
 import { createContactMutation } from './operations'
@@ -32,6 +32,7 @@ export function NewContactScreen({
 	onCreated: (contact: CreatedContact) => void
 }) {
 	const toaster = useToaster()
+	const formId = useId()
 	const [name, setName] = useState('')
 	const [{ fetching: isCreating }, runCreate] = useGraphMutation(createContactMutation)
 	const rejectedName = useRejectedField(name)
@@ -47,30 +48,37 @@ export function NewContactScreen({
 	}
 
 	return (
-		<PageScreen title={__('New contact', 'alphone')} headingLevel={2} breadcrumbs={<ContactBreadcrumbs />}>
+		<PageScreen
+			title={__('New contact', 'alphone')}
+			headingLevel={2}
+			breadcrumbs={<ContactBreadcrumbs />}
+			actions={
+				<Button
+					type="submit"
+					form={formId}
+					size="compact"
+					disabled={name.trim() === '' || isCreating}
+					loading={isCreating}
+				>
+					{__('Create contact', 'alphone')}
+				</Button>
+			}
+		>
 			<form
+				id={formId}
 				className="godmin-form"
 				onSubmit={(event) => {
 					event.preventDefault()
 					void createContact()
 				}}
 			>
-				<div className="godmin-form__row">
-					<ValidatedInputControl
-						ref={nameFieldRef}
-						label={__('Name', 'alphone')}
-						value={name}
-						customValidity={nameValidity}
-						onChange={(event) => setName(event.target.value)}
-					/>
-					<Button
-						type="submit"
-						disabled={name.trim() === '' || isCreating}
-						loading={isCreating}
-					>
-						{__('Create contact', 'alphone')}
-					</Button>
-				</div>
+				<ValidatedInputControl
+					ref={nameFieldRef}
+					label={__('Name', 'alphone')}
+					value={name}
+					customValidity={nameValidity}
+					onChange={(event) => setName(event.target.value)}
+				/>
 			</form>
 		</PageScreen>
 	)

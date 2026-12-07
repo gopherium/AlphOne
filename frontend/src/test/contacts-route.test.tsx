@@ -14,8 +14,6 @@ import {
 	anaID,
 	brunoID,
 	detailFor,
-	expectFieldIn,
-	formRowChildren,
 	identityID1,
 	identityID2,
 	serveAnaGarcia,
@@ -210,17 +208,29 @@ test('drops the session when the create is unauthorized', async () => {
 	)
 })
 
-test('lays the name and Create contact on one form row at the readable width', async () => {
+test('sets Create contact last in the page header, compact, naming the form of the Name field', async () => {
 	renderAt('/contacts/new')
-	await screen.findByLabelText('Name')
+	const nameForm = (await screen.findByLabelText('Name')).closest('form') as HTMLFormElement
 
-	const create = screen.getByRole('button', { name: 'Create contact' })
-	const cells = formRowChildren('Create contact')
-	expect(cells).toHaveLength(2)
-	expectFieldIn(cells[0], 'Name')
-	expect(cells[1]).toBe(create)
-	expect(create.closest('form')).toHaveClass('godmin-form')
-	expect(create.closest('form')).not.toHaveClass('godmin-form--inline')
+	const createButton = screen.getByRole('button', { name: 'Create contact' })
+	const pageHeader = createButton.closest('.godmin-page__head') as HTMLElement
+	expect(pageHeader).not.toBeNull()
+	expect(within(pageHeader).getAllByRole('button').at(-1)).toBe(createButton)
+	expect([...createButton.classList]).toEqual(expect.arrayContaining(compactClasses()))
+	expect(createButton).toHaveAttribute('type', 'submit')
+	expect(nameForm.id).not.toBe('')
+	expect(createButton).toHaveAttribute('form', nameForm.id)
+})
+
+test('draws the Name field of a new contact in a stacked form with no form row', async () => {
+	renderAt('/contacts/new')
+	const nameField = await screen.findByLabelText('Name')
+
+	const nameForm = nameField.closest('form') as HTMLFormElement
+	expect(nameForm).toHaveClass('godmin-form')
+	expect(nameForm).not.toHaveClass('godmin-form--inline')
+	expect(nameForm.querySelector('.godmin-form__row')).toBeNull()
+	expect(nameForm).not.toContainElement(screen.getByRole('button', { name: 'Create contact' }))
 })
 
 test('shows the contact detail with its identities', async () => {
