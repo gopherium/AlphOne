@@ -58,21 +58,21 @@ export function TaskBreadcrumbs({ date }: { date?: string }) {
  * @returns The task screen.
  */
 export function TaskScreen({ taskId }: { taskId: string }) {
-	const [result] = useGraphQuery({
+	const [taskResult] = useGraphQuery({
 		query: taskDetailQuery,
 		variables: { id: taskId },
 		requestPolicy: 'cache-and-network',
 	})
-	const task = result.data?.task
+	const task = taskResult.data?.task
 
-	if (result.fetching && task === undefined) {
+	if (taskResult.fetching && task === undefined) {
 		return (
 			<PageScreen title={__('Task', 'alphone')} breadcrumbs={<TaskBreadcrumbs />} headingLevel={2}>
 				<LoadingScreen label={__('Loading task…', 'alphone')} />
 			</PageScreen>
 		)
 	}
-	if (result.error || !task) {
+	if (taskResult.error || !task) {
 		return (
 			<PageScreen title={__('Task', 'alphone')} breadcrumbs={<TaskBreadcrumbs />} headingLevel={2}>
 				<ErrorNotice>{__('The task could not be loaded.', 'alphone')}</ErrorNotice>
@@ -107,7 +107,7 @@ function TaskRecord({ task }: { task: DetailedTask }) {
 	const formId = useId()
 	const [title, setTitle] = useState(task.title)
 	const [dueOn, setDueOn] = useState(task.dueOn)
-	const [time, setTime] = useState(task.dueTime ?? '')
+	const [dueTime, setDueTime] = useState(task.dueTime ?? '')
 	const [priority, setPriority] = useState(task.priority)
 	const [{ fetching: isSaving }, runSave] = useGraphMutation(updateTaskMutation)
 	const [{ fetching: isToggling }, runToggle] = useGraphMutation(updateTaskMutation)
@@ -121,23 +121,23 @@ function TaskRecord({ task }: { task: DetailedTask }) {
 	const showSaveFailure = (error: unknown) => {
 		toaster.show(writeFailure(__('Could not save the task.', 'alphone'), error))
 	}
-	const submitSave = async () => {
-		const result = await runSave({
+	const saveTask = async () => {
+		const saveResult = await runSave({
 			id: task.id,
-			input: { title, dueOn, ...timeChange(time, task.dueTime), priority },
+			input: { title, dueOn, ...timeChange(dueTime, task.dueTime), priority },
 		})
-		if (result.data) {
+		if (saveResult.data) {
 			showToastAndRefetch(__('Task saved.', 'alphone'))
-		} else if (!rejectedTitle.reject(titleRejectionMessage(result.error), title)) {
-			showSaveFailure(result.error)
+		} else if (!rejectedTitle.reject(titleRejectionMessage(saveResult.error), title)) {
+			showSaveFailure(saveResult.error)
 		}
 	}
-	const submitToggle = async () => {
-		const result = await runToggle({ id: task.id, input: { status: nextStatus } })
-		if (result.data) {
+	const toggleStatus = async () => {
+		const toggleResult = await runToggle({ id: task.id, input: { status: nextStatus } })
+		if (toggleResult.data) {
 			showToastAndRefetch(statusMessage(nextStatus))
 		} else {
-			showSaveFailure(result.error)
+			showSaveFailure(toggleResult.error)
 		}
 	}
 
@@ -148,7 +148,7 @@ function TaskRecord({ task }: { task: DetailedTask }) {
 			headingLevel={2}
 			actions={
 				<>
-					<Button variant="outline" size="compact" loading={isToggling} onClick={() => void submitToggle()}>
+					<Button variant="outline" size="compact" loading={isToggling} onClick={() => void toggleStatus()}>
 						{task.status === 'done' ? __('Reopen', 'alphone') : __('Complete', 'alphone')}
 					</Button>
 					<Button
@@ -169,7 +169,7 @@ function TaskRecord({ task }: { task: DetailedTask }) {
 				className="godmin-form"
 				onSubmit={(event) => {
 					event.preventDefault()
-					void submitSave()
+					void saveTask()
 				}}
 			>
 				<ValidatedInputControl
@@ -188,8 +188,8 @@ function TaskRecord({ task }: { task: DetailedTask }) {
 				<InputControl
 					label={__('Time', 'alphone')}
 					type="time"
-					value={time}
-					onChange={(event) => setTime(event.target.value)}
+					value={dueTime}
+					onChange={(event) => setDueTime(event.target.value)}
 				/>
 				<PrioritySelect value={priority} onChange={setPriority} />
 			</form>
