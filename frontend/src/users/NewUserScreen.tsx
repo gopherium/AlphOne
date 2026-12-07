@@ -6,8 +6,8 @@ import {
 	PageBreadcrumb,
 	PageBreadcrumbs,
 	PageScreen,
+	RequiredField,
 	Text,
-	ValidatedInputControl,
 	ValidationError,
 	__,
 	rejectionMessage,
@@ -16,7 +16,6 @@ import {
 	useToaster,
 	writeFailure,
 } from '@alphone/frontend-sdk'
-import type { RejectedField } from '@alphone/frontend-sdk'
 import {
 	ValidationError as AccountValidationError,
 	fieldError,
@@ -28,34 +27,10 @@ import { RoleSelect, addUserErrorMessageOf } from '@gopherium/react-auth/wpds/us
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState } from 'react'
-import type { ComponentProps, RefObject } from 'react'
+import type { RefObject } from 'react'
 
 import { accountErrorMessages } from './errorMessages'
 import { roleLabels, startingRole } from './roles'
-
-/** FieldProps are the props of the WPDS field a required field draws. */
-type FieldProps = ComponentProps<typeof ValidatedInputControl>
-
-/** RequiredFieldProps are what a field the form needs filled takes beside the props of the WPDS field. */
-type RequiredFieldProps = Omit<FieldProps, 'value' | 'required' | 'customValidity' | 'ref'> & {
-	/** value is what the field holds. */
-	value: string
-	/** rejectedField is the server's rejection of the field's value, if any, and the ref that ties it to the field. */
-	rejectedField: RejectedField
-	/** missingValueMessage is the words the field shows under it while it holds nothing but spaces. */
-	missingValueMessage: string
-}
-
-/**
- * Renders a field the form needs filled, its words under it once the reader leaves it or sends the form.
- * @param props - The value, the server's rejection of it, the words for a missing value and the field's own props.
- * @returns The field.
- */
-function RequiredField({ rejectedField: { ref, validity }, missingValueMessage, ...fieldProps }: RequiredFieldProps) {
-	const missingValueValidity =
-		fieldProps.value.trim() === '' ? { type: 'invalid' as const, message: missingValueMessage } : undefined
-	return <ValidatedInputControl {...fieldProps} ref={ref} required customValidity={validity ?? missingValueValidity} />
-}
 
 /**
  * Returns the words a refused invitation reads as, the server's own only for a refused value it named no code for.
