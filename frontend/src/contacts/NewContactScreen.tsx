@@ -36,7 +36,7 @@ export function NewContactScreen({
 	const [{ fetching: isCreating }, runCreate] = useGraphMutation(createContactMutation)
 	const rejectedName = useRejectedField(name)
 	const { ref: nameFieldRef, validity: nameValidity } = rejectedName
-	const submit = async () => {
+	const createContact = async () => {
 		const result = await runCreate({ name })
 		if (result.data) {
 			toaster.show(__('Contact added.', 'alphone'))
@@ -52,7 +52,7 @@ export function NewContactScreen({
 				className="godmin-form"
 				onSubmit={(event) => {
 					event.preventDefault()
-					void submit()
+					void createContact()
 				}}
 			>
 				<div className="godmin-form__row">
