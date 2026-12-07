@@ -1,0 +1,15 @@
+{
+  "name": "@alphone/load",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test lib/*.test.ts",
+    "typecheck": "tsc -b"
+  },
+  "devDependencies": {
+    "@types/k6": "^2.4.1",
+    "@types/node": "^26.6.11",
+    "typescript": "^6.0.2"
+  }
+}
