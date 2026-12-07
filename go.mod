@@ -15,7 +15,7 @@ require (
 	github.com/gopherium/framework/dbkit v0.3.0
 	github.com/gopherium/framework/dbkit/postgres v0.4.0
 	github.com/gopherium/framework/goncierge v0.1.0
-	github.com/gopherium/framework/gonsole v0.9.0
+	github.com/gopherium/framework/gonsole v0.9.1-0.20261207140125-5410dced5582
 	github.com/gopherium/framework/gonsole/auth v0.9.0
 	github.com/gopherium/framework/gonsole/auth/postgres v0.2.0
 	github.com/gopherium/framework/mailkit v0.1.0

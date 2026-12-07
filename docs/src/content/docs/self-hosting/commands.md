@@ -221,6 +221,19 @@ contacts a plugin's demo data creates raise `contact.created`, so a
 webhook subscribed to that event receives them at the next start of the
 server.
 
+While `ALPHONE_SMTP_HOST` holds a value, `seed` exits 1 before it
+migrates or stores anything, on a dry run too. A relay usually means an
+install that sends real mail, and the demo logins share a public
+password:
+
+```text
+alphone: seed: ALPHONE_SMTP_HOST is set, pass -allow-mail-relay to store the demo data anyway
+```
+
+- `-allow-mail-relay` stores the demo data while a relay is set. Pass it
+  only on a machine you develop on, with a relay that delivers to a test
+  inbox. A host of only spaces counts as unset.
+
 ### version
 
 ```sh

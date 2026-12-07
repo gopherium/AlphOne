@@ -24,6 +24,9 @@ import (
 // operatorCommandsFeature is the feature the command line answers to.
 const operatorCommandsFeature = "../../test/features/features/operator-commands.feature"
 
+// seedMailRelayFeature is the feature seeding answers to while a mail relay is set.
+const seedMailRelayFeature = "../../test/features/features/seed-mail-relay.feature"
+
 // wipTag marks the scenarios whose steps are not bound yet.
 const wipTag = "@wip"
 
@@ -605,4 +608,8 @@ func runFeature(t *testing.T, path string, initialize func(*godog.ScenarioContex
 
 func TestOperatorCommands(t *testing.T) {
 	runFeature(t, operatorCommandsFeature, initializeOperatorCommands(t))
+}
+
+func TestSeedMailRelay(t *testing.T) {
+	runFeature(t, seedMailRelayFeature, initializeOperatorCommands(t))
 }

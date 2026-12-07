@@ -63,7 +63,8 @@ and `ALPHONE_SMTP_TLS` are refused without a host, with an error such as
 `ALPHONE_SMTP_PORT is set but ALPHONE_SMTP_HOST is not`.
 `ALPHONE_MAIL_TEMPLATE_DIR` is read only with a host. A relay also needs
 [`ALPHONE_PUBLIC_URL`](#core), the address the link in every mail leads
-back to.
+back to. While a host is set, [`alphone seed`](/self-hosting/commands/#seed)
+exits 1 unless you pass `-allow-mail-relay`.
 
 | Variable | Purpose |
 | --- | --- |
