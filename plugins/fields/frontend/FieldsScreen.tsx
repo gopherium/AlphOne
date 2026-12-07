@@ -191,24 +191,24 @@ function FieldList({
 	readFailure: GraphFailure | undefined
 }) {
 	const order = useFieldOrder(fields, onChanged)
-	const region = useRef<HTMLDivElement>(null)
-	const archiving = useArchive(order.rows, onChanged, readFailure, region)
-	const body = useRef<HTMLTableSectionElement>(null)
-	const onLeave = useFocusKept(region, body, order.rows)
-	const empty = order.rows.length === 0
+	const regionRef = useRef<HTMLDivElement>(null)
+	const archiveState = useArchive(order.rows, onChanged, readFailure, regionRef)
+	const bodyRef = useRef<HTMLTableSectionElement>(null)
+	const onLeave = useFocusKept(regionRef, bodyRef, order.rows)
+	const isEmpty = order.rows.length === 0
 
 	return (
 		<div
-			ref={region}
+			ref={regionRef}
 			className="godmin-table-scroll"
 			role="region"
 			aria-label={__('Fields', 'alphone-fields')}
-			tabIndex={empty ? -1 : 0}
+			tabIndex={isEmpty ? -1 : 0}
 		>
-			{empty ? (
+			{isEmpty ? (
 				<NoFields />
 			) : (
-				<FieldTable rows={order.rows} body={body} onMove={order.move} archiving={archiving} onLeave={onLeave} />
+				<FieldTable rows={order.rows} bodyRef={bodyRef} onMove={order.move} archiveState={archiveState} onLeave={onLeave} />
 			)}
 		</div>
 	)
@@ -358,15 +358,15 @@ function useArchive(
  */
 function FieldTable({
 	rows,
-	body,
+	bodyRef,
 	onMove,
-	archiving,
+	archiveState,
 	onLeave,
 }: {
 	rows: readonly FieldRow[]
-	body: RefObject<HTMLTableSectionElement | null>
-	onMove: (at: number, offset: number) => void
-	archiving: Archiving
+	bodyRef: RefObject<HTMLTableSectionElement | null>
+	onMove: (index: number, offset: number) => void
+	archiveState: Archiving
 	onLeave: (mark: FocusMark) => void
 }) {
 	return (
@@ -379,17 +379,17 @@ function FieldTable({
 					<th scope="col" className="godmin-table__actions" />
 				</tr>
 			</thead>
-			<tbody ref={body} onKeyDown={ignoreHeldEnter}>
-				{rows.map((field, at) => (
+			<tbody ref={bodyRef} onKeyDown={ignoreHeldEnter}>
+				{rows.map((field, index) => (
 					<FieldTableRow
 						key={field.id}
 						field={field}
-						at={at}
+						index={index}
 						count={rows.length}
-						locked={archiving.locked}
-						focus={archiving.focus?.id === field.id ? archiving.focus : undefined}
-						onArchive={() => archiving.archive(field)}
-						onMove={(offset) => onMove(at, offset)}
+						isArchiveLocked={archiveState.locked}
+						trashFocus={archiveState.focus?.id === field.id ? archiveState.focus : undefined}
+						onArchive={() => archiveState.archive(field)}
+						onMove={(offset) => onMove(index, offset)}
 						onLeave={onLeave}
 					/>
 				))}
@@ -503,34 +503,34 @@ function trashOf(row: HTMLTableRowElement) {
  */
 function FieldTableRow({
 	field,
-	at,
+	index,
 	count,
-	locked,
-	focus,
+	isArchiveLocked,
+	trashFocus,
 	onArchive,
 	onMove,
 	onLeave,
 }: {
 	field: FieldRow
-	at: number
+	index: number
 	count: number
-	locked: boolean
-	focus: TrashFocus | undefined
+	isArchiveLocked: boolean
+	trashFocus: TrashFocus | undefined
 	onArchive: () => void
 	onMove: (offset: number) => void
 	onLeave: (mark: FocusMark) => void
 }) {
-	const element = useRef<HTMLTableRowElement>(null)
-	useLeaveReported(element, onLeave)
+	const rowRef = useRef<HTMLTableRowElement>(null)
+	useLeaveReported(rowRef, onLeave)
 
 	useEffect(() => {
-		if (focus) {
-			trashOf(element.current as HTMLTableRowElement).focus()
+		if (trashFocus) {
+			trashOf(rowRef.current as HTMLTableRowElement).focus()
 		}
-	}, [focus])
+	}, [trashFocus])
 
 	return (
-		<tr ref={element}>
+		<tr ref={rowRef}>
 			<td>
 				<div className="godmin-table__cell">{field.label}</div>
 			</td>
@@ -545,9 +545,9 @@ function FieldTableRow({
 			<td className="godmin-table__actions">
 				<div className="godmin-table__cell">
 					<RowControls
-						at={at}
+						at={index}
 						count={count}
-						removable={!locked}
+						removable={!isArchiveLocked}
 						labels={{
 							moveUp: sprintf(__('Move %(label)s up', 'alphone-fields'), { label: field.label }),
 							moveDown: sprintf(__('Move %(label)s down', 'alphone-fields'), { label: field.label }),
@@ -656,11 +656,11 @@ function AddFieldForm({ knownNames, onAnswered }: { knownNames: KnownNames; onAn
 	const [subFields, setSubFields] = useState<DraftSubField[]>([])
 	const [rejectedNames, setRejectedNames] = useState<readonly string[]>([])
 	const kinds = kindItems()
-	const [{ fetching: isDefining }, define] = useGraphMutation(defineFieldMutation)
+	const [{ fetching: isDefining }, runDefine] = useGraphMutation(defineFieldMutation)
 	const rejectedLabel = useRejectedField(label)
 	const { ref: labelFieldRef, validity: labelValidity } = rejectedLabel
 	const isRepeater = kind === 'REPEATER'
-	const submit = async () => {
+	const addField = async () => {
 		const isLabelTaken = labelHeld(label, knownNames.live)
 		setIsLabelTakenNoticeShown(isLabelTaken)
 		if (isLabelTaken) {
@@ -668,7 +668,7 @@ function AddFieldForm({ knownNames, onAnswered }: { knownNames: KnownNames; onAn
 		}
 		const name = fieldName(label, knownNames, rejectedNames)
 		const sentSubFields = isRepeater ? namedSubFields(subFields) : undefined
-		const result = await define({ name, label, kind, subFields: sentSubFields })
+		const result = await runDefine({ name, label, kind, subFields: sentSubFields })
 		if (!result.error?.networkError) {
 			onAnswered()
 		}
@@ -692,7 +692,7 @@ function AddFieldForm({ knownNames, onAnswered }: { knownNames: KnownNames; onAn
 			className="godmin-form godmin-form--inline"
 			onSubmit={(event) => {
 				event.preventDefault()
-				void submit()
+				void addField()
 			}}
 		>
 			{isLabelTakenNoticeShown ? (
@@ -765,7 +765,7 @@ function SubFieldRows({
 						/>
 					</div>
 				)}
-				rowLabel={(at) => sprintf(__('Sub field %(number)s', 'alphone-fields'), { number: formatNumber(at + 1) })}
+				rowLabel={(index) => sprintf(__('Sub field %(number)s', 'alphone-fields'), { number: formatNumber(index + 1) })}
 				labels={{
 					add: __('Add sub field', 'alphone-fields'),
 					empty: __('No sub fields yet.', 'alphone-fields'),
