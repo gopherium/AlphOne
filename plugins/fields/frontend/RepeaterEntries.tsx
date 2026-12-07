@@ -58,21 +58,21 @@ export function RepeaterEntries({
 	stored: unknown
 	onGone: GoneHandler
 }) {
-	const heading = useId()
+	const headingId = useId()
 	const entries = useMemo(() => entriesOf(stored), [stored])
 	const firstPage = firstPageOf(useAdminSettings(), entries.length)
 	const actions = useEntryActions({ contactId, field, entries, firstPage, onGone })
-	const listed = actions.listed
-	const more = {
-		hasNextPage: listed.length > 0 && listed.length < entries.length,
+	const drawnEntries = actions.drawnEntries
+	const loadMoreQuery = {
+		hasNextPage: drawnEntries.length > 0 && drawnEntries.length < entries.length,
 		isFetchingNextPage: false,
 		fetchNextPage: async () => actions.loadMore(),
 	}
 
 	return (
-		<Card.Root role="group" aria-labelledby={heading}>
+		<Card.Root role="group" aria-labelledby={headingId}>
 			<Card.Header>
-				<SectionTitle level={3} id={heading}>
+				<SectionTitle level={3} id={headingId}>
 					{field.label}
 				</SectionTitle>
 			</Card.Header>
@@ -81,25 +81,25 @@ export function RepeaterEntries({
 					<AddEntryForm
 						contactId={contactId}
 						field={field}
-						focusCount={actions.addFocus}
-						onAdded={actions.added}
+						focusCount={actions.addFormFocusCount}
+						onAdded={actions.focusAddFormAfterAdd}
 						onGone={onGone}
 					/>
 					{entries.length === 0 && <Text role="status">{__('No entries yet.', 'alphone-fields')}</Text>}
-					{listed.length > 0 && (
-						<LogList aria-labelledby={heading}>
-							{listed.map((entry) => (
+					{drawnEntries.length > 0 && (
+						<LogList aria-labelledby={headingId}>
+							{drawnEntries.map((entry) => (
 								<EntryRow
 									key={entry.id}
 									entry={entry}
 									subFields={field.subFields}
 									row={actions.rowOf(entry.id)}
-									on={actions.on}
+									entryHandlers={actions.entryHandlers}
 								/>
 							))}
 						</LogList>
 					)}
-					<LoadMore query={more}>{__('Load more entries', 'alphone-fields')}</LoadMore>
+					<LoadMore query={loadMoreQuery}>{__('Load more entries', 'alphone-fields')}</LoadMore>
 				</Stack>
 				{actions.removal ? <RemoveEntryDialog removal={actions.removal} /> : null}
 			</Card.Content>
@@ -141,17 +141,17 @@ function AddEntryForm({
 	contactId: string
 	field: RepeaterRow
 	focusCount: number
-	onAdded: (from: Element | null) => void
+	onAdded: (focusedElement: Element | null) => void
 	onGone: GoneHandler
 }) {
-	const [picked, setPicked] = useState<ReadonlyMap<string, string>>(() => new Map())
-	const [add, runAdd] = useGraphMutation(addContactFieldEntryMutation)
+	const [editedCells, setEditedCells] = useState<ReadonlyMap<string, string>>(() => new Map())
+	const [{ fetching: isAdding }, runAdd] = useGraphMutation(addContactFieldEntryMutation)
 	const graph = useGraph()
 	const toaster = useToaster()
 	const formRef = useRef<HTMLFormElement>(null)
-	const shown = draftCells(field.subFields, picked, localDay(new Date()))
+	const entryDraft = draftCells(field.subFields, editedCells, localDay(new Date()))
 	const label = sprintf(__('Add an entry to %(label)s', 'alphone-fields'), { label: field.label })
-	const failed = __('Could not add the entry.', 'alphone-fields')
+	const addFailureSummary = __('Could not add the entry.', 'alphone-fields')
 
 	useEffect(() => {
 		if (focusCount > 0) {
@@ -159,19 +159,19 @@ function AddEntryForm({
 		}
 	}, [focusCount])
 
-	const submit = async () => {
-		const from = document.activeElement
-		const result = await runAdd({ contactId, field: field.name, entry: typedEntry(field.subFields, shown) })
+	const addEntry = async () => {
+		const focusedElement = document.activeElement
+		const result = await runAdd({ contactId, field: field.name, entry: typedEntry(field.subFields, entryDraft) })
 		refetchAfter(graph, result.error)
 		const outcome = outcomeOf(result.error)
 		if (outcome === 'done') {
-			setPicked(new Map())
+			setEditedCells(new Map())
 			toaster.show(__('Entry added.', 'alphone-fields'))
-			onAdded(from)
+			onAdded(focusedElement)
 		} else if (outcome === 'field-gone') {
-			onGone(entryMessage(result.error as GraphFailure, failed), from)
+			onGone(entryMessage(result.error as GraphFailure, addFailureSummary), focusedElement)
 		} else {
-			toaster.show(entryFailure(failed, result.error as GraphFailure))
+			toaster.show(entryFailure(addFailureSummary, result.error as GraphFailure))
 		}
 	}
 
@@ -182,19 +182,19 @@ function AddEntryForm({
 			aria-label={label}
 			onSubmit={(event) => {
 				event.preventDefault()
-				void submit()
+				void addEntry()
 			}}
 		>
 			<EntryCells
 				subFields={field.subFields}
-				draft={shown}
-				disabled={add.fetching}
-				onChange={(name, text) => setPicked((held) => new Map(held).set(name, text))}
+				draft={entryDraft}
+				disabled={isAdding}
+				onChange={(name, text) => setEditedCells((cells) => new Map(cells).set(name, text))}
 			/>
 			<Button
 				type="submit"
-				disabled={!holdsInput(field.subFields, picked) || add.fetching}
-				loading={add.fetching}
+				disabled={!holdsInput(field.subFields, editedCells) || isAdding}
+				loading={isAdding}
 			>
 				{label}
 			</Button>

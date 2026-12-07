@@ -46,7 +46,7 @@ export type GoneHandler = (message: string, from: Element | null) => void
 
 /** SettleSteps are what a settled call says it failed with and does once it succeeds. */
 interface SettleSteps {
-	failed: string
+	failureSummary: string
 	done: () => void
 }
 
@@ -72,7 +72,7 @@ function useDrawnEntries(entries: readonly StoredEntry[], firstPage: number, kep
 /**
  * Holds the state the rows of one repeater share, and the actions that change it.
  * @param props - The contact, the repeater, every entry, the size of a first page and the report of a repeater gone.
- * @returns The add focus count, the add hook, the actions, each row's state, the rows, Load more and the removal asked.
+ * @returns The add focus count, the focus move after an add, row handlers and states, the rows, Load more, the removal.
  */
 export function useEntryActions({
 	contactId,
@@ -87,33 +87,37 @@ export function useEntryActions({
 	firstPage: number
 	onGone: GoneHandler
 }) {
-	const [editing, setEditing] = useState('')
-	const [asking, setAsking] = useState('')
-	const [pendingID, setPendingID] = useState('')
-	const [settling, setSettling] = useState<readonly string[]>([])
+	const [editedEntryId, setEditedEntryId] = useState('')
+	const [removalEntryId, setRemovalEntryId] = useState('')
+	const [activeWriteEntryId, setActiveWriteEntryId] = useState('')
+	const [settlingEntryIds, setSettlingEntryIds] = useState<readonly string[]>([])
 	const [rowFocus, setRowFocus] = useState<RowFocus | null>(null)
-	const [addFocus, setAddFocus] = useState(0)
-	const { listed, loadMore } = useDrawnEntries(entries, firstPage, [editing, asking, rowFocus?.id])
+	const [addFormFocusCount, setAddFormFocusCount] = useState(0)
+	const { listed: drawnEntries, loadMore } = useDrawnEntries(entries, firstPage, [
+		editedEntryId,
+		removalEntryId,
+		rowFocus?.id,
+	])
 	const [, runUpdate] = useGraphMutation(updateContactFieldEntryMutation)
 	const graph = useGraph()
 	const toaster = useToaster()
 
-	const focusAdd = () => setAddFocus((count) => count + 1)
+	const focusAddForm = () => setAddFormFocusCount((count) => count + 1)
 
-	const added = (from: Element | null) => {
-		whenFocusStayed(from, focusAdd)
+	const focusAddFormAfterAdd = (focusedElement: Element | null) => {
+		whenFocusStayed(focusedElement, focusAddForm)
 	}
 
-	const leave = (id: string, from: Element | null) => {
-		const next = neighbour(listed, id, settling)
-		setEditing('')
-		setSettling((held) => [...held, id])
-		whenFocusStayed(from, () => (next === '' ? focusAdd() : setRowFocus({ id: next })))
+	const leave = (id: string, focusedElement: Element | null) => {
+		const neighbourId = neighbour(drawnEntries, id, settlingEntryIds)
+		setEditedEntryId('')
+		setSettlingEntryIds((settlingIds) => [...settlingIds, id])
+		whenFocusStayed(focusedElement, () => (neighbourId === '' ? focusAddForm() : setRowFocus({ id: neighbourId })))
 	}
 
 	const settle = (
 		id: string,
-		from: Element | null,
+		focusedElement: Element | null,
 		error: GraphFailure | undefined,
 		steps: SettleSteps,
 	): string | undefined => {
@@ -124,80 +128,88 @@ export function useEntryActions({
 			return undefined
 		}
 		if (outcome === 'field-gone') {
-			onGone(entryMessage(error as GraphFailure, steps.failed), from)
+			onGone(entryMessage(error as GraphFailure, steps.failureSummary), focusedElement)
 			return undefined
 		}
-		const words = entryFailure(steps.failed, error as GraphFailure)
+		const entryFailureMessage = entryFailure(steps.failureSummary, error as GraphFailure)
 		if (outcome === 'entry-gone') {
-			toaster.show(words)
-			leave(id, from)
+			toaster.show(entryFailureMessage)
+			leave(id, focusedElement)
 			return undefined
 		}
-		return words
+		return entryFailureMessage
 	}
 
-	const on: EntryHandlers = {
+	const entryHandlers: EntryHandlers = {
 		edit: (id) => {
-			setEditing(id)
+			setEditedEntryId(id)
 		},
 		cancel: (id) => {
-			setEditing('')
+			setEditedEntryId('')
 			setRowFocus({ id })
 		},
 		save: async (id, draft) => {
-			const from = document.activeElement
-			setPendingID(id)
+			const focusedElement = document.activeElement
+			setActiveWriteEntryId(id)
 			const result = await runUpdate({
 				contactId,
 				field: field.name,
 				entryId: id,
 				entry: typedEntry(field.subFields, draft),
 			})
-			setPendingID('')
-			const rejected = settle(id, from, result.error, {
-				failed: __('Could not save the entry.', 'alphone-fields'),
+			setActiveWriteEntryId('')
+			const entryFailureMessage = settle(id, focusedElement, result.error, {
+				failureSummary: __('Could not save the entry.', 'alphone-fields'),
 				done: () => {
-					setEditing('')
+					setEditedEntryId('')
 					toaster.show(__('Entry saved.', 'alphone-fields'))
-					whenFocusStayed(from, () => setRowFocus({ id }))
+					whenFocusStayed(focusedElement, () => setRowFocus({ id }))
 				},
 			})
-			if (rejected !== undefined) {
-				toaster.show(rejected)
+			if (entryFailureMessage !== undefined) {
+				toaster.show(entryFailureMessage)
 			}
 		},
 		remove: (id) => {
-			setEditing('')
-			setAsking(id)
+			setEditedEntryId('')
+			setRemovalEntryId(id)
 		},
 	}
 
 	const removal: Removal = {
 		confirm: async (signal) => {
-			const id = asking
-			const from = focusedConfirm()
-			setPendingID(id)
+			const id = removalEntryId
+			const focusedElement = focusedConfirm()
+			setActiveWriteEntryId(id)
 			const variables = { contactId, field: field.name, entryId: id }
-			const writing = dialogWrite(graph.client, deleteContactFieldEntryMutation, variables, signal)
-			const result = await writing.finally(() => setPendingID(''))
-			const rejected = settle(id, from, result.error, {
-				failed: __('Could not remove the entry.', 'alphone-fields'),
+			const deleteRequest = dialogWrite(graph.client, deleteContactFieldEntryMutation, variables, signal)
+			const result = await deleteRequest.finally(() => setActiveWriteEntryId(''))
+			const entryFailureMessage = settle(id, focusedElement, result.error, {
+				failureSummary: __('Could not remove the entry.', 'alphone-fields'),
 				done: () => {
 					toaster.show(__('Entry removed.', 'alphone-fields'))
-					leave(id, from)
+					leave(id, focusedElement)
 				},
 			})
-			return rejected === undefined ? undefined : { error: rejected }
+			return entryFailureMessage === undefined ? undefined : { error: entryFailureMessage }
 		},
-		close: () => setAsking(''),
+		close: () => setRemovalEntryId(''),
 	}
 
 	const rowOf = (id: string): RowState => ({
-		mode: editing === id ? 'edit' : 'show',
-		pending: pendingID === id,
-		locked: pendingID !== '' || settling.includes(id),
+		mode: editedEntryId === id ? 'edit' : 'show',
+		pending: activeWriteEntryId === id,
+		locked: activeWriteEntryId !== '' || settlingEntryIds.includes(id),
 		focus: rowFocus?.id === id ? rowFocus : undefined,
 	})
 
-	return { addFocus, added, on, rowOf, listed, loadMore, removal: asking === '' ? undefined : removal }
+	return {
+		addFormFocusCount,
+		focusAddFormAfterAdd,
+		entryHandlers,
+		rowOf,
+		drawnEntries,
+		loadMore,
+		removal: removalEntryId === '' ? undefined : removal,
+	}
 }

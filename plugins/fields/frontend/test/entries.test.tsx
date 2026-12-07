@@ -1102,7 +1102,7 @@ test('a removal past its time limit stops its request, rejects with the reason a
 	const removing = hold('DeleteContactFieldEntry', removed)
 	const signals = recordSignals()
 	const actions = hostEntryActions()
-	act(() => actions().on.remove(ID1))
+	act(() => actions().entryHandlers.remove(ID1))
 	const timing = new AbortController()
 	const reason = new DOMException('The write ran out of time.', 'TimeoutError')
 

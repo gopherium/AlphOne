@@ -32,12 +32,12 @@ export function EntryRow({
 	entry,
 	subFields,
 	row,
-	on,
+	entryHandlers,
 }: {
 	entry: StoredEntry
 	subFields: SubFieldRow[]
 	row: RowState
-	on: EntryHandlers
+	entryHandlers: EntryHandlers
 }) {
 	const parts = entryParts(subFields, entry.cells)
 	const name = entryName(parts)
@@ -56,10 +56,10 @@ export function EntryRow({
 					subFields={subFields}
 					cells={entry.cells}
 					name={name}
-					pending={row.pending}
-					locked={row.locked}
-					onSave={(draft) => void on.save(entry.id, draft)}
-					onCancel={() => on.cancel(entry.id)}
+					isSaving={row.pending}
+					isLocked={row.locked}
+					onSave={(draft) => void entryHandlers.save(entry.id, draft)}
+					onCancel={() => entryHandlers.cancel(entry.id)}
 				/>
 			</LogItem>
 		)
@@ -73,8 +73,8 @@ export function EntryRow({
 					name={name}
 					locked={row.locked}
 					editRef={editRef}
-					onEdit={() => on.edit(entry.id)}
-					onRemove={() => on.remove(entry.id)}
+					onEdit={() => entryHandlers.edit(entry.id)}
+					onRemove={() => entryHandlers.remove(entry.id)}
 				/>
 			}
 			body={parts.body}
@@ -140,16 +140,16 @@ function EntryEditor({
 	subFields,
 	cells,
 	name,
-	pending,
-	locked,
+	isSaving,
+	isLocked,
 	onSave,
 	onCancel,
 }: {
 	subFields: SubFieldRow[]
 	cells: Record<string, unknown>
 	name: string
-	pending: boolean
-	locked: boolean
+	isSaving: boolean
+	isLocked: boolean
 	onSave: (draft: EntryText) => void
 	onCancel: () => void
 }) {
@@ -173,14 +173,14 @@ function EntryEditor({
 			<EntryCells
 				subFields={subFields}
 				draft={draft}
-				disabled={locked}
-				onChange={(key, text) => setDraft((held) => ({ ...held, [key]: text }))}
+				disabled={isLocked}
+				onChange={(key, text) => setDraft((previousDraft) => ({ ...previousDraft, [key]: text }))}
 			/>
 			<Stack direction="row" gap="sm" align="center">
-				<Button type="submit" size="compact" disabled={locked || isBlank(draft)} loading={pending}>
+				<Button type="submit" size="compact" disabled={isLocked || isBlank(draft)} loading={isSaving}>
 					{__('Save entry', 'alphone-fields')}
 				</Button>
-				<Button variant="minimal" tone="neutral" size="compact" disabled={locked} onClick={onCancel}>
+				<Button variant="minimal" tone="neutral" size="compact" disabled={isLocked} onClick={onCancel}>
 					{__('Cancel', 'alphone-fields')}
 				</Button>
 			</Stack>
