@@ -366,6 +366,22 @@ test('a label refused after the reader edited it says so in a toast', async () =
 	expect(label).toHaveValue('Birth dates')
 })
 
+test('keeps a label typed while a field is added once the field is added', async () => {
+	serveFieldCatalogue([])
+	const defineAnswerGate = hold('DefineField', { data: { defineField: birthDate } })
+
+	renderScreen()
+	await submitField()
+	await waitFor(() => expect(defineAnswerGate.called).toHaveBeenCalledOnce())
+	const labelField = screen.getByLabelText('Label')
+	await userEvent.clear(labelField)
+	await userEvent.type(labelField, 'Anniversary')
+	defineAnswerGate.release()
+
+	expect(await screen.findByText('Field added.', TOAST)).toBeInTheDocument()
+	expect(labelField).toHaveValue('Anniversary')
+})
+
 test('typing another label clears the label notice', async () => {
 	serveFieldCatalogue([birthDate])
 
