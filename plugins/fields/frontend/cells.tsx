@@ -17,7 +17,7 @@ export function EntryCells({
 }: {
 	subFields: SubFieldRow[]
 	draft: EntryText
-	disabled: boolean
+	disabled?: boolean
 	onChange: (name: string, text: string) => void
 }) {
 	return subFields.map((column) => (

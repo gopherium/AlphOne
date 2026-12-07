@@ -589,7 +589,7 @@ test('Add shows it is busy while the add runs', async () => {
 	await waitFor(() => expect(addButton().className).not.toMatch(/is-loading/))
 })
 
-test('the add form locks its cells while the add runs', async () => {
+test('the add form keeps its cells editable while the add runs', async () => {
 	serveCatalogue([visits])
 	serveValues({ visits: null })
 	const adding = hold('AddContactFieldEntry', added)
@@ -600,11 +600,104 @@ test('the add form locks its cells while the add runs', async () => {
 	await userEvent.click(addButton('Visits'))
 	await waitFor(() => expect(adding.called).toHaveBeenCalledOnce())
 
-	expect(form.getByLabelText('Note')).toBeDisabled()
-	expect(form.getByLabelText('Minutes')).toBeDisabled()
-	expect(form.getByRole('checkbox', { name: 'Paid' })).toHaveAttribute('aria-disabled', 'true')
+	expect(form.getByLabelText('Date')).toBeEnabled()
+	expect(form.getByLabelText('Note')).toBeEnabled()
+	expect(form.getByLabelText('Minutes')).toBeEnabled()
+	expect(form.getByRole('checkbox', { name: 'Paid' })).not.toHaveAttribute('aria-disabled', 'true')
+	expect(addButton('Visits')).toHaveAttribute('aria-disabled', 'true')
 	adding.release()
-	await waitFor(() => expect(form.getByLabelText('Note')).toBeEnabled())
+	await waitFor(() => expect(form.getByLabelText('Note')).toHaveValue(''))
+})
+
+test('a cell typed in while the add runs keeps its text once the entry is added', async () => {
+	serveCatalogue([history])
+	serveValues({ history: null })
+	const addAnswerGate = hold('AddContactFieldEntry', added)
+
+	renderPanel()
+	const commentCell = (await addForm()).getByLabelText('Comment')
+	await userEvent.type(commentCell, 'Called back.')
+	await userEvent.click(addButton())
+	await waitFor(() => expect(addAnswerGate.called).toHaveBeenCalledOnce())
+	await userEvent.type(commentCell, ' Agreed on a date.')
+	addAnswerGate.release()
+
+	expect(await screen.findByText('Entry added.')).toBeInTheDocument()
+	expect(commentCell).toHaveValue('Called back. Agreed on a date.')
+	expect(addAnswerGate.called).toHaveBeenCalledWith(
+		expect.objectContaining({ entry: { date: today, comment: 'Called back.' } }),
+	)
+})
+
+test('a cell that still holds what was sent is emptied beside a cell typed in while the add ran', async () => {
+	serveCatalogue([visits])
+	serveValues({ visits: null })
+	const addAnswerGate = hold('AddContactFieldEntry', added)
+
+	renderPanel()
+	const form = await addForm('Visits')
+	await userEvent.type(form.getByLabelText('Note'), 'Paid in cash.')
+	await userEvent.click(addButton('Visits'))
+	await waitFor(() => expect(addAnswerGate.called).toHaveBeenCalledOnce())
+	await userEvent.type(form.getByLabelText('Minutes'), '45')
+	addAnswerGate.release()
+
+	await waitFor(() => expect(form.getByLabelText('Note')).toHaveValue(''))
+	expect(form.getByLabelText('Minutes')).toHaveValue(45)
+	expect(form.getByLabelText('Date')).toHaveValue(today)
+})
+
+test('Add stays on after an add when a cell typed in while it ran holds text', async () => {
+	serveCatalogue([history])
+	serveValues({ history: null })
+	const addAnswerGate = hold('AddContactFieldEntry', added)
+
+	renderPanel()
+	const commentCell = (await addForm()).getByLabelText('Comment')
+	await userEvent.type(commentCell, 'Called back.')
+	await userEvent.click(addButton())
+	await waitFor(() => expect(addAnswerGate.called).toHaveBeenCalledOnce())
+	await userEvent.type(commentCell, ' Agreed on a date.')
+	addAnswerGate.release()
+
+	await waitFor(() => expect(addButton().className).not.toMatch(/is-loading/))
+	expect(addButton()).not.toHaveAttribute('aria-disabled', 'true')
+})
+
+test('an add answered while the reader types in a cell leaves the focus in that cell', async () => {
+	serveCatalogue([visits])
+	serveValues({ visits: null })
+	const addAnswerGate = hold('AddContactFieldEntry', added)
+
+	renderPanel()
+	const noteCell = (await addForm('Visits')).getByLabelText('Note')
+	await userEvent.type(noteCell, 'Paid in cash.{Enter}')
+	await waitFor(() => expect(addAnswerGate.called).toHaveBeenCalledOnce())
+	await userEvent.type(noteCell, ' Card next time.')
+	addAnswerGate.release()
+
+	expect(await screen.findByText('Entry added.')).toBeInTheDocument()
+	await act(async () => {})
+	expect(noteCell).toHaveFocus()
+	expect(noteCell).toHaveValue('Paid in cash. Card next time.')
+})
+
+test('Enter in a cell while the add runs sends one add', async () => {
+	serveCatalogue([visits])
+	serveValues({ visits: null })
+	const addAnswerGate = hold('AddContactFieldEntry', added)
+
+	renderPanel()
+	const noteCell = (await addForm('Visits')).getByLabelText('Note')
+	await userEvent.type(noteCell, 'Paid in cash.')
+	await userEvent.click(addButton('Visits'))
+	await waitFor(() => expect(addAnswerGate.called).toHaveBeenCalledOnce())
+	await userEvent.type(noteCell, '{Enter}')
+	addAnswerGate.release()
+
+	expect(await screen.findByText('Entry added.')).toBeInTheDocument()
+	await act(async () => {})
+	expect(addAnswerGate.called).toHaveBeenCalledOnce()
 })
 
 test('an added entry resets the form to today and shows on top', async () => {

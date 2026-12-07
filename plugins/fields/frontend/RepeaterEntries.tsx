@@ -17,7 +17,7 @@ import {
 	useToaster,
 } from '@alphone/frontend-sdk'
 import type { AdminSettingsRead, GraphFailure } from '@alphone/frontend-sdk'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { EntryCells } from './cells'
 import { draftCells, entriesOf, holdsInput, localDay, typedEntry } from './entries'
@@ -145,6 +145,7 @@ function AddEntryForm({
 	onGone: GoneHandler
 }) {
 	const [editedCells, setEditedCells] = useState<ReadonlyMap<string, string>>(() => new Map())
+	const editedCellsRef = useRef(editedCells)
 	const [{ fetching: isAdding }, runAdd] = useGraphMutation(addContactFieldEntryMutation)
 	const graph = useGraph()
 	const toaster = useToaster()
@@ -159,15 +160,22 @@ function AddEntryForm({
 		}
 	}, [focusCount])
 
+	useLayoutEffect(() => {
+		editedCellsRef.current = editedCells
+	})
+
 	const addEntry = async () => {
 		const focusedElement = document.activeElement
+		const sentCells = editedCells
 		const result = await runAdd({ contactId, field: field.name, entry: typedEntry(field.subFields, entryDraft) })
 		refetchAfter(graph, result.error)
 		const outcome = outcomeOf(result.error)
 		if (outcome === 'done') {
-			setEditedCells(new Map())
+			setEditedCells((cells) => cellsEditedSince(cells, sentCells))
 			toaster.show(__('Entry added.', 'alphone-fields'))
-			onAdded(focusedElement)
+			if (cellsEditedSince(editedCellsRef.current, sentCells).size === 0) {
+				onAdded(focusedElement)
+			}
 		} else if (outcome === 'field-gone') {
 			onGone(entryMessage(result.error as GraphFailure, addFailureSummary), focusedElement)
 		} else {
@@ -188,7 +196,6 @@ function AddEntryForm({
 			<EntryCells
 				subFields={field.subFields}
 				draft={entryDraft}
-				disabled={isAdding}
 				onChange={(name, text) => setEditedCells((cells) => new Map(cells).set(name, text))}
 			/>
 			<Button
@@ -200,4 +207,17 @@ function AddEntryForm({
 			</Button>
 		</form>
 	)
+}
+
+/**
+ * Returns the cells whose text changed since a send.
+ * @param editedCells - The cells the reader changed, as they are when the send is answered.
+ * @param sentCells - The cells the reader changed, as they were when the send left.
+ * @returns The cells whose text differs from what was sent.
+ */
+function cellsEditedSince(
+	editedCells: ReadonlyMap<string, string>,
+	sentCells: ReadonlyMap<string, string>,
+): ReadonlyMap<string, string> {
+	return new Map([...editedCells].filter(([name, text]) => sentCells.get(name) !== text))
 }
