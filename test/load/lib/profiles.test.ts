@@ -35,6 +35,15 @@ test('a fixed pace also fails when more than the error limit of its planned oper
 	})
 })
 
+test('a fixed pace may drop the whole share its error limit allows, whatever the rounding of the product', () => {
+	for (const [maxErrorRate, dropAllowance] of [['0.29', 29], ['0.57', 57], ['0.07', 7], ['0.015', 1]] as const) {
+		const options = loadOptions({
+			LOAD_PROFILE: 'fixed-pace', LOAD_RATE: '100', LOAD_DURATION: '1s', LOAD_MAX_ERROR_RATE: maxErrorRate,
+		})
+		assert.deepEqual(options.thresholds?.dropped_iterations, [`count<=${dropAllowance}`])
+	}
+})
+
 /**
  * Returns the scenarios of a fixed pace over the default 20 users and 2 minutes.
  * @param rate - The operations started each second.

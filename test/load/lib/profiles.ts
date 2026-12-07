@@ -8,6 +8,9 @@ import type { Env } from './settings.ts'
 /** profileNames are the load shapes a test can run, the default first. */
 const profileNames = ['waiting-users', 'fixed-pace'] as const
 
+/** allowanceDecimals is how many decimals of a drop allowance count before it is cut to a whole number. */
+const allowanceDecimals = 6
+
 /** LoadShape is the scenario of a load shape and the limits a run of it must keep. */
 type LoadShape = Required<Pick<Options, 'scenarios' | 'thresholds'>>
 
@@ -67,9 +70,19 @@ function fixedPace(env: Env): LoadShape {
 		},
 		thresholds: {
 			failed_operations: [`rate<=${maxErrorRate(env)}`],
-			dropped_iterations: [`count<=${Math.floor(maxErrorRate(env) * plannedOperations)}`],
+			dropped_iterations: [`count<=${dropAllowance(maxErrorRate(env), plannedOperations)}`],
 		},
 	}
+}
+
+/**
+ * Returns how many planned operations may never start, the whole number within a share of them.
+ * @param share - The share of the planned operations that may never start, above 0 up to 1.
+ * @param plannedOperations - How many operations the run plans to start.
+ * @returns The whole number of operations within that share.
+ */
+function dropAllowance(share: number, plannedOperations: number): number {
+	return Math.floor(Number((share * plannedOperations).toFixed(allowanceDecimals)))
 }
 
 /**
