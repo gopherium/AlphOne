@@ -78,13 +78,13 @@ function inviteFailure(error: unknown): ValidationError | undefined {
 }
 
 /**
- * Returns the box of the form a failed invitation is about.
+ * Returns the name of the form field a failed invitation is about.
  * @param error - The mutation error.
- * @returns The box, or nothing when the failure is about no box the form holds.
+ * @returns The field name, or nothing when the failure is about no field the form holds.
  */
-function inviteBox(error: unknown): 'email' | 'name' | undefined {
-	const about = fieldError(error)?.field
-	return about === 'email' || about === 'name' ? about : undefined
+function rejectedFieldName(error: unknown): 'email' | 'name' | undefined {
+	const errorFieldName = fieldError(error)?.field
+	return errorFieldName === 'email' || errorFieldName === 'name' ? errorFieldName : undefined
 }
 
 /**
@@ -136,7 +136,7 @@ function InvitationForm({
 	const inviteMutation = useMutation({
 		mutationFn: (input: NewInvite) => invite({ ...input, email: input.email.trim(), name: input.name.trim() }),
 		onError: (error, sentInvite) => {
-			const fieldName = inviteBox(error)
+			const fieldName = rejectedFieldName(error)
 			const failure = inviteFailure(error)
 			if (fieldName === undefined || !rejectedFields[fieldName].reject(rejectionMessage(failure), sentInvite[fieldName])) {
 				toaster.show(writeFailure(__('Could not send the invitation.', 'alphone'), failure))
