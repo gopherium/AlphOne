@@ -24,14 +24,14 @@ function Notes() {
 			rows={rows}
 			onChange={setRows}
 			blank={() => ''}
-			renderRow={(row, update, at) => (
+			renderRow={(row, update, index) => (
 				<TextareaControl
-					label={`Note ${at + 1}`}
+					label={`Note ${index + 1}`}
 					value={row}
 					onChange={(event) => update(event.target.value)}
 				/>
 			)}
-			rowLabel={(at) => `Entry ${at + 1}`}
+			rowLabel={(index) => `Entry ${index + 1}`}
 			labels={labels}
 		/>
 	)
@@ -50,16 +50,16 @@ test('hands plugins a rows editor whose rows edit in a textarea', () => {
 })
 
 test('hands plugins the controls that move one row and take it away', () => {
-	const moved = vi.fn()
-	const removed = vi.fn()
+	const onMove = vi.fn()
+	const onRemove = vi.fn()
 
-	render(<RowControls at={0} count={2} labels={labels} onMove={moved} onRemove={removed} />)
+	render(<RowControls at={0} count={2} labels={labels} onMove={onMove} onRemove={onRemove} />)
 	fireEvent.click(screen.getByRole('button', { name: 'Move entry down' }))
 	fireEvent.click(screen.getByRole('button', { name: 'Remove entry' }))
 
 	expect(screen.getByRole('button', { name: 'Move entry up' })).toHaveAttribute('aria-disabled', 'true')
-	expect(moved).toHaveBeenCalledWith(1)
-	expect(removed).toHaveBeenCalledTimes(1)
+	expect(onMove).toHaveBeenCalledWith(1)
+	expect(onRemove).toHaveBeenCalledTimes(1)
 })
 
 test('hands plugins a key made from a label', () => {
