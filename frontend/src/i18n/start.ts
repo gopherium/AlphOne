@@ -14,8 +14,8 @@ import { plugins } from '../plugins'
 /** DOMAIN is the text domain AlphOne's own strings answer under. */
 export const DOMAIN = 'alphone'
 
-/** own holds the catalogues built from the committed sources. */
-const own = import.meta.glob<{ default: Catalog }>('../languages/*.json')
+/** alphoneCatalogs holds the catalogues built from the committed sources. */
+const alphoneCatalogs = import.meta.glob<{ default: Catalog }>('../languages/*.json')
 
 /**
  * Returns the catalogue entry each plugin declares, skipping the ones declaring none.
@@ -32,7 +32,7 @@ export function declaredEntries(registered: FrontendPlugin[]): CatalogEntry[] {
  */
 export function localeEntries(): CatalogEntry[] {
 	return [
-		{ domain: DOMAIN, load: globCatalogs(own) },
+		{ domain: DOMAIN, load: globCatalogs(alphoneCatalogs) },
 		...declaredEntries(plugins),
 		{ domain: BRICK_DOMAIN, load: brickCatalogFor },
 		{ domain: LIST_CHROME_DOMAIN, load: listChromeCatalogFor },
