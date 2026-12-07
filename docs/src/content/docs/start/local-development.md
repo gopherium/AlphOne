@@ -269,3 +269,55 @@ from `test/e2e`, such as `../../../test/e2e/graph`. A plugin that needs
 settings in the test server lists them in `plugins/<id>/e2e.env`, one
 `KEY=value` per line, and `make e2e-serve` loads every such file. Those
 values are fixed test values, never real credentials.
+
+## Load tests
+
+A load test sends many requests at once. It measures how fast the
+server answers and how many answers fail. The tests use
+[k6](https://grafana.com/docs/k6/latest/). The Makefile runs a pinned k6
+version with `go run`, so there is nothing to install.
+
+The tests run against a load server of their own, on its own database,
+so they never touch your development data:
+
+```sh
+make load-reset   # new alphone_load database, an admin and a token in test/load/.token
+make load-serve   # the load server on 127.0.0.1:8090, leave it running
+make load-seed    # in a second terminal: 2,000 contacts with one task each
+make load         # every load test, 20 users for 2 minutes each
+```
+
+`make load AREA=mixes` runs the tests of one folder, and
+`make load TEST=mixes/daily-work` runs one test. A test fails when more
+than 1% of its operations fail. An answer with a status other than 200
+counts as failed, and so does a 200 answer that carries GraphQL errors.
+Each run writes its summary to `test/load/results`, named after the
+commit and the time, so you can compare runs.
+
+These settings change a run, for example `make load LOAD_USERS=40`:
+
+| Setting | Default | What it sets |
+| --- | --- | --- |
+| `LOAD_PROFILE` | `waiting-users` | `waiting-users` sends again once each answer comes back. `fixed-pace` starts operations at a set rate, whether or not the server keeps up. |
+| `LOAD_USERS` | `20` | The users, or the users ready at the start of a fixed pace. |
+| `LOAD_DURATION` | `2m` | How long each test runs. |
+| `LOAD_RATE` | `50` | Operations a second in a fixed pace. |
+| `LOAD_MAX_USERS` | `100` | The most users a fixed pace may start. |
+| `LOAD_MAX_ERROR_RATE` | `0.01` | The share of failed operations a test may reach. |
+| `LOAD_SETUP_TIMEOUT` | `2m` | The time a test's setup may take. |
+| `LOAD_SAMPLE_SIZE` | `200` | The seeded contacts a test reads and searches. |
+| `LOAD_SEED_CONTACTS` | `2000` | The contacts `make load-seed` creates. |
+| `LOAD_SEED_USERS` | `10` | The users the seed sends with. |
+| `LOAD_SEED_DAYS` | `30` | The days from today the seeded tasks are due over. |
+| `LOAD_SEED_MAX_DURATION` | `10m` | The time the seed may take. |
+
+The load server lets each user run 1000 operations at once
+(`LOAD_OPERATIONS_PER_USER`). It sends mail only to a local port where
+nothing listens.
+
+To add a test, add one file under `test/load/tests/<area>/`. It picks
+operations from `test/load/lib/operations.ts` and its load shape from
+`test/load/lib/profiles.ts`, as `tests/mixes/daily-work.ts` does. A new
+operation is one more entry in `operations.ts`. k6 runs TypeScript
+without checking its types, so run
+`pnpm --filter @alphone/load typecheck` after a change.
