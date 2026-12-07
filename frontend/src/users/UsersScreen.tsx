@@ -2,7 +2,7 @@
 
 import '@alphone/frontend-sdk/dataviews'
 import { useAdminSettings, useListView } from '@alphone/frontend-sdk'
-import { readyListDates } from '@alphone/frontend-sdk/dataviews'
+import { startDatesInDisplayLocale } from '@alphone/frontend-sdk/dataviews'
 import { offeredSize } from '@gopherium/godmin'
 import { UsersPage, usersListDefaults } from '@gopherium/react-auth/wpds/users'
 import { Link } from '@tanstack/react-router'
@@ -17,20 +17,20 @@ import { UserTabs } from './UserTabs'
  * @returns The users screen.
  */
 export function UsersScreen() {
-	readyListDates()
-	const { settings, failed } = useAdminSettings()
-	const sizes = settings?.listPageSizes
-	const size = settings?.listPageSize
-	const labels = useMemo(() => roleLabels(), [])
+	startDatesInDisplayLocale()
+	const { settings, failed: isSettingsReadFailed } = useAdminSettings()
+	const pageSizes = settings?.listPageSizes
+	const pageSize = settings?.listPageSize
+	const roleLabelsByName = useMemo(() => roleLabels(), [])
 	const errorMessages = useMemo(() => accountErrorMessages(), [])
-	const list = useListView(usersListDefaults({ perPage: size }))
-	const view = { ...list.view, perPage: offeredSize(list.view.perPage, sizes, size) }
+	const list = useListView(usersListDefaults({ perPage: pageSize }))
+	const view = { ...list.view, perPage: offeredSize(list.view.perPage, pageSizes, pageSize) }
 	return (
 		<UsersPage
 			list={{ ...list, view }}
-			pageSizes={sizes}
-			sizesFailed={failed}
-			roleLabels={labels}
+			pageSizes={pageSizes}
+			sizesFailed={isSettingsReadFailed}
+			roleLabels={roleLabelsByName}
 			errorMessages={errorMessages}
 			addLink={<Link to="/users/new" />}
 			tabs={<UserTabs current="users" />}
