@@ -291,8 +291,10 @@ make load         # every load test, 20 users for 2 minutes each
 `make load TEST=mixes/daily-work` runs one test. A test fails when more
 than 1% of its operations fail. An answer with a status other than 200
 counts as failed, and so does a 200 answer that carries GraphQL errors.
-Each run writes its summary to `test/load/results`, named after the
-commit and the time, so you can compare runs.
+A fixed pace also fails when more than 1% of the operations it planned
+never start, which happens when every user is still waiting for an
+answer. Each run writes its summary to `test/load/results`, named after
+the commit and the time, so you can compare runs.
 
 These settings change a run, for example `make load LOAD_USERS=40`:
 
@@ -303,9 +305,9 @@ These settings change a run, for example `make load LOAD_USERS=40`:
 | `LOAD_DURATION` | `2m` | How long each test runs. |
 | `LOAD_RATE` | `50` | Operations a second in a fixed pace. |
 | `LOAD_MAX_USERS` | `100` | The most users a fixed pace may start. |
-| `LOAD_MAX_ERROR_RATE` | `0.01` | The share of failed operations a test may reach. |
+| `LOAD_MAX_ERROR_RATE` | `0.01` | The share of operations that may fail, and in a fixed pace the share that may never start. |
 | `LOAD_SETUP_TIMEOUT` | `2m` | The time a test's setup may take. |
-| `LOAD_SAMPLE_SIZE` | `200` | The seeded contacts a test reads and searches. |
+| `LOAD_SAMPLE_SIZE` | `200` | The seeded contacts a test reads and searches, read page by page. |
 | `LOAD_SEED_CONTACTS` | `2000` | The contacts `make load-seed` creates. |
 | `LOAD_SEED_USERS` | `10` | The users the seed sends with. |
 | `LOAD_SEED_DAYS` | `30` | The days from today the seeded tasks are due over. |
