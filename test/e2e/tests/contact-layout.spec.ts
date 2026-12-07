@@ -131,7 +131,10 @@ test('gives the tasks and the fields all the room the details leave on a wide sc
 	expect(fields.y).toBeGreaterThanOrEqual(list.y + list.height)
 })
 
-test('sets Channel and Value on a line and Label and Add identity on the next', async ({ page, request }) => {
+test('sets Channel and Value on a line, Label on the next and Add identity under the row', async ({
+	page,
+	request,
+}) => {
 	await openContact(page, request, { width: 1920, height: 1080 })
 	const [channel, value, label] = await Promise.all(
 		[
@@ -147,7 +150,6 @@ test('sets Channel and Value on a line and Label and Add identity on the next', 
 	}
 	expect(Math.abs(value.y - channel.y)).toBeLessThanOrEqual(2)
 	expect(label.y).toBeGreaterThanOrEqual(channel.y + channel.height)
-	expect(Math.abs(add.y + add.height - (label.y + label.height))).toBeLessThanOrEqual(2)
-	expect(add.x).toBeGreaterThanOrEqual(label.x + label.width)
-	expect(Math.abs(add.x + add.width - (value.x + value.width))).toBeLessThanOrEqual(2)
+	expect(add.y).toBeGreaterThanOrEqual(label.y + label.height)
+	expect(Math.abs(add.x - channel.x)).toBeLessThanOrEqual(2)
 })

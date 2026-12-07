@@ -440,14 +440,14 @@ function AddIdentityForm({ contact, id }: { contact: ContactDetail; id: string }
 					value={label}
 					onChange={(event) => setLabel(event.target.value)}
 				/>
-				<Button
-					type="submit"
-					disabled={identifier.trim() === '' || isAdding}
-					loading={isAdding}
-				>
-					{__('Add identity', 'alphone')}
-				</Button>
 			</div>
+			<Button
+				type="submit"
+				disabled={identifier.trim() === '' || isAdding}
+				loading={isAdding}
+			>
+				{__('Add identity', 'alphone')}
+			</Button>
 		</form>
 	)
 }
