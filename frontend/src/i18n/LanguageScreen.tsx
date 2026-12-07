@@ -15,7 +15,7 @@ import {
 	useToaster,
 	writeFailure,
 } from '@alphone/frontend-sdk'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 
 import { setLocaleMutation, supportedLocalesQuery } from './localeOperations'
 
@@ -25,6 +25,7 @@ import { setLocaleMutation, supportedLocalesQuery } from './localeOperations'
  */
 export function LanguageScreen() {
 	const toaster = useToaster()
+	const formId = useId()
 	const [localesResult] = useGraphQuery({ query: supportedLocalesQuery })
 	const [{ fetching: isSaving }, runSetLocale] = useGraphMutation(setLocaleMutation)
 	const [chosenLocale, setChosenLocale] = useState(displayLocale())
@@ -58,17 +59,31 @@ export function LanguageScreen() {
 		toaster.show(writeFailure(__('Could not save the language.', 'alphone'), saveResult.error))
 	}
 	return (
-		<PageScreen title={__('Language', 'alphone')} headingLevel={2}>
-			<Stack direction="column" gap="sm">
-				<SelectControl
-					label={__('Language', 'alphone')}
-					value={localeOptions.find((option) => option.value === chosenLocale)}
-					items={localeOptions}
-					onValueChange={(item) => item?.value != null && chooseLocale(item.value)}
-				/>
-				<Button loading={isSaving} onClick={() => void saveLocale()}>
+		<PageScreen
+			title={__('Language', 'alphone')}
+			headingLevel={2}
+			actions={
+				<Button type="submit" form={formId} size="compact" loading={isSaving}>
 					{__('Save', 'alphone')}
 				</Button>
+			}
+		>
+			<Stack direction="column" gap="sm">
+				<form
+					id={formId}
+					className="godmin-form"
+					onSubmit={(event) => {
+						event.preventDefault()
+						void saveLocale()
+					}}
+				>
+					<SelectControl
+						label={__('Language', 'alphone')}
+						value={localeOptions.find((option) => option.value === chosenLocale)}
+						items={localeOptions}
+						onValueChange={(item) => item?.value != null && chooseLocale(item.value)}
+					/>
+				</form>
 				{isLocaleSaved && <Text role="status">{__('The language changes when the page next loads.', 'alphone')}</Text>}
 			</Stack>
 		</PageScreen>

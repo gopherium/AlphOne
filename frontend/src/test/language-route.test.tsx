@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { HttpResponse, graphql, server } from '@alphone/frontend-sdk/testing'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test } from 'vitest'
 
-import { busyClasses, renderAt } from './render'
+import { busyClasses, compactClasses, renderAt } from './render'
 
 beforeEach(() => {
 	server.use(
@@ -21,6 +21,21 @@ test('offers every locale the server serves', async () => {
 
 	expect(await screen.findByRole('option', { name: 'en-US' })).toBeInTheDocument()
 	expect(screen.getByRole('option', { name: 'es-ES' })).toBeInTheDocument()
+})
+
+test('sets Save last in the page header, compact, naming the form of the Language field', async () => {
+	renderAt('/language')
+	const languageField = await screen.findByRole('combobox', { name: 'Language' })
+
+	const saveButton = screen.getByRole('button', { name: 'Save' })
+	const pageHeader = saveButton.closest('.godmin-page__head') as HTMLElement
+	expect(pageHeader).not.toBeNull()
+	expect(within(pageHeader).getAllByRole('button').at(-1)).toBe(saveButton)
+	expect([...saveButton.classList]).toEqual(expect.arrayContaining(compactClasses()))
+	const languageForm = languageField.closest('form') as HTMLFormElement
+	expect(languageForm).not.toBeNull()
+	expect(saveButton).toHaveAttribute('type', 'submit')
+	expect(saveButton).toHaveAttribute('form', languageForm.id)
 })
 
 test('stores the chosen locale and confirms the change', async () => {
