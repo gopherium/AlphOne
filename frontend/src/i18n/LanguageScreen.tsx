@@ -25,51 +25,51 @@ import { setLocaleMutation, supportedLocalesQuery } from './localeOperations'
  */
 export function LanguageScreen() {
 	const toaster = useToaster()
-	const [asked] = useGraphQuery({ query: supportedLocalesQuery })
-	const [written, runSetLocale] = useGraphMutation(setLocaleMutation)
-	const [chosen, setChosen] = useState(displayLocale())
-	const [saved, setSaved] = useState(false)
-	if (asked.error !== undefined) {
+	const [localesResult] = useGraphQuery({ query: supportedLocalesQuery })
+	const [{ fetching: isSaving }, runSetLocale] = useGraphMutation(setLocaleMutation)
+	const [chosenLocale, setChosenLocale] = useState(displayLocale())
+	const [isLocaleSaved, setIsLocaleSaved] = useState(false)
+	if (localesResult.error !== undefined) {
 		return (
 			<PageScreen title={__('Language', 'alphone')} headingLevel={2}>
 				<ErrorNotice>{__('The languages could not be read.', 'alphone')}</ErrorNotice>
 			</PageScreen>
 		)
 	}
-	if (asked.data === undefined) {
+	if (localesResult.data === undefined) {
 		return (
 			<PageScreen title={__('Language', 'alphone')} headingLevel={2}>
 				<LoadingScreen label={__('Reading the languages', 'alphone')} />
 			</PageScreen>
 		)
 	}
-	const offered = asked.data.supportedLocales.map((locale) => ({ label: locale, value: locale }))
-	const choose = (picked: string) => {
-		setSaved(false)
-		setChosen(picked)
+	const localeOptions = localesResult.data.supportedLocales.map((locale) => ({ label: locale, value: locale }))
+	const chooseLocale = (locale: string) => {
+		setIsLocaleSaved(false)
+		setChosenLocale(locale)
 	}
-	const submit = async () => {
-		const answered = await runSetLocale({ locale: chosen })
-		if (answered.data) {
-			setSaved(true)
+	const saveLocale = async () => {
+		const saveResult = await runSetLocale({ locale: chosenLocale })
+		if (saveResult.data) {
+			setIsLocaleSaved(true)
 			return
 		}
-		setSaved(false)
-		toaster.show(writeFailure(__('Could not save the language.', 'alphone'), answered.error))
+		setIsLocaleSaved(false)
+		toaster.show(writeFailure(__('Could not save the language.', 'alphone'), saveResult.error))
 	}
 	return (
 		<PageScreen title={__('Language', 'alphone')} headingLevel={2}>
 			<Stack direction="column" gap="sm">
 				<SelectControl
 					label={__('Language', 'alphone')}
-					value={offered.find((option) => option.value === chosen)}
-					items={offered}
-					onValueChange={(item) => item?.value != null && choose(item.value)}
+					value={localeOptions.find((option) => option.value === chosenLocale)}
+					items={localeOptions}
+					onValueChange={(item) => item?.value != null && chooseLocale(item.value)}
 				/>
-				<Button loading={written.fetching} onClick={() => void submit()}>
+				<Button loading={isSaving} onClick={() => void saveLocale()}>
 					{__('Save', 'alphone')}
 				</Button>
-				{saved && <Text role="status">{__('The language changes when the page next loads.', 'alphone')}</Text>}
+				{isLocaleSaved && <Text role="status">{__('The language changes when the page next loads.', 'alphone')}</Text>}
 			</Stack>
 		</PageScreen>
 	)

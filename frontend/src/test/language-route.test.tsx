@@ -24,10 +24,10 @@ test('offers every locale the server serves', async () => {
 })
 
 test('stores the chosen locale and confirms the change', async () => {
-	let stored = ''
+	let receivedLocale = ''
 	server.use(
 		graphql.mutation('SetLocale', ({ variables }) => {
-			stored = variables.locale as string
+			receivedLocale = variables.locale as string
 			return HttpResponse.json({ data: { setLocale: variables.locale } })
 		}),
 	)
@@ -38,12 +38,12 @@ test('stores the chosen locale and confirms the change', async () => {
 	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
 	expect(await screen.findByRole('status')).toHaveTextContent('The language changes when the page next loads.')
-	expect(stored).toBe('es-ES')
+	expect(receivedLocale).toBe('es-ES')
 })
 
 test('shows the save button busy while the choice is on its way', async () => {
-	const busy = busyClasses()
-	expect(busy.length).toBeGreaterThan(0)
+	const busyClassNames = busyClasses()
+	expect(busyClassNames.length).toBeGreaterThan(0)
 	server.use(graphql.mutation('SetLocale', () => new Promise(() => {})))
 	renderAt('/language')
 
@@ -51,9 +51,9 @@ test('shows the save button busy while the choice is on its way', async () => {
 	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
 	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-	const save = screen.getByRole('button', { name: 'Save' })
-	await waitFor(() => expect([...save.classList]).toEqual(expect.arrayContaining(busy)))
-	expect(save).toHaveAttribute('aria-disabled', 'true')
+	const saveButton = screen.getByRole('button', { name: 'Save' })
+	await waitFor(() => expect([...saveButton.classList]).toEqual(expect.arrayContaining(busyClassNames)))
+	expect(saveButton).toHaveAttribute('aria-disabled', 'true')
 })
 
 test('says in a toast that a refused choice was not saved, in the words of the server', async () => {
