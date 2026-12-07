@@ -252,8 +252,8 @@ github.com/gopherium/framework/dbkit/postgres v0.4.0 h1:OZoA9HimFbZ893qfzvH/24ub
 github.com/gopherium/framework/dbkit/postgres v0.4.0/go.mod h1:3yVtsgnk6iuj8ThK+K3ifVIuFJNT5U/8ka8cLfw8onU=
 github.com/gopherium/framework/goncierge v0.1.0 h1:9Zn2zxAuWTrhKeMEHNSncAb1jmjFrkEpVYXGdZrxTG8=
 github.com/gopherium/framework/goncierge v0.1.0/go.mod h1:ekTJKyCbU0s659tjHvH/sjEZfPp2S4iuOGaLRRULZuA=
-github.com/gopherium/framework/gonsole v0.9.0 h1:GGj5pZvBN1zmpDlSGJGWuQkel1bRjopkxxVn0g2G86k=
-github.com/gopherium/framework/gonsole v0.9.0/go.mod h1:keqZ5KgjJtgqPsWWOo/FT/0uKzK+xek4Dkj29R50t70=
+github.com/gopherium/framework/gonsole v0.9.1-0.20261207140125-5410dced5582 h1:v/Ph+1s2Vac9MKrZEPXhD3rXjyzKDxyHjPz6nfMkgg8=
+github.com/gopherium/framework/gonsole v0.9.1-0.20261207140125-5410dced5582/go.mod h1:XDcP9HBdiBSk73s9R4WNel7nFEs4l0u7fzzXFDX+mVo=
 github.com/gopherium/framework/gonsole/auth v0.9.0 h1:k8mP0Uzbqio2KS4jw4n3+VHcaCde7q2fJdw/aCywHKo=
 github.com/gopherium/framework/gonsole/auth v0.9.0/go.mod h1:Lms8wUhRpxvQd3M8kv1tpMS9Pox0Qh/M+1j4HjLq8PE=
 github.com/gopherium/framework/gonsole/auth/postgres v0.2.0 h1:cGYiPUUfa0arwnvLdnWJshgLU/oXF+gYRAhZUvqc8nM=
