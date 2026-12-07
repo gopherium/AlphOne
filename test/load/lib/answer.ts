@@ -29,7 +29,10 @@ function jsonObject(text: string): Record<string, unknown> | null {
 	} catch {
 		return null
 	}
-	if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+	if (typeof parsed !== 'object' || parsed === null) {
+		return null
+	}
+	if (Array.isArray(parsed)) {
 		return null
 	}
 	return parsed as Record<string, unknown>
