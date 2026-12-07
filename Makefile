@@ -246,11 +246,14 @@ load-account: db-up load-build
 		awk '/^secret: / { print $$2 }' > $(LOAD_TOKEN_FILE)
 	@test -s $(LOAD_TOKEN_FILE) || (echo "token:create printed no secret" && false)
 
-load-reset: load-db-reset load-account
+load-reset:
+	$(MAKE) load-db-reset
+	$(MAKE) load-account
 
 load-serve: db-up load-build
 	ALPHONE_DATABASE_URL="$(LOAD_DATABASE_URL)" \
 		ALPHONE_ADDR="$(LOAD_ADDR)" \
+		ALPHONE_PUBLIC_URL="http://$(LOAD_ADDR)" \
 		ALPHONE_ENCRYPTION_KEY="$(LOAD_ENCRYPTION_KEY)" \
 		ALPHONE_SMTP_HOST=127.0.0.1 \
 		ALPHONE_SMTP_PORT="$(LOAD_SMTP_PORT)" \
