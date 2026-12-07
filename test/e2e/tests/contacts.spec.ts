@@ -39,7 +39,7 @@ test('creates a contact, adds and removes an identity, searches, and renames it'
 	await expect(page.getByRole('heading', { name })).toBeVisible()
 
 	await page.getByLabel('Name', { exact: true }).fill(renamed)
-	await page.getByRole('button', { name: 'Save', exact: true }).click()
+	await page.getByRole('button', { name: 'Save changes', exact: true }).click()
 	await expect(page.locator('.godmin-toasts').getByText('Name updated.')).toBeVisible()
 	await expect(page.getByRole('heading', { name: renamed })).toBeVisible()
 

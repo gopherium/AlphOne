@@ -163,8 +163,9 @@ function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: Conn
 					size="compact"
 					disabled={!isNameChanged || isNameBlank || isRenaming}
 					loading={isRenaming}
+					loadingAnnouncement={__('Saving changes', 'alphone')}
 				>
-					{__('Save', 'alphone')}
+					{__('Save changes', 'alphone')}
 				</Button>
 			}
 			aside={
