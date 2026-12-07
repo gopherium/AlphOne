@@ -170,6 +170,37 @@ async function serveRowsAndLoadTwoPages(rowsBeforeAdding: TaskNode[]) {
 	}
 }
 
+/**
+ * Serves the rows, loads every page, then moves Book to the top and refetches while a reread reads past Send.
+ * @param rowsBeforeMoving - The rows the server lists until Book moves to the top, an even count.
+ * @returns The rows after moving, the server and the titles the screen showed after each commit.
+ */
+async function serveRowsAndMoveBookToTopDuringReread(rowsBeforeMoving: TaskNode[]) {
+	const rowsAfterMoving = [...rowsOf('Book the courier'), ...rowsBeforeMoving.filter((row) => row.id !== 'book')]
+	let listedRows = rowsBeforeMoving
+	const taskServer = serveTaskPages(() => listedRows)
+	const graph = createGraphClient({ onSessionExpired: vi.fn() })
+	const { result, titlesPerCommit } = await loadTwoPagesAndRecordTitles(graph)
+	for (let rowCount = 6; rowCount <= rowsBeforeMoving.length; rowCount += 2) {
+		void result.current.fetchNextPage()
+		await waitFor(() => expect(result.current.rows).toHaveLength(rowCount))
+	}
+	const releaseInterruptedRead = taskServer.holdReadAfter('send')
+	graph.refetch(['Tasks'])
+	await waitFor(() => expect(taskServer.readCursors.filter((cursor) => cursor === 'send')).toHaveLength(2))
+	listedRows = rowsAfterMoving
+	const releaseNewerReread = taskServer.holdReadAfter('call')
+	graph.refetch(['Tasks'])
+	await waitFor(() => expect(firstTitleIn(result.current.data)).toBe('Book the courier'))
+	releaseInterruptedRead()
+	await waitFor(() => expect(taskServer.readCursors).toContain('call'))
+	await settle()
+	expect(result.current.isError).toBe(false)
+	releaseNewerReread()
+	await waitFor(() => expect(titles(result.current.rows)).toEqual(titles(rowsAfterMoving)))
+	return { rowsAfterMoving, taskServer, titlesPerCommit }
+}
+
 /** Returns the recorded title lists that show the old title after one showed the new title. */
 function listsShowingOldTitleAfterNew(titlesPerCommit: string[][], oldTitle: string, newTitle: string) {
 	const firstNewTitleIndex = titlesPerCommit.findIndex((recordedTitles) => recordedTitles.includes(newTitle))
@@ -195,9 +226,25 @@ function titleListsShorterThanPrevious(titlesPerCommit: string[][]) {
 	)
 }
 
-/** Expects every recorded title list to start a row list and to hold no fewer titles than the list before it. */
+/** Reports whether the recorded titles equal one of the row lists in full. */
+function isWholeRowList(recordedTitles: string[], rowLists: TaskNode[][]) {
+	return rowLists.some((rowList) => titles(rowList).join('\n') === recordedTitles.join('\n'))
+}
+
+/** Returns each recorded title list that does not equal a whole row list. */
+function titleListsNotWholeRowList(titlesPerCommit: string[][], rowLists: TaskNode[][]) {
+	return titlesPerCommit.filter((recordedTitles) => !isWholeRowList(recordedTitles, rowLists))
+}
+
+/** Expects title lists to start a row list until one is a whole row list, later ones whole, and none to shrink. */
 function expectNoRowLeftOut(titlesPerCommit: string[][], rowLists: TaskNode[][]) {
-	expect(titleListsNotPrefixOfAnyRowList(titlesPerCommit, rowLists)).toEqual([])
+	const indexOfFirstWholeRowList = titlesPerCommit.findIndex((recordedTitles) =>
+		isWholeRowList(recordedTitles, rowLists),
+	)
+	expect(indexOfFirstWholeRowList).toBeGreaterThanOrEqual(0)
+	const listsUpToFirstWholeRowList = titlesPerCommit.slice(0, indexOfFirstWholeRowList + 1)
+	expect(titleListsNotPrefixOfAnyRowList(listsUpToFirstWholeRowList, rowLists)).toEqual([])
+	expect(titleListsNotWholeRowList(titlesPerCommit.slice(indexOfFirstWholeRowList), rowLists)).toEqual([])
 	expect(titleListsShorterThanPrevious(titlesPerCommit)).toEqual([])
 }
 
@@ -357,9 +404,76 @@ test('leaves no row out while a reread reads the pages past the first', async ()
 	const releaseReread = taskServer.holdReadAfter('call')
 	addRowAtTopAndRefetch()
 	await waitFor(() => expect(firstTitleIn(result.current.data)).toBe('Approve the pricing'))
+	await waitFor(() => expect(taskServer.readCursors).toContain('call'))
+	expect(titles(result.current.rows)).toEqual(titles(rowsBeforeAdding))
 	releaseReread()
 
 	await expectRowsAfterAddingWithNoRowLeftOut()
+})
+
+test('leaves no row out when a newer refetch comes while a reread runs', async () => {
+	const rowsBeforeMoving = rowsOf('Call the supplier', 'Send the quote', 'Book the courier', 'File the report')
+
+	const { rowsAfterMoving, titlesPerCommit } = await serveRowsAndMoveBookToTopDuringReread(rowsBeforeMoving)
+
+	expectNoRowLeftOut(titlesPerCommit, [rowsBeforeMoving, rowsAfterMoving])
+})
+
+test('reads no further page in a reread that a newer refetch interrupts', async () => {
+	const rowsBeforeMoving = rowsOf(
+		'Call the supplier',
+		'Send the quote',
+		'Book the courier',
+		'File the report',
+		'Chase it',
+		'Pay it',
+	)
+
+	const { taskServer } = await serveRowsAndMoveBookToTopDuringReread(rowsBeforeMoving)
+
+	const cursorsWhileLoading = ['send', 'file']
+	const cursorsOfInterruptedReread = ['send']
+	const cursorsOfNewerReread = ['call', 'file']
+	expect(taskServer.readCursors.filter((cursor) => cursor !== null)).toEqual([
+		...cursorsWhileLoading,
+		...cursorsOfInterruptedReread,
+		...cursorsOfNewerReread,
+	])
+})
+
+test('keeps the newest copy of a row that leaves the first page while a reread runs', async () => {
+	const rowsBeforeAdding = rowsOf('Call the supplier', 'Send the quote', 'Book the courier', 'File the report')
+	const rowsAfterAdding = [...rowsOf('Approve the pricing'), ...rowsBeforeAdding]
+	let listedRows = rowsBeforeAdding
+	const taskServer = serveTaskPages(() => listedRows)
+	serveTaskRename(taskServer)
+	const graph = createGraphClient({ onSessionExpired: vi.fn() })
+	const { result, titlesPerCommit } = await loadTwoPagesAndRecordTitles(graph)
+	const releaseInterruptedRead = taskServer.holdReadAfter('call')
+	listedRows = rowsAfterAdding
+	graph.refetch(['Tasks'])
+	await waitFor(() => expect(firstTitleIn(result.current.data)).toBe('Approve the pricing'))
+	await waitFor(() => expect(taskServer.readCursors).toContain('call'))
+
+	await renameTask(graph, 'call', 'Call the supplier back')
+	const renamedRowsBeforeAdding = [...rowsOf('Call the supplier back'), ...rowsBeforeAdding.slice(1)]
+	await waitFor(() => expect(titles(result.current.rows)).toEqual(titles(renamedRowsBeforeAdding)))
+	listedRows = [...rowsOf('Ask the bank'), ...rowsAfterAdding]
+	const releaseNewerReread = taskServer.holdReadAfter('approve')
+	graph.refetch(['Tasks'])
+	await waitFor(() => expect(firstTitleIn(result.current.data)).toBe('Ask the bank'))
+	releaseInterruptedRead()
+	await waitFor(() => expect(taskServer.readCursors).toContain('approve'))
+	await settle()
+	expect(result.current.isError).toBe(false)
+	releaseNewerReread()
+
+	const renamedRowsAfterAdding = [...rowsOf('Approve the pricing'), ...renamedRowsBeforeAdding]
+	const renamedRowsAfterSecondAdd = [...rowsOf('Ask the bank'), ...renamedRowsAfterAdding]
+	await waitFor(() => expect(titles(result.current.rows)).toEqual(titles(renamedRowsAfterSecondAdd)))
+	expect(listsShowingOldTitleAfterNew(titlesPerCommit, 'Call the supplier', 'Call the supplier back')).toEqual([])
+	const rowLists = [rowsBeforeAdding, rowsAfterAdding, renamedRowsBeforeAdding, renamedRowsAfterAdding]
+	expectNoRowLeftOut(titlesPerCommit, [...rowLists, renamedRowsAfterSecondAdd])
 })
 
 test('leaves no row out when a reread fails after a new first row', async () => {

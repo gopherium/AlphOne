@@ -46,9 +46,10 @@ interface loaderSnapshot<TNode> {
 	hasFailed: boolean
 }
 
-/** pageLoader reads one connection's pages one job at a time, a burst of rereads run as one. */
+/** pageLoader reads one connection's pages one job at a time and drops a reread that a newer refetch interrupts. */
 interface pageLoader<TNode> extends loaderSnapshot<TNode> {
 	resetCount: number
+	refetchCount: number
 	isRunning: boolean
 	isNextPageWanted: boolean
 	isRereadWanted: boolean
@@ -222,6 +223,7 @@ function usePageLoader<TData, TVariables extends AnyVariables, TNode>(
 		() =>
 			graph.onRefetch((operations) => {
 				if (operationName !== undefined && operations.includes(operationName)) {
+					loader.refetchCount += 1
 					loader.isRereadWanted = true
 					if (!inputRef.current.isPaused) {
 						void runWaitingJobs(loader, inputRef, () => setSnapshot(snapshotOf(loader)))
@@ -273,7 +275,7 @@ async function runWaitingJobs<TData, TVariables extends AnyVariables, TNode>(
 }
 
 /**
- * Rereads the kept pages and replaces them at once with the query's rows copied in, or keeps them and marks a failure.
+ * Replaces the kept pages with a reread, the query's rows copied in, or marks a failure, unless a newer refetch came.
  * @param loader - The loader.
  * @param inputRef - What the loader reads with.
  */
@@ -282,16 +284,20 @@ async function reread<TData, TVariables extends AnyVariables, TNode>(
 	inputRef: { current: loaderInput<TData, TVariables, TNode> },
 ) {
 	const resetCount = loader.resetCount
+	const refetchCount = loader.refetchCount
 	if (loader.pages.length === 0) {
 		loader.hasFailed = false
 		return
 	}
-	const pages = await rereadPages(inputRef.current.client, inputRef.current.options, loadedRowsOf(loader.pages))
-	if (resetCount === loader.resetCount) {
-		const firstPage = inputRef.current.firstPage
-		loader.hasFailed = pages === undefined
-		loader.pages = pages === undefined ? loader.pages : pagesWithQueryRows(pagesUnlessFirstOnly(pages), firstPage)
+	const hasNewerRefetch = () => loader.refetchCount !== refetchCount
+	const { client, options } = inputRef.current
+	const pages = await rereadPages(client, options, loadedRowsOf(loader.pages), hasNewerRefetch)
+	if (resetCount !== loader.resetCount || hasNewerRefetch()) {
+		return
 	}
+	const firstPage = inputRef.current.firstPage
+	loader.hasFailed = pages === undefined
+	loader.pages = pages === undefined ? loader.pages : pagesWithQueryRows(pagesUnlessFirstOnly(pages), firstPage)
 }
 
 /**
@@ -327,18 +333,20 @@ async function readNextPage<TData, TVariables extends AnyVariables, TNode>(
  * @param client - The graph client reading the pages.
  * @param options - The connection's document, variables and page selector.
  * @param rowsBeforeReread - The rows loaded before the reread.
- * @returns The first page and the pages past it the list keeps, or undefined when a read failed.
+ * @param hasNewerRefetch - Reports whether a refetch of the list came after the reread started.
+ * @returns The first page and the pages past it the list keeps, undefined when a read failed or a newer refetch came.
  */
 async function rereadPages<TData, TVariables extends AnyVariables, TNode>(
 	client: Client,
 	options: ConnectionOptions<TData, TVariables, TNode>,
 	rowsBeforeReread: loadedRows,
+	hasNewerRefetch: () => boolean,
 ): Promise<ConnectionPage<TNode>[] | undefined> {
 	const pages: ConnectionPage<TNode>[] = []
 	let cursor: string | null | undefined
 	do {
 		const page = await readPage(client, options, cursor)
-		if (page === undefined) {
+		if (page === undefined || hasNewerRefetch()) {
 			return undefined
 		}
 		pages.push(page)
@@ -499,6 +507,7 @@ function newLoader<TNode>(variablesKey: string): pageLoader<TNode> {
 	return {
 		...emptySnapshot<TNode>(variablesKey),
 		resetCount: 0,
+		refetchCount: 0,
 		isRunning: false,
 		isNextPageWanted: false,
 		isRereadWanted: false,
