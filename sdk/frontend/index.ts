@@ -199,6 +199,7 @@ export {
 	graphKeysOf,
 	reasonText,
 	rejectionMessage,
+	serverFailureMessage,
 	writeFailure,
 } from './graph'
 export type { ErrorCopy, StoredReason } from './graph'

@@ -8,7 +8,7 @@ import { pipe, subscribe } from 'wonka'
 
 import { ValidationError, validationMessage } from '../errors'
 import { configureErrorText, createGraphClient, graphError, graphExtensions, reasonText, writeFailure } from '../graph'
-import { rejectionMessage } from '../index'
+import { rejectionMessage, serverFailureMessage } from '../index'
 import { HttpResponse, graphql, http, server } from '../testing'
 
 const versionQuery = gql`
@@ -654,6 +654,26 @@ test.each([
 	configureErrorText({ templates: () => ({ named_reason: 'The words of the reason.' }), fallback: () => '' })
 
 	expect(rejectionMessage(await error())).toBe('')
+})
+
+test('serverFailureMessage returns the sentence of the reason the server named', async () => {
+	configureErrorText({ templates: () => ({ named_reason: 'The words of the reason.' }), fallback: () => '' })
+	const error = await versionQueryError(() =>
+		graphErrorAnswer('not for the reader', { code: 'NOT_FOUND', reason: 'named_reason' }))
+
+	expect(serverFailureMessage(error)).toBe('The words of the reason.')
+})
+
+test('serverFailureMessage returns the words the server rejected the values with', async () => {
+	const error = await versionQueryError(() => graphErrorAnswer('the title must not be empty', { code: 'VALIDATION' }))
+
+	expect(serverFailureMessage(error)).toBe('the title must not be empty')
+})
+
+test('serverFailureMessage returns an empty text for a failure with no words a reader can use', async () => {
+	const error = await versionQueryError(() => graphErrorAnswer('internal error', { code: 'INTERNAL' }))
+
+	expect(serverFailureMessage(error)).toBe('')
 })
 
 test('fills a template from the numbers the answer carries, written in the format locale', async () => {
