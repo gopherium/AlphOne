@@ -82,11 +82,15 @@ func TestMainBinaryPrintsWhatTheProgramPrintsInProcess(t *testing.T) {
 	t.Parallel()
 
 	tests := map[string]struct {
-		args []string
-		code int
+		args     []string
+		settings map[string]string
+		code     int
 	}{
-		"the seed help":   {[]string{"seed", "-h"}, 0},
-		"an unknown flag": {[]string{"seed", "-now"}, 2},
+		"the seed help":   {[]string{"seed", "-h"}, nil, 0},
+		"an unknown flag": {[]string{"seed", "-now"}, nil, 2},
+		"a seed preview while a mail relay is set": {
+			[]string{"seed"}, map[string]string{"ALPHONE_SMTP_HOST": "smtp.example.com"}, 1,
+		},
 	}
 	for testName, tc := range tests {
 		t.Run(testName, func(t *testing.T) {
@@ -97,6 +101,9 @@ func TestMainBinaryPrintsWhatTheProgramPrintsInProcess(t *testing.T) {
 			cmd := exec.Command(binary, tc.args...)
 			cmd.Dir = t.TempDir()
 			cmd.Env = env
+			for key, value := range tc.settings {
+				cmd.Env = append(cmd.Env, key+"="+value)
+			}
 			cmd.Stdout = &stdout
 			cmd.Stderr = &stderr
 
@@ -106,7 +113,7 @@ func TestMainBinaryPrintsWhatTheProgramPrintsInProcess(t *testing.T) {
 			if err != nil && !errors.As(err, &exitErr) {
 				t.Fatalf("alphone %q: %v", tc.args, err)
 			}
-			want := testkit.Run(t, bareProgram(nil), "", tc.args...)
+			want := testkit.Run(t, bareProgram(tc.settings), "", tc.args...)
 			if code := cmd.ProcessState.ExitCode(); code != tc.code || want.Code != tc.code ||
 				stdout.String() != want.Stdout || stderr.String() != want.Stderr {
 				t.Errorf("alphone %q = %d, stdout %q, stderr %q, want %d and the in process %q and %q", tc.args,

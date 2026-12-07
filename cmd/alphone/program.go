@@ -26,21 +26,22 @@ func programOver(
 ) gonsole.Program {
 	accountCommands := accountConfig(registry)
 	return gonsole.Program{
-		Name:       "alphone",
-		Title:      "AlphOne",
-		Version:    version.Version(),
-		Footer:     "Every command is described at https://docs.alph.one/self-hosting/commands/",
-		Env:        settingsEnv(getenv),
-		Database:   "DATABASE_URL",
-		Renamed:    map[string]string{"token create": "token:create", "token list": "token:list"},
-		Serve:      serve(plugins),
-		Validate:   validate(accountCommands),
-		Migrations: migrations(),
-		Seed:       seedCore,
-		Commands:   coreCommands(accountCommands),
-		Plugins:    loadPlugins(registry, plugins),
-		Authorize:  accounts.Authorize(accountCommands),
-		Record:     accounts.Record(accountCommands),
+		Name:             "alphone",
+		Title:            "AlphOne",
+		Version:          version.Version(),
+		Footer:           "Every command is described at https://docs.alph.one/self-hosting/commands/",
+		Env:              settingsEnv(getenv),
+		Database:         "DATABASE_URL",
+		MailRelaySetting: "SMTP_HOST",
+		Renamed:          map[string]string{"token create": "token:create", "token list": "token:list"},
+		Serve:            serve(plugins),
+		Validate:         validate(accountCommands),
+		Migrations:       migrations(),
+		Seed:             seedCore,
+		Commands:         coreCommands(accountCommands),
+		Plugins:          loadPlugins(registry, plugins),
+		Authorize:        accounts.Authorize(accountCommands),
+		Record:           accounts.Record(accountCommands),
 	}
 }
 

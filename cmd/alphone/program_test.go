@@ -190,6 +190,55 @@ func TestProgramSeedOnlyPreviewsUntilYes(t *testing.T) {
 	}
 }
 
+// mailRelayRejection is what seed answers while a mail relay is set and the line passes no -allow-mail-relay.
+const mailRelayRejection = "alphone: seed: ALPHONE_SMTP_HOST is set, " +
+	"pass -allow-mail-relay to store the demo data anyway\n"
+
+func TestProgramSeedRejectsWhileAMailRelayIsSetUntilAllowMailRelay(t *testing.T) {
+	t.Parallel()
+
+	databaseURL := barePostgres(t)
+	env := map[string]string{
+		"ALPHONE_DATABASE_URL": databaseURL,
+		"ALPHONE_SMTP_HOST":    "smtp.example.com",
+		"ALPHONE_SMTP_FROM":    "crm@example.com",
+		"ALPHONE_PUBLIC_URL":   "https://crm.example.com",
+	}
+	for _, args := range [][]string{{"seed"}, {"seed", "-yes"}} {
+		got := testkit.Run(t, bareProgram(env), "", args...)
+
+		if got.Code != gonsole.ExitFailed || got.Stdout != "" || got.Stderr != mailRelayRejection {
+			t.Errorf("%q = %d, stdout %q, stderr %q, want 1 and %q",
+				args, got.Code, got.Stdout, got.Stderr, mailRelayRejection)
+		}
+		if schemas := extraSchemas(t, databaseURL); len(schemas) > 0 {
+			t.Errorf("the database holds the schemas %v after %q, want nothing written", schemas, args)
+		}
+	}
+
+	got := testkit.Run(t, bareProgram(env), "", "seed", "-yes", "-allow-mail-relay")
+
+	if got.Code != gonsole.ExitDone || !strings.Contains(got.Stdout, "seeded the core demo data") {
+		t.Errorf("seed -yes -allow-mail-relay = %d, stdout %q, stderr %q, want 0 and the demo data stored",
+			got.Code, got.Stdout, got.Stderr)
+	}
+	if contacts := countRows(t, testPool(t, databaseURL), "core.contacts"); contacts == 0 {
+		t.Error("the database holds no contact after seed -yes -allow-mail-relay, want the demo contacts stored")
+	}
+}
+
+func TestProgramSeedHelpListsAllowMailRelay(t *testing.T) {
+	t.Parallel()
+
+	got := testkit.Run(t, bareProgram(nil), "", "seed", "-h")
+
+	if got.Code != gonsole.ExitDone || !strings.Contains(got.Stdout, "-allow-mail-relay") ||
+		!strings.Contains(got.Stdout, "store the demo data although a mail relay is set") {
+		t.Errorf("seed -h = %d, stdout %q, stderr %q, want 0 and -allow-mail-relay with its help line",
+			got.Code, got.Stdout, got.Stderr)
+	}
+}
+
 func TestProgramRefusesArgumentsToSeedBeforeReadingTheDatabase(t *testing.T) {
 	t.Parallel()
 
