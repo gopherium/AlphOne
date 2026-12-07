@@ -62,9 +62,10 @@ the seeder against a production database.
 seeder only says what it would store.
 
 When your `.env` sets `ALPHONE_SMTP_HOST`, the seeder exits 1 and stores
-nothing. Comment the host out, or run
-`go run ./cmd/alphone seed -yes -allow-mail-relay` when the relay only
-delivers to a test inbox.
+nothing. Run `go run ./cmd/alphone seed -yes -allow-mail-relay` when the
+relay only delivers to a test inbox. Otherwise comment out every
+`ALPHONE_SMTP_` line, not only the host, because AlphOne rejects the
+other mail settings without a host. Put them back after seeding.
 
 To create another account instead, use `account:create-admin`. It
 prompts for a password on stdin, minimum 12 characters:
@@ -148,8 +149,8 @@ account command records, `storage` with the files plugins keep, and one
 per plugin, then runs `make seed`,
 which re-migrates and refills. It destroys every local record, so never
 point it at anything you care about. With `ALPHONE_SMTP_HOST` in your
-`.env`, the schemas are still dropped but the seed step exits 1, so
-comment the host out first.
+`.env`, the schemas are still dropped but the seed step exits 1. Then
+seed as [Create the first login](#3-create-the-first-login) says.
 
 ## Working on the n8n integration
 
