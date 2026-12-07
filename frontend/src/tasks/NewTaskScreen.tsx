@@ -84,7 +84,7 @@ export function NewTaskScreen({
 	const [{ fetching: isCreating }, runCreate] = useGraphMutation(createTaskMutation)
 	const rejectedTitle = useRejectedField(title)
 	const { ref: titleFieldRef, validity: titleValidity } = rejectedTitle
-	const submit = async () => {
+	const createTask = async () => {
 		const result = await runCreate({
 			input: {
 				title,
@@ -109,7 +109,7 @@ export function NewTaskScreen({
 				className="godmin-form"
 				onSubmit={(event) => {
 					event.preventDefault()
-					void submit()
+					void createTask()
 				}}
 			>
 				<ValidatedInputControl
