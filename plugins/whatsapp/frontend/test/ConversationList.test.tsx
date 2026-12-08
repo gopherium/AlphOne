@@ -1,10 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { comment } from '@alphone/frontend-sdk'
-import { HttpResponse, adminSession, graphql, renderPluginAt, server, setViewport } from '@alphone/frontend-sdk/testing'
+import {
+	HttpResponse,
+	adminSession,
+	graphql,
+	renderPluginAt,
+	resetLocaleData,
+	server,
+	setLocaleData,
+	setViewport,
+} from '@alphone/frontend-sdk/testing'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, onTestFinished, test } from 'vitest'
 
 import { handlers, twoNumbers } from '../handlers'
 import { plugin } from '../index'
@@ -96,6 +105,17 @@ test('labels each conversation status with its translated word, not the stored v
 
 	expect(screen.getAllByText('Open')).toHaveLength(3)
 	expect(screen.queryByText('open')).toBeNull()
+})
+
+test('shows translated Spanish conversation status badges', async () => {
+	setLocaleData(await plugin.locale?.load('es-ES'), 'alphone-whatsapp')
+	onTestFinished(() => resetLocaleData(undefined, 'alphone-whatsapp'))
+	renderPluginAt(plugin, '/whatsapp', { session: adminSession })
+
+	await screen.findByText('John Doe')
+
+	expect(screen.getAllByText('Abierta')).toHaveLength(3)
+	expect(screen.queryByText('Open')).toBeNull()
 })
 
 test('shows a status the frontend does not translate as the server stored it', async () => {
