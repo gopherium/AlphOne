@@ -2,6 +2,7 @@
 
 import {
 	Button,
+	Card,
 	ErrorNotice,
 	LoadingScreen,
 	PageScreen,
@@ -75,26 +76,30 @@ export function LanguageScreen() {
 				</Button>
 			}
 		>
-			<Stack direction="column" gap="sm">
-				<form
-					id={formId}
-					className="godmin-form"
-					onSubmit={(event) => {
-						event.preventDefault()
-						void saveLocale()
-					}}
-				>
-					<SelectControl
-						label={__('Language', 'alphone')}
-						value={localeOptions.find((option) => option.value === chosenLocale)}
-						items={localeOptions}
-						onValueChange={(item) => item?.value != null && setChosenLocale(item.value)}
-					/>
-				</form>
-				{savedLocale !== undefined && chosenLocale === savedLocale && (
-					<Text role="status">{__('The language changes when the page next loads.', 'alphone')}</Text>
-				)}
-			</Stack>
+			<Card.Root>
+				<Card.Content>
+					<Stack direction="column" gap="sm">
+						<form
+							id={formId}
+							className="godmin-form"
+							onSubmit={(event) => {
+								event.preventDefault()
+								void saveLocale()
+							}}
+						>
+							<SelectControl
+								label={__('Language', 'alphone')}
+								value={localeOptions.find((option) => option.value === chosenLocale)}
+								items={localeOptions}
+								onValueChange={(item) => item?.value != null && setChosenLocale(item.value)}
+							/>
+						</form>
+						{savedLocale !== undefined && chosenLocale === savedLocale && (
+							<Text role="status">{__('The language changes when the page next loads.', 'alphone')}</Text>
+						)}
+					</Stack>
+				</Card.Content>
+			</Card.Root>
 		</PageScreen>
 	)
 }

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { Card } from '@alphone/frontend-sdk'
 import { HttpResponse, getAnnouncement, graphql, server } from '@alphone/frontend-sdk/testing'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ComponentType } from 'react'
 import { beforeEach, expect, test } from 'vitest'
 
 import { gate } from './gate'
@@ -37,6 +39,41 @@ test('sets Save last in the page header, compact, naming the form of the Languag
 	expect(languageForm).not.toBeNull()
 	expect(saveButton).toHaveAttribute('type', 'submit')
 	expect(saveButton).toHaveAttribute('form', languageForm.id)
+})
+
+/**
+ * Returns the classes the given part of a card renders with.
+ * @param CardPart - The card part to sample.
+ * @returns The class names, in order.
+ */
+function cardClasses(CardPart: ComponentType) {
+	const { container, unmount } = render(<CardPart />)
+	const classes = [...(container.firstElementChild as Element).classList]
+	unmount()
+	return classes
+}
+
+test('draws the Language field inside a card', async () => {
+	server.use(
+		graphql.mutation('SetLocale', ({ variables }) => HttpResponse.json({ data: { setLocale: variables.locale } })),
+	)
+	renderAt('/language')
+	const languageField = await screen.findByRole('combobox', { name: 'Language' })
+
+	await userEvent.click(languageField)
+	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+	const nextLoadLine = await screen.findByText('The language changes when the page next loads.')
+
+	const card = document.getElementsByClassName(cardClasses(Card.Root).join(' ')).item(0) as HTMLElement
+	expect(card).not.toBeNull()
+	const cardContent = card.getElementsByClassName(cardClasses(Card.Content).join(' ')).item(0) as HTMLElement
+	expect(cardContent).not.toBeNull()
+	expect(cardContent).toContainElement(languageField.closest('form'))
+	expect(cardContent).toContainElement(nextLoadLine)
+	expect(languageField.compareDocumentPosition(nextLoadLine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+	expect(within(card).queryByRole('heading')).not.toBeInTheDocument()
+	expect(card).not.toContainElement(screen.getByRole('button', { name: 'Save changes' }))
 })
 
 test('reads Save changes on the Save of the Language page', async () => {
