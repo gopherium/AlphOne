@@ -583,9 +583,9 @@ test('holds a half typed time back from a save and from the quick add, sending n
 	await page.goto(`/tasks/${created.id}`)
 	await expect(page.getByLabel('Time', { exact: true })).toHaveValue('09:30')
 	await halfTypeTime(page, '09:30')
-	await page.getByRole('button', { name: 'Save', exact: true }).click()
+	await page.getByRole('button', { name: 'Save changes', exact: true }).click()
 	await page.getByLabel('Time', { exact: true }).fill('09:45')
-	await page.getByRole('button', { name: 'Save', exact: true }).click()
+	await page.getByRole('button', { name: 'Save changes', exact: true }).click()
 	await expect(page.locator('.godmin-toasts').getByText('Task saved.', { exact: true })).toBeVisible()
 	expect(writes.map((body) => JSON.parse(body).variables.input.dueTime)).toEqual(['09:45'])
 
@@ -619,7 +619,7 @@ test('adds a task at a time from the tasks screen, shows it on the row and clear
 	await expect(page.getByRole('heading', { name: title })).toBeVisible()
 	await expect(page.getByLabel('Time', { exact: true })).toHaveValue('14:30')
 	await page.getByLabel('Time', { exact: true }).fill('')
-	await page.getByRole('button', { name: 'Save', exact: true }).click()
+	await page.getByRole('button', { name: 'Save changes', exact: true }).click()
 	await expect(page.locator('.godmin-toasts').getByText('Task saved.', { exact: true })).toBeVisible()
 
 	await page.goto(`/tasks?date=${formDay}`)

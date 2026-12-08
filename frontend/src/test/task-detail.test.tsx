@@ -161,7 +161,7 @@ test(
 		await screen.findByRole('heading', { level: 2, name: 'Call the supplier' })
 
 		const completeButton = screen.getByRole('button', { name: 'Complete' })
-		const saveButton = screen.getByRole('button', { name: 'Save' })
+		const saveButton = screen.getByRole('button', { name: 'Save changes' })
 		const header = saveButton.closest('.godmin-page__head') as HTMLElement
 		expect(header).not.toBeNull()
 		expect(within(header).getAllByRole('button').slice(-2)).toEqual([completeButton, saveButton])
@@ -175,6 +175,24 @@ test(
 		}
 	},
 )
+
+test('reads Save changes on the Save of a task', async () => {
+	renderAt(`/tasks/${taskID}`)
+	const taskForm = (await screen.findByLabelText('Title')).closest('form') as HTMLFormElement
+
+	expect(screen.getByRole('button', { name: 'Save changes' })).toHaveAttribute('form', taskForm.id)
+})
+
+test('says Saving changes to a screen reader while the task saves', async () => {
+	server.use(graphql.mutation('UpdateTask', () => new Promise(() => {})))
+	renderAt(`/tasks/${taskID}`)
+	const taskForm = (await screen.findByLabelText('Title')).closest('form') as HTMLFormElement
+	const saveButton = screen.getAllByRole('button').find((button) => button.getAttribute('form') === taskForm.id)
+
+	await userEvent.click(saveButton as HTMLElement)
+
+	await waitFor(() => expect(getAnnouncement()).toContain('Saving changes'))
+})
 
 test('shows an unmapped priority as normal', async () => {
 	stored = { ...stored, priority: 5 }
@@ -190,7 +208,7 @@ test('renames a task', async () => {
 
 	await userEvent.clear(title)
 	await userEvent.type(title, 'Call the supplier back')
-	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
 	await waitFor(() => expect(patched).toHaveLength(1))
 	expect(patched[0]).toMatchObject({ title: 'Call the supplier back' })
@@ -206,7 +224,7 @@ test('reschedules a task from the date field', async () => {
 
 	await userEvent.clear(due)
 	await userEvent.type(due, '2026-08-20')
-	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
 	await waitFor(() => expect(patched).toHaveLength(1))
 	expect(patched[0]).toMatchObject({ due_on: '2026-08-20' })
@@ -217,7 +235,7 @@ test('keeps Save off while the due date is empty', async () => {
 
 	await userEvent.clear(await screen.findByLabelText('Due date'))
 
-	expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true')
+	expect(screen.getByRole('button', { name: 'Save changes' })).toHaveAttribute('aria-disabled', 'true')
 })
 
 test('shows the time of a task in the Time field next to the due date', async () => {
@@ -243,7 +261,7 @@ test('sets a time on a task that had none', async () => {
 	renderAt(`/tasks/${taskID}`)
 
 	await userEvent.type(await screen.findByLabelText('Time'), '14:15')
-	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
 	await waitFor(() => expect(patched).toHaveLength(1))
 	expect(patched[0]).toMatchObject({ due_time: '14:15' })
@@ -257,7 +275,7 @@ test('changes the time of a task', async () => {
 
 	await userEvent.clear(time)
 	await userEvent.type(time, '11:00')
-	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
 	await waitFor(() => expect(patched).toHaveLength(1))
 	expect(patched[0]).toMatchObject({ due_time: '11:00' })
@@ -268,7 +286,7 @@ test('clears the time of a task the reader empties, sending a null time', async 
 	renderAt(`/tasks/${taskID}`)
 
 	await userEvent.clear(await screen.findByLabelText('Time'))
-	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
 	await waitFor(() => expect(patched).toHaveLength(1))
 	expect(patched[0]).toHaveProperty('due_time', null)
@@ -281,7 +299,7 @@ test('keeps the time of a task a save leaves alone', async () => {
 	const title = await screen.findByLabelText('Title')
 
 	await userEvent.type(title, ' back')
-	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
 	await waitFor(() => expect(patched).toHaveLength(1))
 	expect(patched[0]).toMatchObject({ title: 'Call the supplier back', due_time: '09:30' })
@@ -292,7 +310,7 @@ test('sends no time for a task that had none when the field stays empty', async 
 	const title = await screen.findByLabelText('Title')
 
 	await userEvent.type(title, ' back')
-	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
 	await waitFor(() => expect(patched).toHaveLength(1))
 	expect(patched[0]).not.toHaveProperty('due_time')
@@ -314,7 +332,7 @@ test('raises the priority of a task', async () => {
 
 	await userEvent.click(await screen.findByLabelText('Priority'))
 	await userEvent.click(await screen.findByRole('option', { name: 'High' }))
-	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
 	await waitFor(() => expect(patched).toHaveLength(1))
 	expect(patched[0]).toMatchObject({ priority: 1 })
@@ -416,7 +434,7 @@ test('shows under Title what the server says about it, with the focus there, unt
 	const title = await screen.findByLabelText('Title')
 
 	await userEvent.type(title, ' back')
-	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
 	await screen.findByText(emptyTitle)
 	expect(title).toHaveAccessibleDescription(emptyTitle)
@@ -435,7 +453,7 @@ test('says aloud what the server said about the title as the focus moves there',
 	const title = await screen.findByLabelText('Title')
 
 	await userEvent.type(title, ' back')
-	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
 	await screen.findByText(emptyTitle)
 	expect(title).toHaveFocus()
@@ -453,11 +471,11 @@ test('shows nothing when a title the server turned down before a save is typed a
 	renderAt(`/tasks/${taskID}`)
 	const title = await screen.findByLabelText('Title')
 	await userEvent.type(title, ' back')
-	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 	await screen.findByText(emptyTitle)
 	await userEvent.clear(title)
 	await userEvent.type(title, 'Call the supplier')
-	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 	await screen.findByText('Task saved.')
 
 	await userEvent.type(title, ' back')
@@ -479,14 +497,14 @@ test('says in a toast that the task could not be saved when the failure is about
 	const title = await screen.findByLabelText('Title')
 
 	await userEvent.type(title, ' back')
-	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
 	expect(await screen.findByText('Could not save the task.', { selector: '.godmin-toast' })).toBeInTheDocument()
 	expect(screen.queryByText('Task saved.')).not.toBeInTheDocument()
 	expect(title).toHaveValue('Call the supplier back')
-	expect(screen.getByRole('button', { name: 'Save' })).not.toHaveAttribute('aria-disabled', 'true')
+	expect(screen.getByRole('button', { name: 'Save changes' })).not.toHaveAttribute('aria-disabled', 'true')
 
-	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
 	await waitFor(() => expect(saves).toBe(2))
 })
@@ -506,7 +524,7 @@ test('says in a toast what the server says about anything but the title', async 
 	const title = await screen.findByLabelText('Title')
 
 	await userEvent.type(title, ' back')
-	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
 	expect(
 		await screen.findByText('Could not save the task. task: invalid priority', { selector: '.godmin-toast' }),
@@ -528,7 +546,7 @@ test('says in a toast what the server said about a title the reader has changed 
 	renderAt(`/tasks/${taskID}`)
 	const title = await screen.findByLabelText('Title')
 	await userEvent.type(title, ' back')
-	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
 	await userEvent.type(title, ' soon')
 	release?.()

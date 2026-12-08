@@ -157,8 +157,9 @@ function TaskRecord({ task }: { task: DetailedTask }) {
 						size="compact"
 						disabled={title.trim() === '' || !isValidDate(dueOn) || isSaving}
 						loading={isSaving}
+						loadingAnnouncement={__('Saving changes', 'alphone')}
 					>
-						{__('Save', 'alphone')}
+						{__('Save changes', 'alphone')}
 					</Button>
 				</>
 			}
