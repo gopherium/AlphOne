@@ -435,7 +435,7 @@
 	margin-left: auto;
 }
 
-.alphone-tasks__add .godmin-form__row > :not(.godmin-form__grow, button) {
+.alphone-tasks__add .godmin-form__row > :not(.godmin-form__grow) {
 	flex-grow: 0;
 }
 
@@ -497,7 +497,7 @@
 		flex-basis: 100%;
 	}
 
-	.alphone-tasks__add .godmin-form__row > :not(.godmin-form__grow, button) {
+	.alphone-tasks__add .godmin-form__row > :not(.godmin-form__grow) {
 		flex-grow: 1;
 	}
 

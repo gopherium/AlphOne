@@ -4,8 +4,8 @@ import { expect, test } from 'vitest'
 
 import { declarations } from './stylesheet'
 
-/** fields selects the quick add date, time and priority, every row child but the title and the button. */
-const fields = '.alphone-tasks__add .godmin-form__row > :not(.godmin-form__grow, button)'
+/** fields selects the quick add date, time and priority, every row child but the title. */
+const fields = '.alphone-tasks__add .godmin-form__row > :not(.godmin-form__grow)'
 
 /** phone is the condition of the small viewport block. */
 const phone = '(max-width: 639px)'
