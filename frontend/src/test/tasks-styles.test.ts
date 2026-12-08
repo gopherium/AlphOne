@@ -104,7 +104,7 @@ test('gives the time and the title one lead group that takes the row share, the 
 	expect(declarations('.alphone-tasks__title', phone)).toEqual({})
 })
 
-test('pulls the done toggle text back onto the list edge by its padding and border, and turns its chevron while open', () => {
+test('pulls the done toggle text onto the list edge and turns its chevron while open', () => {
 	const padding = '--wpds-dimension-padding-sm'
 	const border = '--wpds-border-width-xs'
 
