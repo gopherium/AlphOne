@@ -82,6 +82,8 @@ jobs:
       - run: pnpm peers check
         working-directory: ${{ github.workspace }}
       - run: pnpm typecheck
+      - run: pnpm --filter @alphone/load typecheck
+      - run: pnpm --filter @alphone/load test
       - run: pnpm lint
       - run: pnpm lint:css
       - run: pnpm cover

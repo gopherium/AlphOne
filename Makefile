@@ -1,6 +1,7 @@
 .PHONY: peers test test-race cover cover-html test-uncovered lint vuln fmt generate outdated db-up db-down db-reset \
 	seed dev dev-watch demo n8n n8n-down n8n-node n8n-node-local runbook s3-up s3-down test-s3 \
-	e2e e2e-build e2e-serve e2e-db-reset e2e-seed e2e-reset
+	e2e e2e-build e2e-serve e2e-db-reset e2e-seed e2e-reset \
+	load load-build load-db-reset load-account load-reset load-serve load-seed
 
 COVERPKGS = $(shell go list ./... | grep -v -e /internal/postgres/db -e /internal/testdb -e /internal/graphroot -e '/alphone/graph$$' -e '/alphone/graph/model$$')
 UNCOVEREDPKGS = $(filter-out $(COVERPKGS),$(shell go list ./...))
@@ -213,3 +214,67 @@ e2e: e2e-reset
 		ALPHONE_E2E_PRIVACY_URL="$(E2E_PRIVACY_URL)" \
 		ALPHONE_E2E_TERMS_URL="$(E2E_TERMS_URL)" \
 		pnpm --filter @alphone/e2e exec playwright test
+
+LOAD_DB ?= alphone_load
+LOAD_DATABASE_URL ?= postgres://postgres:alphone@localhost:5433/$(LOAD_DB)?sslmode=disable
+LOAD_ADDR ?= 127.0.0.1:8090
+LOAD_EMAIL ?= load@example.com
+LOAD_NAME ?= Maria Perez
+LOAD_PASSWORD ?= correct horse battery
+LOAD_ENCRYPTION_KEY ?= 10ad10ad10ad10ad10ad10ad10ad10ad10ad10ad10ad10ad10ad10ad10ad10ad
+LOAD_SMTP_PORT ?= 4793
+LOAD_OPERATIONS_PER_USER ?= 1000
+LOAD_K6_VERSION ?= v2.4.0
+LOAD_TOKEN_FILE ?= test/load/.token
+LOAD_TESTS = $(if $(TEST),$(wildcard test/load/tests/$(TEST).ts),$(sort $(wildcard test/load/tests/$(or $(AREA),*)/*.ts)))
+LOAD_K6 = ALPHONE_URL="http://$(LOAD_ADDR)" ALPHONE_TOKEN="$$(cat $(LOAD_TOKEN_FILE))" \
+	GOWORK=off go run go.k6.io/k6/v2@$(LOAD_K6_VERSION)
+
+load-build:
+	GOWORK=off go build -o alphone ./cmd/alphone
+
+load-db-reset: db-up
+	docker compose exec -T postgres psql -U postgres -v ON_ERROR_STOP=1 \
+		-c "DROP DATABASE IF EXISTS $(LOAD_DB) WITH (FORCE)" \
+		-c "CREATE DATABASE $(LOAD_DB)"
+
+load-account: db-up load-build
+	printf '%s\n' "$(LOAD_PASSWORD)" | \
+		ALPHONE_DATABASE_URL="$(LOAD_DATABASE_URL)" ./alphone account:create-admin \
+		-email "$(LOAD_EMAIL)" -name "$(LOAD_NAME)" -role admin
+	ALPHONE_DATABASE_URL="$(LOAD_DATABASE_URL)" ./alphone token:create -email "$(LOAD_EMAIL)" -name load | \
+		awk '/^secret: / { print $$2 }' > $(LOAD_TOKEN_FILE)
+	@test -s $(LOAD_TOKEN_FILE) || (echo "token:create printed no secret" && false)
+
+load-reset:
+	$(MAKE) load-db-reset
+	$(MAKE) load-account
+
+load-serve: db-up load-build
+	ALPHONE_DATABASE_URL="$(LOAD_DATABASE_URL)" \
+		ALPHONE_ADDR="$(LOAD_ADDR)" \
+		ALPHONE_PUBLIC_URL="http://$(LOAD_ADDR)" \
+		ALPHONE_ENCRYPTION_KEY="$(LOAD_ENCRYPTION_KEY)" \
+		ALPHONE_SMTP_HOST=127.0.0.1 \
+		ALPHONE_SMTP_PORT="$(LOAD_SMTP_PORT)" \
+		ALPHONE_SMTP_USERNAME= \
+		ALPHONE_SMTP_PASSWORD= \
+		ALPHONE_SMTP_FROM=crm@example.com \
+		ALPHONE_SMTP_TLS=none \
+		ALPHONE_GRAPH_OPERATIONS_PER_USER="$(LOAD_OPERATIONS_PER_USER)" \
+		./alphone serve
+
+load-seed:
+	@test -s $(LOAD_TOKEN_FILE) || (echo "run make load-reset first, it writes $(LOAD_TOKEN_FILE)" && false)
+	$(LOAD_K6) run test/load/seed/contacts-and-tasks.ts
+
+load:
+	@test -s $(LOAD_TOKEN_FILE) || (echo "run make load-reset first, it writes $(LOAD_TOKEN_FILE)" && false)
+	@test -n "$(LOAD_TESTS)" || (echo "no load test matches TEST=$(TEST) AREA=$(AREA)" && false)
+	@mkdir -p test/load/results
+	@exit_code=0; for file in $(LOAD_TESTS); do \
+		test_path=$${file#test/load/tests/}; \
+		summary_file=$$(echo "$${test_path%.ts}" | tr / -)-$$(git rev-parse --short HEAD)-$$(date -u +%Y%m%dT%H%M%SZ).json; \
+		echo "== $$test_path"; \
+		$(LOAD_K6) run --summary-export "test/load/results/$$summary_file" "$$file" || exit_code=1; \
+	done; exit $$exit_code
