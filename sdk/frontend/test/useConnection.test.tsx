@@ -488,7 +488,7 @@ test('carries the whole document beside the rows', async () => {
 	expect(data?.tasks.edges).toHaveLength(1)
 })
 
-/** TaskRead is the status and the cursor of one tasks read the server answered. */
+/** TaskRead is the status and the cursor of one tasks read the server received. */
 interface TaskRead {
 	status: string | null
 	after: string | null
