@@ -67,7 +67,7 @@ test('appends the next page through the cursor and stops offering more at the en
 	await waitFor(() => expect(result.current.rows).toHaveLength(3))
 	expect(titles(result.current.rows)).toEqual(['Call the supplier', 'Send the quote', 'Book the courier'])
 	expect(result.current.hasNextPage).toBe(false)
-	expect(asked).toEqual([null, 'send'])
+	expect(asked).toEqual([null, null, 'send'])
 })
 
 test('reads every loaded page again in order when its list is refetched', async () => {
@@ -369,7 +369,7 @@ test('reads no further page when another list is refetched', async () => {
 	graph.refetch(['Contacts'])
 
 	await new Promise((resolve) => setTimeout(resolve, 20))
-	expect(asked).toEqual([null, 'send'])
+	expect(asked).toEqual([null, null, 'send'])
 })
 
 test('keeps the loaded rows while the next page loads', async () => {

@@ -24,7 +24,7 @@ export interface ConnectionResult<TNode, TData = unknown> {
 	isError: boolean
 	/** hasNextPage reports that another page is available. */
 	hasNextPage: boolean
-	/** isFetchingNextPage reports that a further page is in flight. */
+	/** isFetchingNextPage reports that a further page is in flight or waits for a reread to land. */
 	isFetchingNextPage: boolean
 	/** fetchNextPage advances to the next page. */
 	fetchNextPage: () => Promise<void>
@@ -46,10 +46,11 @@ interface loaderSnapshot<TNode> {
 	hasFailed: boolean
 }
 
-/** pageLoader reads one connection's pages one job at a time and drops a reread that a newer refetch interrupts. */
+/** pageLoader reads a list's pages one job at a time, notes the refetch they answer and drops interrupted reads. */
 interface pageLoader<TNode> extends loaderSnapshot<TNode> {
 	resetCount: number
 	refetchCount: number
+	pagesRefetchCount: number
 	isRunning: boolean
 	isNextPageWanted: boolean
 	isRereadWanted: boolean
@@ -116,10 +117,33 @@ export function useConnection<TData, TVariables extends AnyVariables, TNode>(
 		hasNextPage: lastPage?.pageInfo.hasNextPage === true,
 		isFetchingNextPage: snapshotForVariables.isFetchingNextPage,
 		fetchNextPage: async () => {
-			loader.isNextPageWanted = true
-			await runWaitingJobs(loader, inputRef, () => setSnapshot(snapshotOf(loader)))
+			const showPages = () => setSnapshot(snapshotOf(loader))
+			wantNextPage(loader, showPages)
+			await runWaitingJobs(loader, inputRef, showPages)
 		},
 	}
+}
+
+/**
+ * Wants the next page, showing the spinner at once when the press waits for a running job or for a reread.
+ * @param loader - The loader.
+ * @param showPages - Shows the loader's pages to the screen.
+ */
+function wantNextPage<TNode>(loader: pageLoader<TNode>, showPages: () => void) {
+	loader.isNextPageWanted = true
+	if (hasJobBeforeNextPage(loader)) {
+		loader.isFetchingNextPage = true
+		showPages()
+	}
+}
+
+/**
+ * Reports whether the next page waits for a running job or for a reread.
+ * @param loader - The loader.
+ * @returns Whether a job runs, a reread is wanted, or the kept pages answer an older refetch than the newest one.
+ */
+function hasJobBeforeNextPage<TNode>(loader: pageLoader<TNode>): boolean {
+	return loader.isRunning || loader.isRereadWanted || keepsPagesOfOlderRefetch(loader)
 }
 
 /**
@@ -257,6 +281,7 @@ async function runWaitingJobs<TData, TVariables extends AnyVariables, TNode>(
 	loader.isRunning = true
 	const resetCount = loader.resetCount
 	while (resetCount === loader.resetCount && (loader.isRereadWanted || loader.isNextPageWanted)) {
+		wantRereadBeforeNextPage(loader)
 		if (loader.isRereadWanted && inputRef.current.isPaused) {
 			break
 		}
@@ -275,7 +300,26 @@ async function runWaitingJobs<TData, TVariables extends AnyVariables, TNode>(
 }
 
 /**
- * Replaces the kept pages with a reread, the query's rows copied in, or marks a failure, unless a newer refetch came.
+ * Wants a reread first when the waiting Load more would add a page to pages older than the newest refetch.
+ * @param loader - The loader.
+ */
+function wantRereadBeforeNextPage<TNode>(loader: pageLoader<TNode>) {
+	if (loader.isNextPageWanted && keepsPagesOfOlderRefetch(loader)) {
+		loader.isRereadWanted = true
+	}
+}
+
+/**
+ * Reports whether the loader keeps pages that answer an older refetch than the newest one.
+ * @param loader - The loader.
+ * @returns Whether the kept pages must be read again before a page is added to them.
+ */
+function keepsPagesOfOlderRefetch<TNode>(loader: pageLoader<TNode>): boolean {
+	return loader.pages.length > 0 && loader.pagesRefetchCount !== loader.refetchCount
+}
+
+/**
+ * Replaces the kept pages with a reread, or marks a failure and forgets a waiting Load more, if no newer refetch came.
  * @param loader - The loader.
  * @param inputRef - What the loader reads with.
  */
@@ -295,13 +339,18 @@ async function reread<TData, TVariables extends AnyVariables, TNode>(
 	if (resetCount !== loader.resetCount || hasNewerRefetch()) {
 		return
 	}
-	const firstPage = inputRef.current.firstPage
 	loader.hasFailed = pages === undefined
-	loader.pages = pages === undefined ? loader.pages : pagesWithQueryRows(pagesUnlessFirstOnly(pages), firstPage)
+	if (pages === undefined) {
+		loader.isNextPageWanted = false
+		loader.isFetchingNextPage = false
+		return
+	}
+	loader.pages = pagesWithQueryRows(pagesUnlessFirstOnly(pages), inputRef.current.firstPage)
+	loader.pagesRefetchCount = refetchCount
 }
 
 /**
- * Reads the page after the last one kept, keeping the query's first page as the first one when the loader keeps none.
+ * Reads the next page, or the first two pages when none is kept, and wants the read again if a newer refetch comes.
  * @param loader - The loader.
  * @param inputRef - What the loader reads with.
  * @param showPages - Shows the loader's pages to the screen.
@@ -311,21 +360,73 @@ async function readNextPage<TData, TVariables extends AnyVariables, TNode>(
 	inputRef: { current: loaderInput<TData, TVariables, TNode> },
 	showPages: () => void,
 ) {
-	const resetCount = loader.resetCount
-	const pages = loader.pages.length > 0 ? loader.pages : pageListOf(inputRef.current.firstPage)
-	const lastPage = pages.at(-1)
-	if (!lastPage?.pageInfo.hasNextPage) {
+	const lastKeptPage = loader.pages.at(-1)
+	const lastShownPage = lastKeptPage ?? inputRef.current.firstPage
+	if (!lastShownPage?.pageInfo.hasNextPage) {
+		loader.isFetchingNextPage = false
 		return
 	}
-	loader.pages = pages
+	const resetCount = loader.resetCount
+	const refetchCount = loader.refetchCount
+	const hasNewerRefetch = () => loader.refetchCount !== refetchCount
 	loader.isFetchingNextPage = true
 	showPages()
-	const nextPage = await readPage(inputRef.current.client, inputRef.current.options, lastPage.pageInfo.endCursor)
-	if (resetCount === loader.resetCount) {
-		loader.isFetchingNextPage = false
-		loader.hasFailed = nextPage === undefined
-		loader.pages = nextPage === undefined ? pagesUnlessFirstOnly(loader.pages) : [...loader.pages, nextPage]
+	const pagesRead = await pagesReadByLoadMore(lastKeptPage, inputRef.current, hasNewerRefetch)
+	if (resetCount !== loader.resetCount) {
+		return
 	}
+	if (hasNewerRefetch()) {
+		loader.isNextPageWanted = true
+		return
+	}
+	loader.isFetchingNextPage = false
+	loader.hasFailed = pagesRead === undefined
+	if (pagesRead !== undefined) {
+		loader.pages = pagesWithQueryRows([...loader.pages, ...pagesRead], inputRef.current.firstPage)
+		loader.pagesRefetchCount = refetchCount
+	}
+}
+
+/**
+ * Returns the pages a Load more reads: the page after the last kept one, or the first page and the one after it.
+ * @param lastKeptPage - The last page the loader keeps, undefined when it keeps none.
+ * @param input - What the loader reads with.
+ * @param hasNewerRefetch - Reports whether a refetch of the list came after the Load more started.
+ * @returns The pages read, undefined when a read failed or a newer refetch came while the first page was read.
+ */
+async function pagesReadByLoadMore<TData, TVariables extends AnyVariables, TNode>(
+	lastKeptPage: ConnectionPage<TNode> | undefined,
+	input: loaderInput<TData, TVariables, TNode>,
+	hasNewerRefetch: () => boolean,
+): Promise<ConnectionPage<TNode>[] | undefined> {
+	if (lastKeptPage === undefined) {
+		return firstTwoPages(input.client, input.options, hasNewerRefetch)
+	}
+	const nextPage = await readPage(input.client, input.options, lastKeptPage.pageInfo.endCursor)
+	return nextPage === undefined ? undefined : [nextPage]
+}
+
+/**
+ * Reads the first page and, when the list goes on past it, the page after it.
+ * @param client - The graph client reading the pages.
+ * @param options - The connection's document, variables and page selector.
+ * @param hasNewerRefetch - Reports whether a refetch of the list came after the Load more started.
+ * @returns The pages read, undefined when a read failed or a newer refetch came while the first page was read.
+ */
+async function firstTwoPages<TData, TVariables extends AnyVariables, TNode>(
+	client: Client,
+	options: ConnectionOptions<TData, TVariables, TNode>,
+	hasNewerRefetch: () => boolean,
+): Promise<ConnectionPage<TNode>[] | undefined> {
+	const firstPage = await readPage(client, options, undefined)
+	if (firstPage === undefined || hasNewerRefetch()) {
+		return undefined
+	}
+	if (!firstPage.pageInfo.hasNextPage) {
+		return [firstPage]
+	}
+	const secondPage = await readPage(client, options, firstPage.pageInfo.endCursor)
+	return secondPage === undefined ? undefined : [firstPage, secondPage]
 }
 
 /**
@@ -405,15 +506,6 @@ function loadedRowsOf<TNode>(pages: ConnectionPage<TNode>[]): loadedRows {
 }
 
 /**
- * Returns a list holding the page, empty when there is none.
- * @param page - The page, if there is one.
- * @returns The list.
- */
-function pageListOf<TNode>(page: ConnectionPage<TNode> | undefined): ConnectionPage<TNode>[] {
-	return page === undefined ? [] : [page]
-}
-
-/**
  * Returns the pages, or none when they hold the first page alone.
  * @param pages - The pages, the first page first.
  * @returns The pages the loader keeps.
@@ -432,7 +524,7 @@ function idsOf<TNode>(pages: (ConnectionPage<TNode> | undefined)[]): Set<unknown
 }
 
 /**
- * Reads one page after the given cursor from the network.
+ * Reads one page after the given cursor from the network, sending null as the cursor of the first page.
  * @param client - The graph client reading the page.
  * @param options - The connection's document, variables and page selector.
  * @param after - The cursor the page starts after, none for the first page.
@@ -443,7 +535,7 @@ async function readPage<TData, TVariables extends AnyVariables, TNode>(
 	options: ConnectionOptions<TData, TVariables, TNode>,
 	after: string | null | undefined,
 ): Promise<ConnectionPage<TNode> | undefined> {
-	const variables = { ...options.variables, after } as TVariables
+	const variables = { ...options.variables, after: after ?? null } as TVariables
 	const answer = await client.query(options.query, variables, { requestPolicy: 'network-only' }).toPromise()
 	return pageIn(answer.data, options.select)
 }
@@ -508,6 +600,7 @@ function newLoader<TNode>(variablesKey: string): pageLoader<TNode> {
 		...emptySnapshot<TNode>(variablesKey),
 		resetCount: 0,
 		refetchCount: 0,
+		pagesRefetchCount: 0,
 		isRunning: false,
 		isNextPageWanted: false,
 		isRereadWanted: false,
