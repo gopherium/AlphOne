@@ -466,6 +466,8 @@ test('lines the Done toggle text up with the open tasks list on desktop and phon
 		'mutation($id: UUID!, $input: UpdateTaskInput!) { updateTask(id: $id, input: $input) { id } }',
 		{ id: task.id, input: { status: 'done' } },
 	)
+	// The open list only renders when the day has an open task, so keep one open next to the done one.
+	await createTask(request, { title: `Call the supplier ${Date.now()}`, dueOn: doneAlignDay })
 
 	for (const size of [
 		{ width: 1280, height: 800 },
