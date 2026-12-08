@@ -130,27 +130,11 @@ function UnloadedContact({ children }: { children: ReactNode }) {
  * @returns The contact's page.
  */
 function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: ConnectionResult<ListedTask> }) {
-	const refreshContact = useContactRefresh()
-	const toaster = useToaster()
 	const identitiesHeadingId = useId()
 	const addIdentityFormId = useId()
 	const nameFormId = useId()
-	const [draft, setDraft] = useState<string | null>(null)
-	const [{ fetching: isRenaming }, runRename] = useGraphMutation(renameContactMutation)
-	const name = draft ?? contact.name
-	const rejectedName = useRejectedField(name)
-	const isNameChanged = draft !== null && draft !== contact.name
-	const isNameBlank = name.trim() === ''
-	const submitRename = async () => {
-		const result = await runRename({ id: contact.id, name })
-		if (result.data) {
-			setDraft(null)
-			toaster.show(__('Name updated.', 'alphone'))
-			refreshContact()
-		} else if (!rejectedName.reject(rejectionMessage(result.error), name)) {
-			toaster.show(writeFailure(__('Could not save the contact.', 'alphone'), result.error))
-		}
-	}
+	const { name, setDraft, rejectedName, isNameChanged, isNameBlank, isSaving, submitRename } =
+		useContactNameDraft(contact)
 
 	return (
 		<PageScreen
@@ -162,8 +146,8 @@ function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: Conn
 					type="submit"
 					form={nameFormId}
 					size="compact"
-					disabled={!isNameChanged || isRenaming}
-					loading={isRenaming}
+					disabled={!isNameChanged || isSaving}
+					loading={isSaving}
 					loadingAnnouncement={__('Saving changes', 'alphone')}
 				>
 					{__('Save changes', 'alphone')}
@@ -174,7 +158,6 @@ function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: Conn
 					<NameForm
 						id={nameFormId}
 						name={name}
-						isSaving={isRenaming}
 						rejectedName={rejectedName}
 						onEdit={(editedName) => setDraft(editedName === contact.name ? null : editedName)}
 						onSubmit={() => void submitRename()}
@@ -200,6 +183,45 @@ function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: Conn
 			/>
 		</PageScreen>
 	)
+}
+
+/**
+ * Returns the draft of a contact's name and its save, keeping a name typed while the rename runs.
+ * @param contact - The contact whose name the page edits.
+ * @returns The name, the draft setter, the name's rejection, whether it changed, is blank or saves, and the rename.
+ */
+function useContactNameDraft(contact: ContactDetail) {
+	const refreshContact = useContactRefresh()
+	const toaster = useToaster()
+	const [draft, setDraft] = useState<string | null>(null)
+	const [isSaving, setIsSaving] = useState(false)
+	const [, runRename] = useGraphMutation(renameContactMutation)
+	const name = draft ?? contact.name
+	const rejectedName = useRejectedField(name)
+	const isNameChanged = draft !== null && draft !== contact.name
+	const isNameBlank = name.trim() === ''
+	const submitRename = async () => {
+		if (!isNameChanged || isSaving) {
+			return
+		}
+		const sentName = name
+		const storedName = contact.name
+		setIsSaving(true)
+		const result = await runRename({ id: contact.id, name: sentName })
+		setIsSaving(false)
+		if (result.data) {
+			setDraft((draftName) => {
+				const typedName = draftName ?? storedName
+				return typedName === sentName ? null : typedName
+			})
+			toaster.show(__('Name updated.', 'alphone'))
+			refreshContact()
+		} else if (!rejectedName.reject(rejectionMessage(result.error), sentName)) {
+			toaster.show(writeFailure(__('Could not save the contact.', 'alphone'), result.error))
+		}
+	}
+
+	return { name, setDraft, rejectedName, isNameChanged, isNameBlank, isSaving, submitRename }
 }
 
 /**
@@ -455,20 +477,18 @@ function AddIdentityForm({ contact, formId }: { contact: ContactDetail; formId: 
 
 /**
  * Renders the name field in the form the page's Save button submits.
- * @param props - The form's id, the name shown, whether it is saving, the hook result and the two callbacks.
+ * @param props - The form's id, the name shown, the hook result and the two callbacks.
  * @returns The name form.
  */
 function NameForm({
 	id,
 	name,
-	isSaving,
 	rejectedName,
 	onEdit,
 	onSubmit,
 }: {
 	id: string
 	name: string
-	isSaving: boolean
 	rejectedName: RejectedField
 	onEdit: (name: string) => void
 	onSubmit: () => void
@@ -485,7 +505,6 @@ function NameForm({
 			<RequiredField
 				label={__('Name', 'alphone')}
 				value={name}
-				readOnly={isSaving}
 				rejectedField={rejectedName}
 				missingValueMessage={__('A contact needs a name.', 'alphone')}
 				onChange={(event) => onEdit(event.target.value)}

@@ -18,6 +18,7 @@ import {
 	identityID2,
 	serveAnaGarcia,
 } from './contactScreen'
+import { gate } from './gate'
 import { busyClasses, compactClasses, renderAt, renderRoutedAt } from './render'
 
 /**
@@ -41,15 +42,17 @@ function serveEmptyList() {
 
 /**
  * Serves a contact named Ana García whose name a rename changes.
+ * @param renameAnswerGate - The gate that holds the answer of each rename, if any.
  * @returns The way to rename the contact to Maria Perez on the server.
  */
-function serveRenames() {
+function serveRenames(renameAnswerGate?: ReturnType<typeof gate>) {
 	let currentName = 'Ana García'
 	server.use(
 		graphql.query('ContactDetail', ({ variables }) =>
 			HttpResponse.json({ data: { contact: detailFor(String(variables.id), currentName, []) } }),
 		),
-		graphql.mutation('RenameContact', ({ variables }) => {
+		graphql.mutation('RenameContact', async ({ variables }) => {
+			await renameAnswerGate?.held
 			currentName = String(variables.name)
 			return HttpResponse.json({
 				data: { renameContact: { __typename: 'Contact', id: String(variables.id), name: currentName } },
@@ -540,7 +543,7 @@ test('sends no rename when Save changes is pressed on a name of spaces only', as
 	expect(screen.queryByText('Name updated.')).not.toBeInTheDocument()
 })
 
-test('shows Save loading and locks the name field while the rename runs', async () => {
+test('keeps the name field editable while the rename runs', async () => {
 	server.use(graphql.mutation('RenameContact', () => new Promise(() => {})))
 	renderAt(`/contacts/${anaID}`)
 	const nameField = await screen.findByLabelText('Name (Required)')
@@ -548,21 +551,140 @@ test('shows Save loading and locks the name field while the rename runs', async 
 
 	await userEvent.type(nameField, ' Ltd')
 	await userEvent.click(saveButton)
+	await waitFor(() => expect([...saveButton.classList]).toEqual(expect.arrayContaining(busyClasses())))
+	await userEvent.type(nameField, ' Inc')
 
-	await waitFor(() => expect(nameField).toHaveAttribute('readonly'))
-	expect(nameField).toHaveValue('Ana García Ltd')
+	expect(nameField).not.toHaveAttribute('readonly')
+	expect(nameField).toHaveValue('Ana García Ltd Inc')
 	expect(saveButton).toHaveAttribute('aria-disabled', 'true')
-	expect([...saveButton.classList]).toEqual(expect.arrayContaining(busyClasses()))
+})
+
+test('keeps a name typed while the rename runs as an unsaved change once the rename lands', async () => {
+	const renameAnswerGate = gate()
+	serveRenames(renameAnswerGate)
+	renderAt(`/contacts/${anaID}`)
+	const nameField = await screen.findByLabelText('Name (Required)')
+	const nameTypedDuringRename = 'Maria Perez'
+
+	await userEvent.type(nameField, ' Ltd')
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+	await userEvent.clear(nameField)
+	await userEvent.type(nameField, nameTypedDuringRename)
+	renameAnswerGate.release()
+
+	expect(await screen.findByText('Name updated.')).toBeInTheDocument()
+	expect(nameField).toHaveValue(nameTypedDuringRename)
+	expect(screen.getByRole('heading', { level: 2, name: nameTypedDuringRename })).toBeInTheDocument()
+	expect(screen.getByRole('button', { name: 'Save changes' })).not.toHaveAttribute('aria-disabled', 'true')
+})
+
+test('keeps a name typed back to the stored name while the rename runs as an unsaved change', async () => {
+	const renameAnswerGate = gate()
+	serveRenames(renameAnswerGate)
+	renderAt(`/contacts/${anaID}`)
+	const nameField = await screen.findByLabelText('Name (Required)')
+	const saveButton = screen.getByRole('button', { name: 'Save changes' })
+
+	await userEvent.type(nameField, ' Ltd')
+	await userEvent.click(saveButton)
+	await userEvent.type(nameField, '{Backspace}{Backspace}{Backspace}{Backspace}')
+	renameAnswerGate.release()
+
+	expect(await screen.findByText('Name updated.')).toBeInTheDocument()
+	await waitFor(() => expect(saveButton).not.toHaveAttribute('aria-disabled', 'true'))
+	expect(nameField).toHaveValue('Ana García')
+})
+
+test('drops the draft once the rename lands when the name still reads as sent', async () => {
+	const renameAnswerGate = gate()
+	const renameElsewhere = serveRenames(renameAnswerGate)
+	renderAt(`/contacts/${anaID}`)
+	const nameField = await screen.findByLabelText('Name (Required)')
+
+	await userEvent.type(nameField, ' Ltd')
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+	await userEvent.type(nameField, ' Inc')
+	expect(nameField).toHaveValue('Ana García Ltd Inc')
+	await userEvent.type(nameField, '{Backspace}{Backspace}{Backspace}{Backspace}')
+	renameAnswerGate.release()
+	await screen.findByText('Name updated.')
+	renameElsewhere()
+
+	await expectNewerNameAfterReread()
+})
+
+test('sends one rename when Enter is pressed again while the rename runs', async () => {
+	let renameCount = 0
+	const renameAnswerGate = gate()
+	server.use(
+		graphql.mutation('RenameContact', async ({ variables }) => {
+			renameCount += 1
+			await renameAnswerGate.held
+			return HttpResponse.json({
+				data: { renameContact: { __typename: 'Contact', id: anaID, name: String(variables.name) } },
+			})
+		}),
+	)
+	renderAt(`/contacts/${anaID}`)
+	const nameField = await screen.findByLabelText('Name (Required)')
+
+	await userEvent.type(nameField, ' Ltd{Enter}')
+	await waitFor(() => expect(renameCount).toBe(1))
+	await userEvent.type(nameField, '{Enter}')
+	renameAnswerGate.release()
+
+	expect(await screen.findByText('Name updated.')).toBeInTheDocument()
+	expect(renameCount).toBe(1)
+})
+
+test('sends no rename when Enter is pressed on a name that reads as saved', async () => {
+	const receivedNames: string[] = []
+	server.use(
+		graphql.mutation('RenameContact', ({ variables }) => {
+			receivedNames.push(String(variables.name))
+			return HttpResponse.json({
+				data: { renameContact: { __typename: 'Contact', id: anaID, name: String(variables.name) } },
+			})
+		}),
+	)
+	renderAt(`/contacts/${anaID}`)
+	const nameField = await screen.findByLabelText('Name (Required)')
+
+	await userEvent.type(nameField, '{Enter}')
+	await userEvent.type(nameField, ' Ltd{Enter}')
+
+	expect(await screen.findByText('Name updated.')).toBeInTheDocument()
+	expect(receivedNames).toEqual(['Ana García Ltd'])
+})
+
+test('says the server words in a toast when the name is rejected after the reader typed on', async () => {
+	const renameAnswerGate = gate()
+	server.use(
+		graphql.mutation('RenameContact', async () => {
+			await renameAnswerGate.held
+			return HttpResponse.json(refusedRename)
+		}),
+	)
+	const nameField = await saveEditedName()
+	await userEvent.type(nameField, ' Inc')
+	renameAnswerGate.release()
+
+	expect(
+		await screen.findByText('Could not save the contact. invalid contact details', { selector: '.godmin-toast' }),
+	).toBeInTheDocument()
+	expect(nameField).toHaveValue('Ana García Ltd Inc')
+	expect(nameField).toBeValid()
 })
 
 test('keeps the focus in the name field while Enter saves it', async () => {
 	server.use(graphql.mutation('RenameContact', () => new Promise(() => {})))
 	renderAt(`/contacts/${anaID}`)
 	const nameField = await screen.findByLabelText('Name (Required)')
+	const saveButton = screen.getByRole('button', { name: 'Save changes' })
 
 	await userEvent.type(nameField, ' Ltd{Enter}')
 
-	await waitFor(() => expect(nameField).toHaveAttribute('readonly'))
+	await waitFor(() => expect([...saveButton.classList]).toEqual(expect.arrayContaining(busyClasses())))
 	expect(nameField).toBeEnabled()
 	expect(nameField).toHaveFocus()
 })
