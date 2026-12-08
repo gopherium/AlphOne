@@ -114,11 +114,11 @@ test('says in a toast that a save that answered nothing at all was not saved', a
 })
 
 test('takes back the word that the language changes when a later save fails', async () => {
-	let saves = 0
+	let saveCount = 0
 	server.use(
 		graphql.mutation('SetLocale', ({ variables }) => {
-			saves += 1
-			return saves === 1
+			saveCount += 1
+			return saveCount === 1
 				? HttpResponse.json({ data: { setLocale: variables.locale } })
 				: HttpResponse.json({ errors: [{ message: 'internal error' }] })
 		}),
