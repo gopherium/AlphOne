@@ -10,6 +10,7 @@ import {
 	LogItem,
 	LogList,
 	PageScreen,
+	RequiredField,
 	SectionTitle,
 	SelectControl,
 	Text,
@@ -161,7 +162,7 @@ function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: Conn
 					type="submit"
 					form={nameFormId}
 					size="compact"
-					disabled={!isNameChanged || isNameBlank || isRenaming}
+					disabled={!isNameChanged || isRenaming}
 					loading={isRenaming}
 					loadingAnnouncement={__('Saving changes', 'alphone')}
 				>
@@ -461,7 +462,7 @@ function NameForm({
 	id,
 	name,
 	isSaving,
-	rejectedName: { ref, validity },
+	rejectedName,
 	onEdit,
 	onSubmit,
 }: {
@@ -481,12 +482,12 @@ function NameForm({
 				onSubmit()
 			}}
 		>
-			<ValidatedInputControl
-				ref={ref}
+			<RequiredField
 				label={__('Name', 'alphone')}
 				value={name}
 				readOnly={isSaving}
-				customValidity={validity}
+				rejectedField={rejectedName}
+				missingValueMessage={__('A contact needs a name.', 'alphone')}
 				onChange={(event) => onEdit(event.target.value)}
 			/>
 		</form>

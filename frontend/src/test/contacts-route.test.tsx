@@ -81,7 +81,7 @@ const refusedRename = {
  */
 async function saveEditedName() {
 	renderAt(`/contacts/${anaID}`)
-	const nameField = await screen.findByLabelText('Name')
+	const nameField = await screen.findByLabelText('Name (Required)')
 	await userEvent.type(nameField, ' Ltd')
 	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 	return nameField
@@ -296,7 +296,7 @@ test('sets the name, the identities and the creation date in the details and the
 	const created = await screen.findByText('Created 06/07/2026')
 	const details = screen.getByRole('region', { name: 'Contact details' })
 	expect(details).toHaveClass('godmin-page__aside')
-	expect(details).toContainElement(screen.getByLabelText('Name'))
+	expect(details).toContainElement(screen.getByLabelText('Name (Required)'))
 	expect(details).toContainElement(screen.getByRole('heading', { name: 'Identities' }))
 	expect(details).toContainElement(screen.getByRole('list', { name: 'Identities' }))
 	expect(details).toContainElement(screen.getByRole('button', { name: 'Add identity' }))
@@ -365,9 +365,9 @@ test('renames a contact', async () => {
 		}),
 	)
 	renderAt(`/contacts/${anaID}`)
-	const nameField = await screen.findByLabelText('Name')
+	const nameField = await screen.findByLabelText('Name (Required)')
 	await userEvent.clear(nameField)
-	expect(screen.getByRole('button', { name: 'Save changes' })).toHaveAttribute(
+	expect(screen.getByRole('button', { name: 'Save changes' })).not.toHaveAttribute(
 		'aria-disabled',
 		'true',
 	)
@@ -384,7 +384,7 @@ test('saves the name when the reader presses Enter in its field', async () => {
 	serveRenames()
 	renderAt(`/contacts/${anaID}`)
 
-	await userEvent.type(await screen.findByLabelText('Name'), ' Ltd{Enter}')
+	await userEvent.type(await screen.findByLabelText('Name (Required)'), ' Ltd{Enter}')
 
 	expect(await screen.findByText('Name updated.')).toBeInTheDocument()
 	expect(screen.getByRole('heading', { name: 'Ana García Ltd' })).toBeInTheDocument()
@@ -404,7 +404,7 @@ test('sets Save changes last in the page header, compact and off while the name 
 
 test('reads Save changes on the page Save of a contact', async () => {
 	renderAt(`/contacts/${anaID}`)
-	const nameForm = (await screen.findByLabelText('Name')).closest('form') as HTMLFormElement
+	const nameForm = (await screen.findByLabelText('Name (Required)')).closest('form') as HTMLFormElement
 
 	expect(screen.getByRole('button', { name: 'Save changes' })).toHaveAttribute('form', nameForm.id)
 })
@@ -413,14 +413,14 @@ test('says Saving changes to a screen reader while the rename runs', async () =>
 	server.use(graphql.mutation('RenameContact', () => new Promise(() => {})))
 	renderAt(`/contacts/${anaID}`)
 
-	await userEvent.type(await screen.findByLabelText('Name'), ' Ltd{Enter}')
+	await userEvent.type(await screen.findByLabelText('Name (Required)'), ' Ltd{Enter}')
 
 	await waitFor(() => expect(getAnnouncement()).toContain('Saving changes'))
 })
 
 test('turns Save changes on after an edit and off again when the name reads as saved', async () => {
 	renderAt(`/contacts/${anaID}`)
-	const nameField = await screen.findByLabelText('Name')
+	const nameField = await screen.findByLabelText('Name (Required)')
 	const saveButton = screen.getByRole('button', { name: 'Save changes' })
 
 	await userEvent.type(nameField, ' Ltd')
@@ -430,10 +430,69 @@ test('turns Save changes on after an edit and off again when the name reads as s
 	expect(saveButton).toHaveAttribute('aria-disabled', 'true')
 })
 
+test('marks the name field as required', async () => {
+	renderAt(`/contacts/${anaID}`)
+
+	const nameField = await screen.findByLabelText('Name (Required)')
+
+	expect(nameField).toBeRequired()
+})
+
+test('keeps Save changes on while the edited name is blank', async () => {
+	renderAt(`/contacts/${anaID}`)
+	const nameField = await screen.findByLabelText('Name (Required)')
+
+	await userEvent.clear(nameField)
+
+	expect(screen.getByRole('button', { name: 'Save changes' })).not.toHaveAttribute('aria-disabled', 'true')
+})
+
+test(
+	'sends no rename and says A contact needs a name under the field when Save changes is pressed on a blank name',
+	async () => {
+		let renameCount = 0
+		server.use(
+			graphql.mutation('RenameContact', () => {
+				renameCount += 1
+				return HttpResponse.json({ data: { renameContact: { __typename: 'Contact', id: anaID, name: '' } } })
+			}),
+		)
+		renderAt(`/contacts/${anaID}`)
+		const nameField = await screen.findByLabelText('Name (Required)')
+
+		await userEvent.clear(nameField)
+		await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+
+		await waitFor(() => expect(nameField).toHaveAccessibleDescription('A contact needs a name.'))
+		expect(renameCount).toBe(0)
+		expect(screen.queryByText('Name updated.')).not.toBeInTheDocument()
+	},
+)
+
+test('sends no rename when Save changes is pressed on a name of spaces only', async () => {
+	let renameCount = 0
+	server.use(
+		graphql.mutation('RenameContact', () => {
+			renameCount += 1
+			return HttpResponse.json({ data: { renameContact: { __typename: 'Contact', id: anaID, name: '   ' } } })
+		}),
+	)
+	renderAt(`/contacts/${anaID}`)
+	const nameField = await screen.findByLabelText('Name (Required)')
+
+	await userEvent.clear(nameField)
+	await userEvent.type(nameField, '   ')
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+
+	await waitFor(() => expect(nameField).toHaveAccessibleDescription('A contact needs a name.'))
+	expect(renameCount).toBe(0)
+	expect(screen.queryByText('Name updated.')).not.toBeInTheDocument()
+})
+
 test('shows Save loading and locks the name field while the rename runs', async () => {
 	server.use(graphql.mutation('RenameContact', () => new Promise(() => {})))
 	renderAt(`/contacts/${anaID}`)
-	const nameField = await screen.findByLabelText('Name')
+	const nameField = await screen.findByLabelText('Name (Required)')
 	const saveButton = screen.getByRole('button', { name: 'Save changes' })
 
 	await userEvent.type(nameField, ' Ltd')
@@ -448,7 +507,7 @@ test('shows Save loading and locks the name field while the rename runs', async 
 test('keeps the focus in the name field while Enter saves it', async () => {
 	server.use(graphql.mutation('RenameContact', () => new Promise(() => {})))
 	renderAt(`/contacts/${anaID}`)
-	const nameField = await screen.findByLabelText('Name')
+	const nameField = await screen.findByLabelText('Name (Required)')
 
 	await userEvent.type(nameField, ' Ltd{Enter}')
 
@@ -459,7 +518,7 @@ test('keeps the focus in the name field while Enter saves it', async () => {
 
 test('sets the name field alone in a stacked form', async () => {
 	renderAt(`/contacts/${anaID}`)
-	const nameField = await screen.findByLabelText('Name')
+	const nameField = await screen.findByLabelText('Name (Required)')
 
 	const form = nameField.closest('form')
 	expect(form).toHaveClass('godmin-form')
@@ -470,7 +529,7 @@ test('sets the name field alone in a stacked form', async () => {
 
 test('follows the name field in the title and falls back on Contact while it is empty', async () => {
 	renderAt(`/contacts/${anaID}`)
-	const nameField = await screen.findByLabelText('Name')
+	const nameField = await screen.findByLabelText('Name (Required)')
 
 	await userEvent.type(nameField, ' Ltd')
 	expect(screen.getByRole('heading', { level: 2, name: 'Ana García Ltd' })).toBeInTheDocument()
@@ -482,7 +541,7 @@ test('follows the name field in the title and falls back on Contact while it is 
 test('stays on the contact with the typed name when the reader keeps editing', async () => {
 	serveEmptyList()
 	const { router } = renderRoutedAt(`/contacts/${anaID}`)
-	await userEvent.type(await screen.findByLabelText('Name'), ' Ltd')
+	await userEvent.type(await screen.findByLabelText('Name (Required)'), ' Ltd')
 
 	await userEvent.click(contactsCrumb())
 	const question = await discardQuestion()
@@ -492,13 +551,13 @@ test('stays on the contact with the typed name when the reader keeps editing', a
 
 	await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
 	expect(router.state.location.pathname).toBe(`/contacts/${anaID}`)
-	expect(screen.getByLabelText('Name')).toHaveValue('Ana García Ltd')
+	expect(screen.getByLabelText('Name (Required)')).toHaveValue('Ana García Ltd')
 })
 
 test('stays on the contact with the typed name when the reader presses Escape on the question', async () => {
 	serveEmptyList()
 	const { router } = renderRoutedAt(`/contacts/${anaID}`)
-	await userEvent.type(await screen.findByLabelText('Name'), ' Ltd')
+	await userEvent.type(await screen.findByLabelText('Name (Required)'), ' Ltd')
 
 	await userEvent.click(contactsCrumb())
 	await discardQuestion()
@@ -506,13 +565,13 @@ test('stays on the contact with the typed name when the reader presses Escape on
 
 	await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
 	expect(router.state.location.pathname).toBe(`/contacts/${anaID}`)
-	expect(screen.getByLabelText('Name')).toHaveValue('Ana García Ltd')
+	expect(screen.getByLabelText('Name (Required)')).toHaveValue('Ana García Ltd')
 })
 
 test('leaves the contact when the reader discards an unsaved name', async () => {
 	serveEmptyList()
 	const { router } = renderRoutedAt(`/contacts/${anaID}`)
-	await userEvent.type(await screen.findByLabelText('Name'), ' Ltd')
+	await userEvent.type(await screen.findByLabelText('Name (Required)'), ' Ltd')
 
 	await userEvent.click(contactsCrumb())
 	await userEvent.click(within(await discardQuestion()).getByRole('button', { name: 'Discard' }))
@@ -522,7 +581,7 @@ test('leaves the contact when the reader discards an unsaved name', async () => 
 
 test('asks before the sidebar leaves an unsaved name', async () => {
 	const { router } = renderRoutedAt(`/contacts/${anaID}`)
-	await userEvent.type(await screen.findByLabelText('Name'), ' Ltd')
+	await userEvent.type(await screen.findByLabelText('Name (Required)'), ' Ltd')
 
 	await userEvent.click(within(screen.getByRole('region', { name: 'Navigation' })).getByRole('link', { name: 'Tasks' }))
 
@@ -545,7 +604,7 @@ test('never asks before leaving a saved name', async () => {
 	serveEmptyList()
 	serveRenames()
 	const { router } = renderRoutedAt(`/contacts/${anaID}`)
-	await userEvent.type(await screen.findByLabelText('Name'), ' Ltd')
+	await userEvent.type(await screen.findByLabelText('Name (Required)'), ' Ltd')
 	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 	await screen.findByText('Name updated.')
 
@@ -566,13 +625,13 @@ test('drops an unsaved name when the reader discards it to move on to another co
 		),
 	)
 	const { router } = renderRoutedAt(`/contacts/${anaID}`)
-	await userEvent.type(await screen.findByLabelText('Name'), ' Ltd')
+	await userEvent.type(await screen.findByLabelText('Name (Required)'), ' Ltd')
 
 	void router.navigate({ to: '/contacts/$contactId', params: { contactId: brunoID } })
 	await userEvent.click(within(await discardQuestion()).getByRole('button', { name: 'Discard' }))
 
 	expect(await screen.findByRole('heading', { level: 2, name: 'Maria Perez' })).toBeInTheDocument()
-	expect(screen.getByLabelText('Name')).toHaveValue('Maria Perez')
+	expect(screen.getByLabelText('Name (Required)')).toHaveValue('Maria Perez')
 })
 
 /** Adds an identity, which reads the contact again, and expects the newer name on the page with Save changes off. */
@@ -596,14 +655,14 @@ async function expectNewerNameAfterReread() {
 	await userEvent.click(screen.getByRole('button', { name: 'Add identity' }))
 
 	expect(await screen.findByRole('heading', { level: 2, name: 'Maria Perez' })).toBeInTheDocument()
-	expect(screen.getByLabelText('Name')).toHaveValue('Maria Perez')
+	expect(screen.getByLabelText('Name (Required)')).toHaveValue('Maria Perez')
 	expect(screen.getByRole('button', { name: 'Save changes' })).toHaveAttribute('aria-disabled', 'true')
 }
 
 test('follows a newer name from the server once the rename is saved', async () => {
 	const renameElsewhere = serveRenames()
 	renderAt(`/contacts/${anaID}`)
-	await userEvent.type(await screen.findByLabelText('Name'), ' Ltd')
+	await userEvent.type(await screen.findByLabelText('Name (Required)'), ' Ltd')
 	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 	await screen.findByText('Name updated.')
 	renameElsewhere()
@@ -614,7 +673,7 @@ test('follows a newer name from the server once the rename is saved', async () =
 test('follows a newer name from the server once the reader undid an edit', async () => {
 	const renameElsewhere = serveRenames()
 	renderAt(`/contacts/${anaID}`)
-	const nameField = await screen.findByLabelText('Name')
+	const nameField = await screen.findByLabelText('Name (Required)')
 	await userEvent.type(nameField, ' Ltd')
 	await userEvent.type(nameField, '{Backspace}{Backspace}{Backspace}{Backspace}')
 	renameElsewhere()
@@ -686,7 +745,7 @@ test('says in a toast that the contact could not be saved when the failure is ab
 		}),
 	)
 	renderAt(`/contacts/${anaID}`)
-	const nameField = await screen.findByLabelText('Name')
+	const nameField = await screen.findByLabelText('Name (Required)')
 
 	await userEvent.type(nameField, ' Ltd')
 	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
@@ -712,7 +771,7 @@ test('drops the session when the rename is unauthorized', async () => {
 		),
 	)
 	const client = renderAt(`/contacts/${anaID}`)
-	const nameField = await screen.findByLabelText('Name')
+	const nameField = await screen.findByLabelText('Name (Required)')
 
 	await userEvent.type(nameField, ' Ltd')
 	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))

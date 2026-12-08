@@ -66,7 +66,7 @@ async function openContact(page: Page, request: APIRequestContext, size: { width
 test('sets the fields under the tasks and the name beside them on a desktop', async ({ page, request }) => {
 	const { list, fields } = await openContact(page, request, { width: 1280, height: 720 })
 	const details = page.getByRole('region', { name: 'Contact details' })
-	const name = await boxOf(page, details.getByLabel('Name', { exact: true }))
+	const name = await boxOf(page, details.getByLabel('Name (Required)', { exact: true }))
 
 	expect(fields.y).toBeGreaterThanOrEqual(list.y + list.height)
 	expect(name.x).toBeGreaterThanOrEqual(list.x + list.width)

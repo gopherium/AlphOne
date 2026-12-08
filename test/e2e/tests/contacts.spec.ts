@@ -38,7 +38,7 @@ test('creates a contact, adds and removes an identity, searches, and renames it'
 	await page.getByRole('link', { name }).first().click()
 	await expect(page.getByRole('heading', { name })).toBeVisible()
 
-	await page.getByLabel('Name', { exact: true }).fill(renamed)
+	await page.getByLabel('Name (Required)', { exact: true }).fill(renamed)
 	await page.getByRole('button', { name: 'Save changes', exact: true }).click()
 	await expect(page.locator('.godmin-toasts').getByText('Name updated.')).toBeVisible()
 	await expect(page.getByRole('heading', { name: renamed })).toBeVisible()
@@ -58,7 +58,7 @@ test('saves a contact name with Enter and leaves the focus in the field', async 
 	await page.getByRole('button', { name: 'Create contact' }).click()
 	await expect(page.getByRole('heading', { name })).toBeVisible()
 
-	const field = page.getByLabel('Name', { exact: true })
+	const field = page.getByLabel('Name (Required)', { exact: true })
 	await field.fill(renamed)
 	await field.press('Enter')
 
@@ -86,7 +86,7 @@ test('sends one rename for Enter, none for a clean or blank name and none more w
 		await route.continue()
 	})
 
-	const field = page.getByLabel('Name', { exact: true })
+	const field = page.getByLabel('Name (Required)', { exact: true })
 	await field.press('Enter')
 	await field.fill('')
 	await field.press('Enter')
@@ -108,7 +108,7 @@ test('warns before a reload throws away an unsaved name', async ({ page }) => {
 	await page.getByRole('button', { name: 'Create contact' }).click()
 	await expect(page.getByRole('heading', { name })).toBeVisible()
 
-	const field = page.getByLabel('Name', { exact: true })
+	const field = page.getByLabel('Name (Required)', { exact: true })
 	await field.click()
 	await field.fill(renamed)
 	await expect(page.getByRole('heading', { name: renamed })).toBeVisible()
