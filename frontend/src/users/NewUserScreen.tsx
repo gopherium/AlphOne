@@ -37,9 +37,9 @@ import { roleLabels, startingRole } from './roles'
  * @param error - The mutation error.
  * @returns The words, empty when the refusal has none worth showing.
  */
-function refusalWords(error: unknown): string {
-	const unnamed = error instanceof AccountValidationError && error.code === undefined ? error.message : ''
-	return addUserErrorMessageOf(error, accountErrorMessages(), unnamed)
+function inviteErrorMessage(error: unknown): string {
+	const uncodedErrorMessage = error instanceof AccountValidationError && error.code === undefined ? error.message : ''
+	return addUserErrorMessageOf(error, accountErrorMessages(), uncodedErrorMessage)
 }
 
 /**
@@ -48,8 +48,8 @@ function refusalWords(error: unknown): string {
  * @returns The validation error, or nothing when the failure has no words worth showing.
  */
 function inviteFailure(error: unknown): ValidationError | undefined {
-	const words = fieldError(error)?.message ?? refusalWords(error)
-	return words === '' ? undefined : new ValidationError(words)
+	const inviteFailureMessage = fieldError(error)?.message ?? inviteErrorMessage(error)
+	return inviteFailureMessage === '' ? undefined : new ValidationError(inviteFailureMessage)
 }
 
 /**
@@ -112,9 +112,12 @@ function InvitationForm({
 		mutationFn: (input: NewInvite) => invite({ ...input, email: input.email.trim(), name: input.name.trim() }),
 		onError: (error, sentInvite) => {
 			const fieldName = rejectedFieldName(error)
-			const failure = inviteFailure(error)
-			if (fieldName === undefined || !rejectedFields[fieldName].reject(rejectionMessage(failure), sentInvite[fieldName])) {
-				toaster.show(writeFailure(__('Could not send the invitation.', 'alphone'), failure))
+			const inviteValidationError = inviteFailure(error)
+			if (
+				fieldName === undefined ||
+				!rejectedFields[fieldName].reject(rejectionMessage(inviteValidationError), sentInvite[fieldName])
+			) {
+				toaster.show(writeFailure(__('Could not send the invitation.', 'alphone'), inviteValidationError))
 			}
 		},
 		onSuccess: async (invitation) => {
@@ -177,10 +180,10 @@ function ActivationLink({
 	link: string
 	onDone: () => void | Promise<void>
 }) {
-	const linkInput = useRef<HTMLInputElement>(null)
+	const linkInputRef = useRef<HTMLInputElement>(null)
 	const statusId = useId()
 	useEffect(() => {
-		linkInput.current?.focus()
+		linkInputRef.current?.focus()
 	}, [])
 
 	return (
@@ -189,7 +192,7 @@ function ActivationLink({
 				{__('No mail server is configured. Deliver the activation link by hand.', 'alphone')}
 			</Text>
 			<InputControl
-				ref={linkInput}
+				ref={linkInputRef}
 				label={__('Activation link', 'alphone')}
 				aria-describedby={statusId}
 				readOnly

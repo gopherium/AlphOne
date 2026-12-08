@@ -137,11 +137,11 @@ export function NewTokenScreen() {
 	const areas = grantableAreas()
 	const scopes = scopesOf(areas, grants)
 	const createToken = async () => {
-		const result = await runCreate({ name, scopes, ttlDays: lifetimeDays(lifetime) })
-		if (result.data) {
-			setSecret(result.data.apiTokenCreate.secret)
-		} else if (!rejectedName.reject(nameRejectionMessage(result.error), name)) {
-			toaster.show(writeFailure(__('Could not create the token.', 'alphone'), result.error))
+		const createResult = await runCreate({ name, scopes, ttlDays: lifetimeDays(lifetime) })
+		if (createResult.data) {
+			setSecret(createResult.data.apiTokenCreate.secret)
+		} else if (!rejectedName.reject(nameRejectionMessage(createResult.error), name)) {
+			toaster.show(writeFailure(__('Could not create the token.', 'alphone'), createResult.error))
 		}
 	}
 	const breadcrumbs = (
