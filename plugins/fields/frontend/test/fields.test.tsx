@@ -352,14 +352,14 @@ test('a label refused earlier shows nothing when typed again after a define succ
 
 test('a label refused after the reader edited it says so in a toast', async () => {
 	serveFieldCatalogue([])
-	const defining = hold('DefineField', refusal('VALIDATION', 'field_label_too_long'))
+	const defineAnswerGate = hold('DefineField', refusal('VALIDATION', 'field_label_too_long'))
 
 	renderScreen()
 	await submitField()
-	await waitFor(() => expect(defining.called).toHaveBeenCalledOnce())
+	await waitFor(() => expect(defineAnswerGate.called).toHaveBeenCalledOnce())
 	const label = screen.getByLabelText('Label')
 	await userEvent.type(label, 's')
-	defining.release()
+	defineAnswerGate.release()
 
 	expect(await screen.findByText(`Could not add the field. ${REFUSED_WORDS}`, TOAST)).toBeInTheDocument()
 	expect(label).toBeValid()
@@ -2105,16 +2105,16 @@ test('a restore that fails puts focus on the field list', async () => {
 
 test('a restore that fails leaves a focus the reader moved', async () => {
 	serveRevivingStore([birthDate, shoeSize])
-	const defining = hold('DefineField', refusal('CONFLICT', 'field_name_taken'))
+	const defineAnswerGate = hold('DefineField', refusal('CONFLICT', 'field_name_taken'))
 
 	renderScreen()
 	await archiveField('Shoe size')
 	await waitFor(() => expect(screen.queryByText('Shoe size')).not.toBeInTheDocument())
 	await undoArchive('Shoe size')
-	await waitFor(() => expect(defining.called).toHaveBeenCalledOnce())
+	await waitFor(() => expect(defineAnswerGate.called).toHaveBeenCalledOnce())
 	const label = screen.getByLabelText('Label')
 	await userEvent.click(label)
-	defining.release()
+	defineAnswerGate.release()
 
 	await screen.findByText(/^Could not restore the field\./, TOAST)
 	await settle()
@@ -2123,14 +2123,14 @@ test('a restore that fails leaves a focus the reader moved', async () => {
 
 test('a restore that fails after the reader left Fields says so and throws nothing', async () => {
 	serveRevivingStore([birthDate, shoeSize])
-	const defining = hold('DefineField', refusal('CONFLICT', 'field_name_taken'))
+	const defineAnswerGate = hold('DefineField', refusal('CONFLICT', 'field_name_taken'))
 
 	const { rehost } = renderScreen()
 	await archiveGone('Shoe size')
 	await undoArchive('Shoe size')
-	await waitFor(() => expect(defining.called).toHaveBeenCalledOnce())
+	await waitFor(() => expect(defineAnswerGate.called).toHaveBeenCalledOnce())
 	rehost(<p>Contacts</p>)
-	defining.release()
+	defineAnswerGate.release()
 
 	expect(await screen.findByText(/^Could not restore the field\./, TOAST)).toBeInTheDocument()
 	await settle()
