@@ -462,24 +462,26 @@ test(
 	async () => {
 		renderAt(`/contacts/${contactID}`)
 		await screen.findByRole('list', { name: 'Contact tasks' })
-		const title = screen.getByRole('textbox', { name: 'Task title' })
-		const due = screen.getByLabelText('Due date')
-		const time = screen.getByLabelText('Time')
-		const priority = screen.getByLabelText('Priority')
-		const add = screen.getByRole('button', { name: 'Add task' })
+		const titleField = screen.getByRole('textbox', { name: 'Task title' })
+		const dueDateField = screen.getByLabelText('Due date')
+		const timeField = screen.getByLabelText('Time')
+		const priorityField = screen.getByLabelText('Priority')
+		const addTaskButton = screen.getByRole('button', { name: 'Add task' })
 
-		const row = title.closest('.godmin-form__row')
-		expect(row).not.toBeNull()
-		expect(row?.parentElement).toHaveClass('godmin-form')
-		const cells = [...(row as Element).children]
+		const formRow = titleField.closest('.godmin-form__row')
+		expect(formRow).not.toBeNull()
+		expect(formRow?.parentElement).toHaveClass('godmin-form')
+		const cells = [...(formRow as Element).children]
 		expect(cells).toHaveLength(4)
-		const fieldCells = [title, due, time, priority].map((field) => cells.find((cell) => cell.contains(field)))
+		const fieldCells = [titleField, dueDateField, timeField, priorityField].map((field) =>
+			cells.find((cell) => cell.contains(field)),
+		)
 		expect(fieldCells).not.toContain(undefined)
 		expect(new Set(fieldCells).size).toBe(4)
 		expect(fieldCells.map((cell) => cells.indexOf(cell as Element))).toEqual([0, 1, 2, 3])
-		expect(row?.contains(add)).toBe(false)
-		expect(add.parentElement).toBe(row?.parentElement)
-		expect(row?.nextElementSibling).toBe(add)
+		expect(formRow?.contains(addTaskButton)).toBe(false)
+		expect(addTaskButton.parentElement).toBe(formRow?.parentElement)
+		expect(formRow?.nextElementSibling).toBe(addTaskButton)
 	},
 )
 

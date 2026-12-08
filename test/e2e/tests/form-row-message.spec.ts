@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator } from '@playwright/test'
 
 /** The most two lined up edges may differ by, in pixels. */
-const linedUp = 2
+const lineUpTolerance = 2
 
 /** Box is the part of a bounding box the layout checks read. */
 type Box = { x: number; y: number; height: number }
@@ -39,30 +39,30 @@ for (const width of [1920, 1280]) {
 				await route.continue()
 			})
 
-			const title = page.getByLabel('Task title', { exact: true })
-			const add = page.getByRole('button', { name: 'Add task' })
-			const before = await boxOf(title)
-			await title.fill('Call Maria Perez')
-			await add.click()
+			const titleField = page.getByLabel('Task title', { exact: true })
+			const addTaskButton = page.getByRole('button', { name: 'Add task' })
+			const titleBoxBeforeAdd = await boxOf(titleField)
+			await titleField.fill('Call Maria Perez')
+			await addTaskButton.click()
 
 			const message = page.locator('form').getByText('A task needs a title.')
 			await expect(message).toBeVisible()
-			await expect(title).toBeFocused()
-			const field = await boxOf(title)
-			expect(field.y).toBeCloseTo(before.y, 0)
-			const under = await boxOf(message)
-			expect(under.y).toBeGreaterThanOrEqual(field.y + field.height)
-			expect(Math.abs(under.x - field.x)).toBeLessThanOrEqual(linedUp)
-			const others = [
+			await expect(titleField).toBeFocused()
+			const titleBox = await boxOf(titleField)
+			expect(titleBox.y).toBeCloseTo(titleBoxBeforeAdd.y, 0)
+			const messageBox = await boxOf(message)
+			expect(messageBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height)
+			expect(Math.abs(messageBox.x - titleBox.x)).toBeLessThanOrEqual(lineUpTolerance)
+			const otherFields = [
 				page.getByLabel('Due date', { exact: true }),
 				page.getByLabel('Time', { exact: true }),
 				page.getByRole('combobox', { name: 'Priority' }),
 			]
-			for (const control of others) {
-				expect(Math.abs((await boxOf(control)).y - field.y)).toBeLessThanOrEqual(linedUp)
+			for (const control of otherFields) {
+				expect(Math.abs((await boxOf(control)).y - titleBox.y)).toBeLessThanOrEqual(lineUpTolerance)
 			}
 			const formRowBox = await boxOf(page.locator('.alphone-tasks__add .godmin-form__row'))
-			expect((await boxOf(add)).y).toBeGreaterThanOrEqual(formRowBox.y + formRowBox.height)
+			expect((await boxOf(addTaskButton)).y).toBeGreaterThanOrEqual(formRowBox.y + formRowBox.height)
 		},
 	)
 }
