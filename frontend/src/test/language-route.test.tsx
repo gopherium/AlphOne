@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { HttpResponse, getAnnouncement, graphql, server } from '@alphone/frontend-sdk/testing'
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test } from 'vitest'
 
+import { gate } from './gate'
 import { busyClasses, compactClasses, renderAt } from './render'
 
 beforeEach(() => {
@@ -89,6 +90,103 @@ test('shows the save button busy while the choice is on its way', async () => {
 	expect(saveButton).toHaveAttribute('aria-disabled', 'true')
 })
 
+test('keeps Save changes off while the language is the saved one', async () => {
+	renderAt('/language')
+	const languageField = await screen.findByRole('combobox', { name: 'Language' })
+
+	expect(languageField).toHaveTextContent('en-US')
+	expect(screen.getByRole('button', { name: 'Save changes' })).toHaveAttribute('aria-disabled', 'true')
+	await userEvent.click(languageField)
+	await userEvent.click(await screen.findByRole('option', { name: 'en-US' }))
+
+	expect(screen.getByRole('button', { name: 'Save changes' })).toHaveAttribute('aria-disabled', 'true')
+})
+
+test('turns Save changes on once another language is picked and off again once it is saved', async () => {
+	server.use(
+		graphql.mutation('SetLocale', ({ variables }) => HttpResponse.json({ data: { setLocale: variables.locale } })),
+	)
+	renderAt('/language')
+
+	await userEvent.click(await screen.findByRole('combobox', { name: 'Language' }))
+	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
+	const saveButton = screen.getByRole('button', { name: 'Save changes' })
+	expect(saveButton).not.toHaveAttribute('aria-disabled', 'true')
+	await userEvent.click(saveButton)
+
+	await screen.findByText('The language changes when the page next loads.')
+	expect(saveButton).toHaveAttribute('aria-disabled', 'true')
+})
+
+test('sends no save when the form is sent with the language unchanged', async () => {
+	const receivedLocales: string[] = []
+	server.use(
+		graphql.mutation('SetLocale', ({ variables }) => {
+			receivedLocales.push(variables.locale as string)
+			return HttpResponse.json({ data: { setLocale: variables.locale } })
+		}),
+	)
+	renderAt('/language')
+	const languageField = await screen.findByRole('combobox', { name: 'Language' })
+
+	fireEvent.submit(languageField.closest('form') as HTMLFormElement)
+	await userEvent.click(languageField)
+	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+
+	await screen.findByText('The language changes when the page next loads.')
+	expect(receivedLocales).toEqual(['es-ES'])
+})
+
+test('sends one save when the form is sent again while the save runs', async () => {
+	const receivedLocales: string[] = []
+	const saveAnswerGate = gate()
+	server.use(
+		graphql.mutation('SetLocale', async ({ variables }) => {
+			receivedLocales.push(variables.locale as string)
+			await saveAnswerGate.held
+			return HttpResponse.json({ data: { setLocale: variables.locale } })
+		}),
+	)
+	renderAt('/language')
+	const languageField = await screen.findByRole('combobox', { name: 'Language' })
+
+	await userEvent.click(languageField)
+	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+	await waitFor(() => expect(receivedLocales).toEqual(['es-ES']))
+	fireEvent.submit(languageField.closest('form') as HTMLFormElement)
+	saveAnswerGate.release()
+
+	await screen.findByText('The language changes when the page next loads.')
+	expect(receivedLocales).toEqual(['es-ES'])
+})
+
+test('keeps a language picked while the save runs as an unsaved change once the save lands', async () => {
+	const saveAnswerGate = gate()
+	server.use(
+		graphql.mutation('SetLocale', async ({ variables }) => {
+			await saveAnswerGate.held
+			return HttpResponse.json({ data: { setLocale: variables.locale } })
+		}),
+	)
+	renderAt('/language')
+	const languageField = await screen.findByRole('combobox', { name: 'Language' })
+
+	await userEvent.click(languageField)
+	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+	await userEvent.click(languageField)
+	await userEvent.click(await screen.findByRole('option', { name: 'en-US' }))
+	saveAnswerGate.release()
+
+	await waitFor(() =>
+		expect(screen.getByRole('button', { name: 'Save changes' })).not.toHaveAttribute('aria-disabled', 'true'),
+	)
+	expect(languageField).toHaveTextContent('en-US')
+	expect(screen.queryByText('The language changes when the page next loads.')).not.toBeInTheDocument()
+})
+
 test('says in a toast that a refused choice was not saved, in the words of the server', async () => {
 	server.use(
 		graphql.mutation('SetLocale', () =>
@@ -133,26 +231,19 @@ test('says in a toast that a save that answered nothing at all was not saved', a
 	expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
-test('takes back the word that the language changes when a later save fails', async () => {
-	let saveCount = 0
+test('takes the line about the next load away once another language is picked', async () => {
 	server.use(
-		graphql.mutation('SetLocale', ({ variables }) => {
-			saveCount += 1
-			return saveCount === 1
-				? HttpResponse.json({ data: { setLocale: variables.locale } })
-				: HttpResponse.json({ errors: [{ message: 'internal error' }] })
-		}),
+		graphql.mutation('SetLocale', ({ variables }) => HttpResponse.json({ data: { setLocale: variables.locale } })),
 	)
 	renderAt('/language')
-	await screen.findByRole('combobox', { name: 'Language' })
+	const languageField = await screen.findByRole('combobox', { name: 'Language' })
 
+	await userEvent.click(languageField)
+	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
 	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 	await screen.findByText('The language changes when the page next loads.')
-	await waitFor(() =>
-		expect(screen.getByRole('button', { name: 'Save changes' })).not.toHaveAttribute('aria-disabled', 'true'),
-	)
-	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+	await userEvent.click(languageField)
+	await userEvent.click(await screen.findByRole('option', { name: 'en-US' }))
 
-	expect(await screen.findByText('Could not save the language.', { selector: '.godmin-toast' })).toBeInTheDocument()
 	expect(screen.queryByText('The language changes when the page next loads.')).not.toBeInTheDocument()
 })

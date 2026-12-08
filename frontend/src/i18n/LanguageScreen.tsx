@@ -29,7 +29,7 @@ export function LanguageScreen() {
 	const [localesResult] = useGraphQuery({ query: supportedLocalesQuery })
 	const [{ fetching: isSaving }, runSetLocale] = useGraphMutation(setLocaleMutation)
 	const [chosenLocale, setChosenLocale] = useState(displayLocale())
-	const [isLocaleSaved, setIsLocaleSaved] = useState(false)
+	const [savedLocale, setSavedLocale] = useState<string>()
 	if (localesResult.error !== undefined) {
 		return (
 			<PageScreen title={__('Language', 'alphone')} headingLevel={2}>
@@ -45,17 +45,17 @@ export function LanguageScreen() {
 		)
 	}
 	const localeOptions = localesResult.data.supportedLocales.map((locale) => ({ label: locale, value: locale }))
-	const chooseLocale = (locale: string) => {
-		setIsLocaleSaved(false)
-		setChosenLocale(locale)
-	}
+	const isLocaleChanged = chosenLocale !== (savedLocale ?? displayLocale())
 	const saveLocale = async () => {
-		const saveResult = await runSetLocale({ locale: chosenLocale })
-		if (saveResult.data) {
-			setIsLocaleSaved(true)
+		if (!isLocaleChanged || isSaving) {
 			return
 		}
-		setIsLocaleSaved(false)
+		const sentLocale = chosenLocale
+		const saveResult = await runSetLocale({ locale: sentLocale })
+		if (saveResult.data) {
+			setSavedLocale(sentLocale)
+			return
+		}
 		toaster.show(writeFailure(__('Could not save the language.', 'alphone'), saveResult.error))
 	}
 	return (
@@ -67,6 +67,7 @@ export function LanguageScreen() {
 					type="submit"
 					form={formId}
 					size="compact"
+					disabled={!isLocaleChanged || isSaving}
 					loading={isSaving}
 					loadingAnnouncement={__('Saving changes', 'alphone')}
 				>
@@ -87,10 +88,12 @@ export function LanguageScreen() {
 						label={__('Language', 'alphone')}
 						value={localeOptions.find((option) => option.value === chosenLocale)}
 						items={localeOptions}
-						onValueChange={(item) => item?.value != null && chooseLocale(item.value)}
+						onValueChange={(item) => item?.value != null && setChosenLocale(item.value)}
 					/>
 				</form>
-				{isLocaleSaved && <Text role="status">{__('The language changes when the page next loads.', 'alphone')}</Text>}
+				{savedLocale !== undefined && chosenLocale === savedLocale && (
+					<Text role="status">{__('The language changes when the page next loads.', 'alphone')}</Text>
+				)}
 			</Stack>
 		</PageScreen>
 	)
