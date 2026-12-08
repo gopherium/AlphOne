@@ -457,13 +457,22 @@ test('lays the imports out as a list on a phone, each file still a link to its i
 	expect(screen.queryByRole('table')).not.toBeInTheDocument()
 })
 
-test('the list a phone shows carries the state and the start of each import, never a bare count', async () => {
+test('the list a phone shows carries the state, the counts line and the start of each import, never a bare count', async () => {
 	setViewport({ matches: true })
 	renderAt('/import')
 
 	await screen.findByRole('button', { name: 'customers.xlsx' })
 	const labels = [...document.querySelectorAll('.dataviews-view-list__field-label')].map((label) => label.textContent)
-	expect(new Set(labels)).toEqual(new Set(['State', 'Started']))
+	expect(new Set(labels)).toEqual(new Set(['State', 'Counts', 'Started']))
+})
+
+test('says on a phone how each import went, in a counts line under its state', async () => {
+	setViewport({ matches: true })
+	renderAt('/import')
+
+	expect(await screen.findByText('1.200 of 1.234 imported, 30 skipped, 4 failed')).toBeInTheDocument()
+	expect(screen.getByText('15 rows')).toBeInTheDocument()
+	expect(screen.getByText('2 rows')).toBeInTheDocument()
 })
 
 test('opens the import a tap lands on in the list a phone shows', async () => {

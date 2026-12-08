@@ -87,7 +87,7 @@ export function ImportsScreen() {
 	const { settings, failed } = useAdminSettings()
 	const list = useListView({
 		fields: ['state', 'rowCount', 'importedCount', 'skippedCount', 'failedCount', 'started'],
-		phoneFields: ['state', 'started'],
+		phoneFields: ['state', 'counts', 'started'],
 		titleField: 'filename',
 		sort: { field: 'started', direction: 'desc' },
 		perPage: settings?.listPageSize,

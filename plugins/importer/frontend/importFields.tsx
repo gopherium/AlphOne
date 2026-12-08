@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Badge, __, _x, formatNumber } from '@alphone/frontend-sdk'
+import { Badge, __, _n, _x, formatNumber, sprintf } from '@alphone/frontend-sdk'
 import { listDate } from '@alphone/frontend-sdk/dataviews'
 import type { Field } from '@alphone/frontend-sdk/dataviews'
 import { Link } from '@tanstack/react-router'
@@ -58,6 +58,35 @@ function countField(
 }
 
 /**
+ * Returns the counts line an import reads as: how its rows went once committed, or how many rows it holds before that.
+ * @param item - The import the line describes.
+ * @returns The counts line.
+ */
+function countsLine(item: ImportSummary): string {
+	if (item.state !== 'committed') {
+		return sprintf(_n('%s row', '%s rows', item.rowCount, 'alphone-importer'), formatNumber(item.rowCount))
+	}
+	const imported = sprintf(
+		_n(
+			'%(imported)s of %(rows)s imported',
+			'%(imported)s of %(rows)s imported',
+			item.importedCount,
+			'alphone-importer',
+		),
+		{ imported: formatNumber(item.importedCount), rows: formatNumber(item.rowCount) },
+	)
+	const skipped = sprintf(
+		_n('%s skipped', '%s skipped', item.skippedCount, 'alphone-importer'),
+		formatNumber(item.skippedCount),
+	)
+	const failed = sprintf(
+		_n('%s failed', '%s failed', item.failedCount, 'alphone-importer'),
+		formatNumber(item.failedCount),
+	)
+	return sprintf(__('%(imported)s, %(skipped)s, %(failed)s', 'alphone-importer'), { imported, skipped, failed })
+}
+
+/**
  * Builds the fields the imports list shows.
  * @returns The fields.
  */
@@ -86,6 +115,13 @@ export function importFields(): Field<ImportSummary>[] {
 			render: ({ item }) => (
 				<Badge intent={stateIntents[item.state] ?? 'none'}>{labels[item.state] ?? item.state}</Badge>
 			),
+		},
+		{
+			id: 'counts',
+			label: __('Counts', 'alphone-importer'),
+			type: 'text',
+			filterBy: false,
+			render: ({ item }) => countsLine(item),
 		},
 		countField('rowCount', __('Rows', 'alphone-importer')),
 		countField('importedCount', _x('Imported', 'import count', 'alphone-importer')),

@@ -9,6 +9,33 @@ msgstr ""
 "Language: es\n"
 "Plural-Forms: nplurals=3; plural=((n == 1) ? 0 : ((n != 0 && n % 1000000 == 0) ? 1 : 2));\n"
 
+msgid "%(imported)s of %(rows)s imported"
+msgid_plural "%(imported)s of %(rows)s imported"
+msgstr[0] "%(imported)s de %(rows)s importada"
+msgstr[1] "%(imported)s de %(rows)s importadas"
+msgstr[2] "%(imported)s de %(rows)s importadas"
+
+msgid "%(imported)s, %(skipped)s, %(failed)s"
+msgstr "%(imported)s, %(skipped)s, %(failed)s"
+
+msgid "%s failed"
+msgid_plural "%s failed"
+msgstr[0] "%s fallida"
+msgstr[1] "%s fallidas"
+msgstr[2] "%s fallidas"
+
+msgid "%s row"
+msgid_plural "%s rows"
+msgstr[0] "%s fila"
+msgstr[1] "%s filas"
+msgstr[2] "%s filas"
+
+msgid "%s skipped"
+msgid_plural "%s skipped"
+msgstr[0] "%s omitida"
+msgstr[1] "%s omitidas"
+msgstr[2] "%s omitidas"
+
 #, fuzzy
 msgid "%(ownerName)s already holds an address in this row."
 msgstr "%(ownerName)s ya tiene una dirección de esta fila."
@@ -52,6 +79,9 @@ msgstr "Confirmar"
 #, fuzzy
 msgid "Contacts file"
 msgstr "Archivo de contactos"
+
+msgid "Counts"
+msgstr "Recuentos"
 
 #, fuzzy
 msgid "Fields that no longer exist: %(fields)s."

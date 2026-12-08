@@ -7,8 +7,31 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Domain: alphone-importer\n"
 
+msgid "%(imported)s of %(rows)s imported"
+msgid_plural "%(imported)s of %(rows)s imported"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "%(imported)s, %(skipped)s, %(failed)s"
+msgstr ""
+
 msgid "%(ownerName)s already holds an address in this row."
 msgstr ""
+
+msgid "%s failed"
+msgid_plural "%s failed"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "%s row"
+msgid_plural "%s rows"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "%s skipped"
+msgid_plural "%s skipped"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "A field does not accept the value this row holds."
 msgstr ""
@@ -47,6 +70,9 @@ msgid "Could not import the file."
 msgstr ""
 
 msgid "Could not save the mapping."
+msgstr ""
+
+msgid "Counts"
 msgstr ""
 
 msgid "Fields that no longer exist: %(fields)s."
