@@ -46,7 +46,7 @@ test('asks for no plugin area left unticked, even one named like an object prope
 	)
 	renderAt('/users/tokens/new')
 
-	await userEvent.type(await screen.findByLabelText('Name'), 'automation')
+	await userEvent.type(await screen.findByLabelText('Name (Required)'), 'automation')
 	expect(screen.getByRole('checkbox', { name: 'Read constructor' })).not.toBeChecked()
 	await userEvent.click(screen.getByRole('checkbox', { name: 'Read tasks' }))
 	await userEvent.click(screen.getByRole('button', { name: 'Create token' }))

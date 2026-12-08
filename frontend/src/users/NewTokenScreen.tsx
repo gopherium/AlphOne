@@ -7,9 +7,9 @@ import {
 	PageBreadcrumb,
 	PageBreadcrumbs,
 	PageScreen,
+	RequiredField,
 	Stack,
 	Text,
-	ValidatedInputControl,
 	__,
 	graphExtensions,
 	rejectionMessage,
@@ -21,7 +21,8 @@ import {
 } from '@alphone/frontend-sdk'
 import type { GraphFailure, TokenArea } from '@alphone/frontend-sdk'
 import { Link } from '@tanstack/react-router'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
+import type { Ref } from 'react'
 
 import {
 	defaultLifetime,
@@ -63,6 +64,7 @@ function scopesOf(areas: readonly TokenArea[], grants: Grants): string[] {
  * @returns The checkbox element.
  */
 function GrantBox({
+	ref,
 	area,
 	areaLabel,
 	access,
@@ -70,6 +72,7 @@ function GrantBox({
 	grants,
 	onGrant,
 }: {
+	ref?: Ref<HTMLSpanElement>
 	area: string
 	areaLabel: string
 	access: 'read' | 'write'
@@ -83,6 +86,7 @@ function GrantBox({
 	)
 	return (
 		<CheckboxControl
+			ref={ref}
 			className="alphone-tokens__grant"
 			label={label}
 			description={description}
@@ -127,16 +131,26 @@ function TokenSecret({ secret }: { secret: string }) {
 export function NewTokenScreen() {
 	const toaster = useToaster()
 	const formId = useId()
+	const firstAreaBoxRef = useRef<HTMLSpanElement>(null)
 	const [name, setName] = useState('')
 	const [grants, setGrants] = useState<Grants>({})
+	const [isMissingAreaMessageShown, setIsMissingAreaMessageShown] = useState(false)
 	const [lifetime, setLifetime] = useState(defaultLifetime)
 	const [secret, setSecret] = useState<string | null>(null)
 	const [{ fetching: isCreating }, runCreate] = useGraphMutation(apiTokenCreateMutation)
 	const rejectedName = useRejectedField(name)
-	const { ref: nameFieldRef, validity: nameValidity } = rejectedName
 	const areas = grantableAreas()
 	const scopes = scopesOf(areas, grants)
+	const changeGrants = (nextGrants: Grants) => {
+		setGrants(nextGrants)
+		setIsMissingAreaMessageShown(false)
+	}
 	const createToken = async () => {
+		if (scopes.length === 0) {
+			setIsMissingAreaMessageShown(true)
+			firstAreaBoxRef.current?.focus()
+			return
+		}
 		const createResult = await runCreate({ name, scopes, ttlDays: lifetimeDays(lifetime) })
 		if (createResult.data) {
 			setSecret(createResult.data.apiTokenCreate.secret)
@@ -165,13 +179,7 @@ export function NewTokenScreen() {
 			breadcrumbs={breadcrumbs}
 			headingLevel={2}
 			actions={
-				<Button
-					type="submit"
-					form={formId}
-					size="compact"
-					disabled={name.trim() === '' || scopes.length === 0 || isCreating}
-					loading={isCreating}
-				>
+				<Button type="submit" form={formId} size="compact" loading={isCreating}>
 					{__('Create token', 'alphone')}
 				</Button>
 			}
@@ -184,23 +192,29 @@ export function NewTokenScreen() {
 					void createToken()
 				}}
 			>
-				<ValidatedInputControl
-					ref={nameFieldRef}
+				<RequiredField
 					label={__('Name', 'alphone')}
 					value={name}
-					customValidity={nameValidity}
+					rejectedField={rejectedName}
+					missingValueMessage={__('A token needs a name.', 'alphone')}
 					onChange={(event) => setName(event.target.value)}
 				/>
 				<Fieldset.Root>
 					<Fieldset.Legend>{__('Areas', 'alphone')}</Fieldset.Legend>
-					{areas.map((area) => (
+					{isMissingAreaMessageShown ? (
+						<Fieldset.Description>
+							{__('Choose at least one area the token reaches.', 'alphone')}
+						</Fieldset.Description>
+					) : null}
+					{areas.map((area, index) => (
 						<Stack key={area.value} direction="row" gap="sm">
 							<GrantBox
+								ref={index === 0 ? firstAreaBoxRef : undefined}
 								area={area.value}
 								areaLabel={area.label}
 								access="read"
 								grants={grants}
-								onGrant={setGrants}
+								onGrant={changeGrants}
 							/>
 							<GrantBox
 								area={area.value}
@@ -208,7 +222,7 @@ export function NewTokenScreen() {
 								access="write"
 								description={area.writeDescription}
 								grants={grants}
-								onGrant={setGrants}
+								onGrant={changeGrants}
 							/>
 						</Stack>
 					))}

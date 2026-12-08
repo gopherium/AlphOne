@@ -58,7 +58,7 @@ function servingMint(): { asked: Record<string, unknown> | null } {
  * Fills the mint form with a name and one granted area.
  */
 async function fillMintForm() {
-	await userEvent.type(await screen.findByLabelText('Name'), 'automation')
+	await userEvent.type(await screen.findByLabelText('Name (Required)'), 'automation')
 	await userEvent.click(screen.getByRole('checkbox', { name: 'Read tasks' }))
 }
 
@@ -142,7 +142,7 @@ test('sets Create token last in the page header, compact, naming the form of the
 	expect(pageHeader).not.toBeNull()
 	expect(within(pageHeader).getAllByRole('button').at(-1)).toBe(createButton)
 	expect([...createButton.classList]).toEqual(expect.arrayContaining(compactClasses()))
-	const tokenForm = screen.getByLabelText('Name').closest('form') as HTMLFormElement
+	const tokenForm = screen.getByLabelText('Name (Required)').closest('form') as HTMLFormElement
 	expect(createButton).toHaveAttribute('type', 'submit')
 	expect(createButton).toHaveAttribute('form', tokenForm.id)
 	expect(tokenForm).toContainElement(screen.getByRole('group', { name: 'Areas' }))
@@ -206,32 +206,87 @@ test('gives the Write box of an area without a description none', async () => {
 	expect(await screen.findByRole('checkbox', { name: 'Write tasks' })).toHaveAccessibleDescription('')
 })
 
-test('refuses to mint until a name and an area are given', async () => {
+/** missingAreaMessage is the words the page shows under Areas once Create token is pressed with no area ticked. */
+const missingAreaMessage = 'Choose at least one area the token reaches.'
+
+test('leaves Create token on before a name and an area are given', async () => {
 	renderAt('/users/tokens/new')
 
-	const mint = await screen.findByRole('button', { name: 'Create token' })
-	expect(mint).toHaveAttribute('aria-disabled', 'true')
+	expect(await screen.findByRole('button', { name: 'Create token' })).not.toHaveAttribute('aria-disabled', 'true')
+})
 
-	await userEvent.type(await screen.findByLabelText('Name'), 'automation')
-	expect(mint).toHaveAttribute('aria-disabled', 'true')
+test('marks Name as required in its label', async () => {
+	renderAt('/users/tokens/new')
+
+	expect(await screen.findByLabelText('Name (Required)')).toBeRequired()
+})
+
+test('shows the words under an empty Name once Create token is pressed, and sends nothing', async () => {
+	const seen = servingMint()
+	renderAt('/users/tokens/new')
+
+	await userEvent.click(await screen.findByRole('checkbox', { name: 'Read tasks' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Create token' }))
+
+	const nameField = screen.getByLabelText('Name (Required)')
+	await waitFor(() => expect(nameField).toHaveAccessibleDescription('A token needs a name.'))
+	expect(nameField).toHaveFocus()
+	expect(seen.asked).toBeNull()
+})
+
+test('says to choose an area once Create token is pressed with no area ticked, and sends nothing', async () => {
+	const seen = servingMint()
+	renderAt('/users/tokens/new')
+
+	await userEvent.type(await screen.findByLabelText('Name (Required)'), 'automation')
+	await userEvent.click(screen.getByRole('button', { name: 'Create token' }))
+
+	expect(await screen.findByText(missingAreaMessage)).toBeInTheDocument()
+	await waitFor(() =>
+		expect(screen.getByRole('group', { name: 'Areas' })).toHaveAccessibleDescription(missingAreaMessage),
+	)
+	expect(seen.asked).toBeNull()
+})
+
+test('moves the focus to the first area box when Create token is pressed with no area ticked', async () => {
+	servingMint()
+	renderAt('/users/tokens/new')
+
+	await userEvent.type(await screen.findByLabelText('Name (Required)'), 'automation')
+	await userEvent.click(screen.getByRole('button', { name: 'Create token' }))
+
+	const areaBoxes = within(screen.getByRole('group', { name: 'Areas' })).getAllByRole('checkbox')
+	await waitFor(() => expect(areaBoxes[0]).toHaveFocus())
+})
+
+test('takes the words about a missing area away once an area is ticked', async () => {
+	servingMint()
+	renderAt('/users/tokens/new')
+	await userEvent.type(await screen.findByLabelText('Name (Required)'), 'automation')
+	await userEvent.click(screen.getByRole('button', { name: 'Create token' }))
+	await screen.findByText(missingAreaMessage)
 
 	await userEvent.click(screen.getByRole('checkbox', { name: 'Read tasks' }))
-	expect(mint).not.toHaveAttribute('aria-disabled', 'true')
+
+	expect(screen.queryByText(missingAreaMessage)).not.toBeInTheDocument()
+	await waitFor(() => expect(screen.getByRole('group', { name: 'Areas' })).toHaveAccessibleDescription(''))
 })
 
 test('gives an area back when its box is unticked', async () => {
+	const seen = servingMint()
 	renderAt('/users/tokens/new')
 
-	await userEvent.type(await screen.findByLabelText('Name'), 'automation')
+	await userEvent.type(await screen.findByLabelText('Name (Required)'), 'automation')
 	const readTasks = screen.getByRole('checkbox', { name: 'Read tasks' })
 	await userEvent.click(readTasks)
 	const mint = screen.getByRole('button', { name: 'Create token' })
-	expect(mint).not.toHaveAttribute('aria-disabled', 'true')
 
 	await userEvent.click(readTasks)
+	await userEvent.click(mint)
 
 	expect(readTasks).not.toBeChecked()
-	expect(mint).toHaveAttribute('aria-disabled', 'true')
+	expect(await screen.findByText(missingAreaMessage)).toBeInTheDocument()
+	expect(seen.asked).toBeNull()
 })
 
 test('mints the token with the areas ticked and the lifetime chosen', async () => {
@@ -249,7 +304,7 @@ test('grants writing without ticking reading, because writing implies it', async
 	const seen = servingMint()
 	renderAt('/users/tokens/new')
 
-	await userEvent.type(await screen.findByLabelText('Name'), 'automation')
+	await userEvent.type(await screen.findByLabelText('Name (Required)'), 'automation')
 	await userEvent.click(screen.getByRole('checkbox', { name: 'Write tasks' }))
 	await userEvent.click(screen.getByRole('button', { name: 'Create token' }))
 
@@ -261,7 +316,7 @@ test('asks for a plugin area and a core one in order of their names, whatever or
 	const seen = servingMint()
 	renderAt('/users/tokens/new')
 
-	await userEvent.type(await screen.findByLabelText('Name'), 'automation')
+	await userEvent.type(await screen.findByLabelText('Name (Required)'), 'automation')
 	await userEvent.click(screen.getByRole('checkbox', { name: 'Write WhatsApp' }))
 	await userEvent.click(screen.getByRole('checkbox', { name: 'Read contacts' }))
 	await userEvent.click(screen.getByRole('button', { name: 'Create token' }))
@@ -339,7 +394,7 @@ test('says under the name what the server said about it, and takes it away as th
 	await userEvent.click(screen.getByRole('button', { name: 'Create token' }))
 
 	await screen.findByText('A token needs a name.')
-	const name = screen.getByLabelText('Name')
+	const name = screen.getByLabelText('Name (Required)')
 	expect(name).toHaveAccessibleDescription('A token needs a name.')
 	expect(name).toHaveFocus()
 	expect(document.querySelector('.godmin-toast')).toBeNull()
@@ -358,7 +413,7 @@ test('says aloud what the server said about the name as the focus moves there', 
 	await userEvent.click(screen.getByRole('button', { name: 'Create token' }))
 
 	await waitFor(() => expect(getAnnouncement('assertive')).toContain('A token needs a name.'))
-	expect(screen.getByLabelText('Name')).toHaveFocus()
+	expect(screen.getByLabelText('Name (Required)')).toHaveFocus()
 })
 
 test('says in a toast what the server said about a name the reader changed while the mint was on its way', async () => {
@@ -374,7 +429,7 @@ test('says in a toast what the server said about a name the reader changed while
 
 	await fillMintForm()
 	await userEvent.click(screen.getByRole('button', { name: 'Create token' }))
-	const name = screen.getByLabelText('Name')
+	const name = screen.getByLabelText('Name (Required)')
 	await userEvent.type(name, 's')
 	answer.release()
 
@@ -403,7 +458,7 @@ test('says in a toast what the server said when it is about no field', async () 
 		await screen.findByText('Could not create the token. apitoken: malformed scope', { selector: '.godmin-toast' }),
 	).toBeInTheDocument()
 	expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-	expect(screen.getByLabelText('Name')).toBeValid()
+	expect(screen.getByLabelText('Name (Required)')).toBeValid()
 })
 
 test('says in a toast that the token could not be created when the failure is about no field', async () => {
@@ -419,7 +474,7 @@ test('says in a toast that the token could not be created when the failure is ab
 
 	expect(await screen.findByText('Could not create the token.', { selector: '.godmin-toast' })).toBeInTheDocument()
 	expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-	expect(screen.getByLabelText('Name')).toHaveValue('automation')
+	expect(screen.getByLabelText('Name (Required)')).toHaveValue('automation')
 	expect(screen.getByRole('checkbox', { name: 'Read tasks' })).toBeChecked()
 	await waitFor(() =>
 		expect(screen.getByRole('button', { name: 'Create token' })).not.toHaveAttribute('aria-disabled', 'true'),
