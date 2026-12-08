@@ -112,7 +112,7 @@ test('draws each day arrow square with no side padding, as WordPress draws an ic
 	})
 })
 
-test('pulls the done toggle text back onto the list edge by its padding and border, and turns its chevron while open', () => {
+test('pulls the done toggle text onto the list edge and turns its chevron while open', () => {
 	const padding = '--wpds-dimension-padding-sm'
 	const border = '--wpds-border-width-xs'
 
