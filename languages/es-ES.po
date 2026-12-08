@@ -21,6 +21,10 @@ msgstr "Un contacto necesita un nombre."
 msgid "A lifetime is zero days or more."
 msgstr "Una duración es de cero días o más."
 
+#, fuzzy
+msgid "A task needs a due date."
+msgstr "Una tarea necesita una fecha de vencimiento."
+
 msgid "A task needs a title."
 msgstr "Una tarea necesita un título."
 

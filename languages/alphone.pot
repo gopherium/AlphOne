@@ -44,6 +44,9 @@ msgstr ""
 msgid "A password runs to %(min)s characters at least."
 msgstr ""
 
+msgid "A task needs a due date."
+msgstr ""
+
 msgid "A task needs a title."
 msgstr ""
 
