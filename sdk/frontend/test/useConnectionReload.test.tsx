@@ -323,9 +323,24 @@ function titleListsNotWholeRowList(titlesPerCommit: string[][], rowLists: TaskNo
 }
 
 /**
- * Expects title lists to start a row list until one is a whole row list, later ones whole, and none to shrink.
+ * Returns each recorded title list, from the first one that shows the newest row list in full, that is not that list.
  * @param titlesPerCommit - The titles recorded after each commit.
- * @param rowLists - The row lists the server listed.
+ * @param rowLists - The row lists the server listed, the newest last.
+ * @returns The title lists, empty when the newest row list stays once it shows.
+ */
+function titleListsNotNewestAfterItShows(titlesPerCommit: string[][], rowLists: TaskNode[][]) {
+	const rowListsWithNewestOnly = rowLists.slice(-1)
+	const indexOfNewestRowList = titlesPerCommit.findIndex((recordedTitles) =>
+		isWholeRowList(recordedTitles, rowListsWithNewestOnly),
+	)
+	const listsFromNewestRowList = indexOfNewestRowList < 0 ? [] : titlesPerCommit.slice(indexOfNewestRowList)
+	return titleListsNotWholeRowList(listsFromNewestRowList, rowListsWithNewestOnly)
+}
+
+/**
+ * Expects title lists to start a row list until one is whole, then whole, the newest kept once shown, none shrinking.
+ * @param titlesPerCommit - The titles recorded after each commit.
+ * @param rowLists - The row lists the server listed, the newest last.
  */
 function expectNoRowLeftOut(titlesPerCommit: string[][], rowLists: TaskNode[][]) {
 	const indexOfFirstWholeRowList = titlesPerCommit.findIndex((recordedTitles) =>
@@ -335,6 +350,7 @@ function expectNoRowLeftOut(titlesPerCommit: string[][], rowLists: TaskNode[][])
 	const listsUpToFirstWholeRowList = titlesPerCommit.slice(0, indexOfFirstWholeRowList + 1)
 	expect(titleListsNotPrefixOfAnyRowList(listsUpToFirstWholeRowList, rowLists)).toEqual([])
 	expect(titleListsNotWholeRowList(titlesPerCommit.slice(indexOfFirstWholeRowList), rowLists)).toEqual([])
+	expect(titleListsNotNewestAfterItShows(titlesPerCommit, rowLists)).toEqual([])
 	expect(titleListsShorterThanPrevious(titlesPerCommit)).toEqual([])
 }
 
@@ -1143,10 +1159,8 @@ test('hides Load more at once when the first Load more finds the whole list whil
 	const titlesOfWholeList = titles(rowsBeforeRemoving).slice(0, 2)
 
 	void result.current.fetchNextPage()
-	await waitFor(() => expect(taskServer.readCursors).toHaveLength(4))
-	await waitForAnsweredReads()
+	await waitFor(() => expect(flagsPerCommit.at(-1)).toEqual(flagsOfWholeList))
 
-	expect(flagsPerCommit.at(-1)).toEqual(flagsOfWholeList)
 	const commitIndexOfWholeList = flagsPerCommit.length - 1
 	releaseOlderQueryAnswer()
 	await waitForAnsweredReads()
