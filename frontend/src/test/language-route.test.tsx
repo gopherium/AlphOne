@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { HttpResponse, graphql, server } from '@alphone/frontend-sdk/testing'
+import { HttpResponse, getAnnouncement, graphql, server } from '@alphone/frontend-sdk/testing'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test } from 'vitest'
@@ -27,7 +27,7 @@ test('sets Save last in the page header, compact, naming the form of the Languag
 	renderAt('/language')
 	const languageField = await screen.findByRole('combobox', { name: 'Language' })
 
-	const saveButton = screen.getByRole('button', { name: 'Save' })
+	const saveButton = screen.getByRole('button', { name: 'Save changes' })
 	const pageHeader = saveButton.closest('.godmin-page__head') as HTMLElement
 	expect(pageHeader).not.toBeNull()
 	expect(within(pageHeader).getAllByRole('button').at(-1)).toBe(saveButton)
@@ -36,6 +36,24 @@ test('sets Save last in the page header, compact, naming the form of the Languag
 	expect(languageForm).not.toBeNull()
 	expect(saveButton).toHaveAttribute('type', 'submit')
 	expect(saveButton).toHaveAttribute('form', languageForm.id)
+})
+
+test('reads Save changes on the Save of the Language page', async () => {
+	renderAt('/language')
+	const languageForm = (await screen.findByRole('combobox', { name: 'Language' })).closest('form') as HTMLFormElement
+
+	expect(screen.getByRole('button', { name: 'Save changes' })).toHaveAttribute('form', languageForm.id)
+})
+
+test('says Saving changes to a screen reader while the language saves', async () => {
+	server.use(graphql.mutation('SetLocale', () => new Promise(() => {})))
+	renderAt('/language')
+
+	await userEvent.click(await screen.findByRole('combobox', { name: 'Language' }))
+	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+
+	await waitFor(() => expect(getAnnouncement()).toContain('Saving changes'))
 })
 
 test('stores the chosen locale and confirms the change', async () => {
@@ -50,7 +68,7 @@ test('stores the chosen locale and confirms the change', async () => {
 
 	await userEvent.click(await screen.findByRole('combobox', { name: 'Language' }))
 	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
-	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
 	expect(await screen.findByRole('status')).toHaveTextContent('The language changes when the page next loads.')
 	expect(receivedLocale).toBe('es-ES')
@@ -64,9 +82,9 @@ test('shows the save button busy while the choice is on its way', async () => {
 
 	await userEvent.click(await screen.findByRole('combobox', { name: 'Language' }))
 	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
-	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
-	const saveButton = screen.getByRole('button', { name: 'Save' })
+	const saveButton = screen.getByRole('button', { name: 'Save changes' })
 	await waitFor(() => expect([...saveButton.classList]).toEqual(expect.arrayContaining(busyClassNames)))
 	expect(saveButton).toHaveAttribute('aria-disabled', 'true')
 })
@@ -80,14 +98,16 @@ test('says in a toast that a refused choice was not saved, in the words of the s
 
 	await userEvent.click(await screen.findByRole('combobox', { name: 'Language' }))
 	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
-	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
 	expect(
 		await screen.findByText('Could not save the language. that locale is not served', { selector: '.godmin-toast' }),
 	).toBeInTheDocument()
 	expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 	expect(screen.getByRole('combobox', { name: 'Language' })).toHaveTextContent('es-ES')
-	await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).not.toHaveAttribute('aria-disabled', 'true'))
+	await waitFor(() =>
+		expect(screen.getByRole('button', { name: 'Save changes' })).not.toHaveAttribute('aria-disabled', 'true'),
+	)
 })
 
 test('reports an unreadable language list inside the page shell', async () => {
@@ -107,7 +127,7 @@ test('says in a toast that a save that answered nothing at all was not saved', a
 
 	await userEvent.click(await screen.findByRole('combobox', { name: 'Language' }))
 	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
-	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
 	expect(await screen.findByText('Could not save the language.', { selector: '.godmin-toast' })).toBeInTheDocument()
 	expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -126,10 +146,12 @@ test('takes back the word that the language changes when a later save fails', as
 	renderAt('/language')
 	await screen.findByRole('combobox', { name: 'Language' })
 
-	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 	await screen.findByText('The language changes when the page next loads.')
-	await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).not.toHaveAttribute('aria-disabled', 'true'))
-	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+	await waitFor(() =>
+		expect(screen.getByRole('button', { name: 'Save changes' })).not.toHaveAttribute('aria-disabled', 'true'),
+	)
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
 	expect(await screen.findByText('Could not save the language.', { selector: '.godmin-toast' })).toBeInTheDocument()
 	expect(screen.queryByText('The language changes when the page next loads.')).not.toBeInTheDocument()

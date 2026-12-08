@@ -63,8 +63,14 @@ export function LanguageScreen() {
 			title={__('Language', 'alphone')}
 			headingLevel={2}
 			actions={
-				<Button type="submit" form={formId} size="compact" loading={isSaving}>
-					{__('Save', 'alphone')}
+				<Button
+					type="submit"
+					form={formId}
+					size="compact"
+					loading={isSaving}
+					loadingAnnouncement={__('Saving changes', 'alphone')}
+				>
+					{__('Save changes', 'alphone')}
 				</Button>
 			}
 		>

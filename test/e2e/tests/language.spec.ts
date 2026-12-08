@@ -36,13 +36,13 @@ test('reads the interface in the language the reader chose', async ({ page, brow
 	await theirs.goto('/language')
 	await theirs.getByRole('combobox', { name: 'Language' }).click()
 	await theirs.getByRole('option', { name: 'es-ES' }).click()
-	await theirs.getByRole('button', { name: 'Save' }).click()
+	await theirs.getByRole('button', { name: 'Save changes' }).click()
 	await expect(theirs.getByRole('status')).toBeVisible()
 
 	await theirs.reload()
 
 	await expect(theirs.getByRole('heading', { level: 2, name: 'Idioma' })).toBeVisible()
-	await expect(theirs.getByRole('button', { name: 'Guardar' })).toBeVisible()
+	await expect(theirs.getByRole('button', { name: 'Guardar cambios' })).toBeVisible()
 	await expect(theirs.getByRole('region', { name: 'Navegación' })).toBeVisible()
 
 	await expect(page.getByRole('region', { name: 'Navigation' })).toBeVisible()
