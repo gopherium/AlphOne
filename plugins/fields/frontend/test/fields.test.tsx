@@ -153,6 +153,17 @@ test('each body cell of a field row holds its first line in a cell box', async (
 	expect(within(boxes[3]).getByRole('button', { name: 'Archive Birth date' })).toBeInTheDocument()
 })
 
+test('draws the Label of a field in the title cell of its row', async () => {
+	serveFieldCatalogue([birthDate])
+
+	renderScreen()
+
+	const table = await screen.findByRole('table')
+	const cells = within(within(table).getAllByRole('row')[1]).getAllByRole('cell')
+	expect(cells.map((cell) => cell.classList.contains('godmin-table__title'))).toEqual([true, false, false, false])
+	expect(cells[0]).toHaveTextContent(/^Birth date$/)
+})
+
 test('an empty catalogue invites the first field', async () => {
 	serveFieldCatalogue([])
 

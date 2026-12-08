@@ -531,7 +531,7 @@ function FieldTableRow({
 
 	return (
 		<tr ref={rowRef}>
-			<td>
+			<td className="godmin-table__title">
 				<div className="godmin-table__cell">{field.label}</div>
 			</td>
 			<td>
