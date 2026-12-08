@@ -188,8 +188,8 @@ export function serverFailureMessage(error: unknown): string {
  * @returns The words of the toast.
  */
 export function writeFailure(failureSummary: string, error: unknown): string {
-	const message = serverFailureMessage(error)
-	return message === '' ? failureSummary : `${failureSummary} ${message}`
+	const serverMessage = serverFailureMessage(error)
+	return serverMessage === '' ? failureSummary : `${failureSummary} ${serverMessage}`
 }
 
 /**
