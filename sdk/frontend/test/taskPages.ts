@@ -73,16 +73,18 @@ export function firstTitleIn(data: unknown) {
  * @param rows - The rows the server lists.
  * @param after - The cursor the read names, null for the first page.
  * @param isKeysetCursor - Whether a cursor names a position, as the server's keyset does, rather than a row.
- * @returns The index of the page's first row, the row count when no row follows the cursor.
+ * @returns The index of the page's first row, the row count when no row follows the cursor or its row is gone.
  */
 export function startOf(rows: TaskNode[], after: string | null, isKeysetCursor: boolean) {
 	if (after === null) {
 		return 0
 	}
-	const startIndex = isKeysetCursor
-		? rows.findIndex((row) => row.id > after)
-		: rows.findIndex((row) => row.id === after) + 1
-	return startIndex < 0 ? rows.length : startIndex
+	if (isKeysetCursor) {
+		const firstIndexPastCursor = rows.findIndex((row) => row.id > after)
+		return firstIndexPastCursor < 0 ? rows.length : firstIndexPastCursor
+	}
+	const cursorRowIndex = rows.findIndex((row) => row.id === after)
+	return cursorRowIndex < 0 ? rows.length : cursorRowIndex + 1
 }
 
 /**
