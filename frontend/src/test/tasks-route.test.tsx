@@ -131,6 +131,18 @@ test('keeps done tasks out of the open list until the group is opened', async ()
 	expect(await screen.findByText('Book the courier')).toBeInTheDocument()
 })
 
+test('shows the done group chevron and announces when it opens', async () => {
+	renderAt('/tasks')
+	const toggle = await screen.findByRole('button', { name: 'Done (1)' })
+
+	expect(toggle.querySelector('.alphone-tasks__done-chevron')).toBeInTheDocument()
+	expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+	await userEvent.click(toggle)
+
+	expect(toggle).toHaveAttribute('aria-expanded', 'true')
+})
+
 test('completes a task and moves it into the done group', async () => {
 	renderAt('/tasks')
 	await screen.findByText('Call the supplier')

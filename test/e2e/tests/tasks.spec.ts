@@ -34,6 +34,9 @@ const badgeDay = '2125-09-22'
 /** baselineDay is the day the phone time baseline check lists its tasks on, kept clear of the days other tests fill. */
 const baselineDay = '2125-10-20'
 
+/** doneAlignDay is the day the Done toggle alignment check places its task on. */
+const doneAlignDay = '2125-11-17'
+
 /** ListedRow is a task row as the time checks read it, its title beside the text of its time column. */
 type ListedRow = { title: string | null; time: string }
 
@@ -452,6 +455,42 @@ test('lines the titles up behind one time column on timed and untimed rows, on a
 		await page.setViewportSize(size)
 		await page.goto(`/tasks?date=${alignDay}`)
 		await expectLevelTimes(page, pair, size.width)
+	}
+})
+
+test('lines the Done toggle text up with the open tasks list on desktop and phone', async ({ page, request }) => {
+	const title = `Approve the pricing ${Date.now()}`
+	const task = await createTask(request, { title, dueOn: doneAlignDay })
+	await graph(
+		request,
+		'mutation($id: UUID!, $input: UpdateTaskInput!) { updateTask(id: $id, input: $input) { id } }',
+		{ id: task.id, input: { status: 'done' } },
+	)
+
+	for (const size of [
+		{ width: 1280, height: 800 },
+		{ width: 390, height: 844 },
+	]) {
+		await page.setViewportSize(size)
+		await page.goto(`/tasks?date=${doneAlignDay}`)
+
+		const toggle = page.getByRole('button', { name: doneGroup })
+		const openTasks = page.getByRole('list', { name: 'Open tasks', exact: true })
+		await expect(toggle).toBeVisible()
+		await expect(openTasks).toBeVisible()
+		const positions = await toggle.evaluate((button) => {
+			const label = [...button.childNodes].find(
+				(node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+			)
+			if (!label) {
+				throw new Error('Done toggle label is missing')
+			}
+			const range = document.createRange()
+			range.selectNodeContents(label)
+			return { labelLeft: range.getBoundingClientRect().left }
+		})
+		const listLeft = await openTasks.evaluate((list) => list.getBoundingClientRect().left)
+		expect(positions.labelLeft, `Done label starts at the list edge at ${size.width}px`).toBeCloseTo(listLeft, 0)
 	}
 })
 
