@@ -38,7 +38,7 @@ export function QuickAddForm({
 	const titleInputRef = useRef<HTMLInputElement>(null)
 	const [title, setTitle] = useState('')
 	const [dueOnChoice, setDueOnChoice] = useState<{ day: string; date: string } | null>(null)
-	const [time, setTime] = useState('')
+	const [dueTime, setDueTime] = useState('')
 	const [priority, setPriority] = useState(0)
 	const [{ fetching: isAdding }, runAdd] = useGraphMutation(createTaskMutation)
 	const rejectedTitle = useRejectedField(title)
@@ -53,11 +53,11 @@ export function QuickAddForm({
 	})
 	const dueOn = dueOnChoice !== null && dueOnChoice.day === day ? dueOnChoice.date : day
 	const addTask = async () => {
-		const result = await runAdd({ input: { title, dueOn, ...timeInput(time), priority, contactId } })
-		if (result.data) {
+		const addResult = await runAdd({ input: { title, dueOn, ...timeInput(dueTime), priority, contactId } })
+		if (addResult.data) {
 			setTitle('')
 			setDueOnChoice(null)
-			setTime('')
+			setDueTime('')
 			setPriority(0)
 			if (viewDay === undefined || dueOn === shownDayRef.current) {
 				toaster.show(__('Task added.', 'alphone'))
@@ -66,8 +66,8 @@ export function QuickAddForm({
 			}
 			graph.refetch(taskListReads)
 			titleInputRef.current?.focus()
-		} else if (!rejectedTitle.reject(titleRejectionMessage(result.error), title)) {
-			toaster.show(writeFailure(__('Could not add the task.', 'alphone'), result.error))
+		} else if (!rejectedTitle.reject(titleRejectionMessage(addResult.error), title)) {
+			toaster.show(writeFailure(__('Could not add the task.', 'alphone'), addResult.error))
 		}
 	}
 
@@ -98,8 +98,8 @@ export function QuickAddForm({
 				<InputControl
 					label={__('Time', 'alphone')}
 					type="time"
-					value={time}
-					onChange={(event) => setTime(event.target.value)}
+					value={dueTime}
+					onChange={(event) => setDueTime(event.target.value)}
 				/>
 				<PrioritySelect value={priority} onChange={setPriority} />
 			</div>

@@ -79,28 +79,28 @@ export function NewTaskScreen({
 	const formId = useId()
 	const [title, setTitle] = useState('')
 	const [dueOn, setDueOn] = useState(date)
-	const [time, setTime] = useState('')
+	const [dueTime, setDueTime] = useState('')
 	const [priority, setPriority] = useState(0)
 	const { contact, setContact, isContactLoading } = usePickedContact(contactId)
 	const [{ fetching: isCreating }, runCreate] = useGraphMutation(createTaskMutation)
 	const rejectedTitle = useRejectedField(title)
 	const { ref: titleFieldRef, validity: titleValidity } = rejectedTitle
 	const createTask = async () => {
-		const result = await runCreate({
+		const createResult = await runCreate({
 			input: {
 				title,
 				dueOn,
-				...timeInput(time),
+				...timeInput(dueTime),
 				priority,
 				...(contact === null ? {} : { contactId: contact.id }),
 			},
 		})
-		if (result.data) {
+		if (createResult.data) {
 			toaster.show(__('Task added.', 'alphone'))
 			graph.refetch(['DayTasks', 'OverdueTasks'])
-			onCreated(result.data.createTask.task)
-		} else if (!rejectedTitle.reject(titleRejectionMessage(result.error), title)) {
-			toaster.show(writeFailure(__('Could not create the task.', 'alphone'), result.error))
+			onCreated(createResult.data.createTask.task)
+		} else if (!rejectedTitle.reject(titleRejectionMessage(createResult.error), title)) {
+			toaster.show(writeFailure(__('Could not create the task.', 'alphone'), createResult.error))
 		}
 	}
 
@@ -145,8 +145,8 @@ export function NewTaskScreen({
 				<InputControl
 					label={__('Time', 'alphone')}
 					type="time"
-					value={time}
-					onChange={(event) => setTime(event.target.value)}
+					value={dueTime}
+					onChange={(event) => setDueTime(event.target.value)}
 				/>
 				<PrioritySelect value={priority} onChange={setPriority} />
 				<ContactPicker contact={contact} onPick={setContact} />
