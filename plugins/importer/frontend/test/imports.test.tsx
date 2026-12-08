@@ -457,7 +457,7 @@ test('lays the imports out as a list on a phone, each file still a link to its i
 	expect(screen.queryByRole('table')).not.toBeInTheDocument()
 })
 
-test('the list a phone shows carries the state, the counts line and the start of each import, never a bare count', async () => {
+test('the phone list carries the state, the counts line and the start of each import, never a bare count', async () => {
 	setViewport({ matches: true })
 	renderAt('/import')
 
