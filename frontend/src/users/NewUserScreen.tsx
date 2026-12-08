@@ -27,7 +27,7 @@ import { RoleSelect, addUserErrorMessageOf } from '@gopherium/react-auth/wpds/us
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState } from 'react'
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 
 import { accountErrorMessages } from './errorMessages'
 import { roleLabels, startingRole } from './roles'
@@ -89,9 +89,34 @@ function useIsUnmounted(): RefObject<boolean> {
 }
 
 /**
- * Renders the invitation form.
+ * Renders the Add User page around the view it shows, with the buttons of its page header.
+ * @param props - The buttons of the page header, none for a view that sends nothing, and the view.
+ * @returns The page.
+ */
+function AddUserPage({ actions, children }: { actions?: ReactNode; children: ReactNode }) {
+	return (
+		<PageScreen
+			title={__('Add User', 'alphone')}
+			subtitle={__('Create a brand new user and add them to this workspace.', 'alphone')}
+			breadcrumbs={
+				<PageBreadcrumbs label={__('Breadcrumbs', 'alphone')}>
+					<PageBreadcrumb render={<Link to="/users" activeOptions={{ exact: true }} />}>
+						{__('Users', 'alphone')}
+					</PageBreadcrumb>
+				</PageBreadcrumbs>
+			}
+			headingLevel={2}
+			actions={actions}
+		>
+			{children}
+		</PageScreen>
+	)
+}
+
+/**
+ * Renders the Add User page with the invitation form, its Send invitation in the page header.
  * @param props - What runs when the mail went out, and what runs with the link when no mail server delivered it.
- * @returns The form.
+ * @returns The page.
  */
 function InvitationForm({
 	onDelivered,
@@ -103,6 +128,7 @@ function InvitationForm({
 	const queryClient = useQueryClient()
 	const toaster = useToaster()
 	const isUnmounted = useIsUnmounted()
+	const formId = useId()
 	const grantableRoles = useSession()?.grantable ?? []
 	const [email, setEmail] = useState('')
 	const [name, setName] = useState('')
@@ -136,35 +162,41 @@ function InvitationForm({
 	})
 
 	return (
-		<form
-			className="godmin-form"
-			onSubmit={(event) => {
-				event.preventDefault()
-				inviteMutation.mutate({ email, name, role })
-			}}
+		<AddUserPage
+			actions={
+				<Button type="submit" form={formId} size="compact" loading={inviteMutation.isPending}>
+					{__('Send invitation', 'alphone')}
+				</Button>
+			}
 		>
-			<RequiredField
-				label={__('Email', 'alphone')}
-				type="email"
-				autoComplete="off"
-				value={email}
-				rejectedField={rejectedFields.email}
-				missingValueMessage={__('Please enter an email address.', 'alphone')}
-				onChange={(event) => setEmail(event.target.value)}
-			/>
-			<RequiredField
-				label={__('Name', 'alphone')}
-				autoComplete="off"
-				value={name}
-				rejectedField={rejectedFields.name}
-				missingValueMessage={__('Please provide a name.', 'alphone')}
-				onChange={(event) => setName(event.target.value)}
-			/>
-			<RoleSelect grantable={grantableRoles} value={role} onChange={setRole} roleLabels={roleLabels()} />
-			<Button type="submit" loading={inviteMutation.isPending}>
-				{__('Send invitation', 'alphone')}
-			</Button>
-		</form>
+			<form
+				id={formId}
+				className="godmin-form"
+				onSubmit={(event) => {
+					event.preventDefault()
+					inviteMutation.mutate({ email, name, role })
+				}}
+			>
+				<RequiredField
+					label={__('Email', 'alphone')}
+					type="email"
+					autoComplete="off"
+					value={email}
+					rejectedField={rejectedFields.email}
+					missingValueMessage={__('Please enter an email address.', 'alphone')}
+					onChange={(event) => setEmail(event.target.value)}
+				/>
+				<RequiredField
+					label={__('Name', 'alphone')}
+					autoComplete="off"
+					value={name}
+					rejectedField={rejectedFields.name}
+					missingValueMessage={__('Please provide a name.', 'alphone')}
+					onChange={(event) => setName(event.target.value)}
+				/>
+				<RoleSelect grantable={grantableRoles} value={role} onChange={setRole} roleLabels={roleLabels()} />
+			</form>
+		</AddUserPage>
 	)
 }
 
@@ -212,25 +244,12 @@ function ActivationLink({
 function NewUserScreen({ onCreated }: { onCreated: () => void | Promise<void> }) {
 	const [activationLink, setActivationLink] = useState<string | null>(null)
 
-	return (
-		<PageScreen
-			title={__('Add User', 'alphone')}
-			subtitle={__('Create a brand new user and add them to this workspace.', 'alphone')}
-			breadcrumbs={
-				<PageBreadcrumbs label={__('Breadcrumbs', 'alphone')}>
-					<PageBreadcrumb render={<Link to="/users" activeOptions={{ exact: true }} />}>
-						{__('Users', 'alphone')}
-					</PageBreadcrumb>
-				</PageBreadcrumbs>
-			}
-			headingLevel={2}
-		>
-			{activationLink === null ? (
-				<InvitationForm onDelivered={onCreated} onUndelivered={setActivationLink} />
-			) : (
-				<ActivationLink link={activationLink} onDone={onCreated} />
-			)}
-		</PageScreen>
+	return activationLink === null ? (
+		<InvitationForm onDelivered={onCreated} onUndelivered={setActivationLink} />
+	) : (
+		<AddUserPage>
+			<ActivationLink link={activationLink} onDone={onCreated} />
+		</AddUserPage>
 	)
 }
 
