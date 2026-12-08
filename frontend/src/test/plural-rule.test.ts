@@ -19,6 +19,9 @@ const spanishRule = 'nplurals=3; plural=((n == 1) ? 0 : ((n != 0 && n % 1000000 
 /** countPrinted matches a message whose text prints the count. */
 const countPrinted = /%(\(\w+\))?[sd]/
 
+/** millionFormMayMatch lists count phrases where Spanish has no noun for the million form to qualify. */
+const millionFormMayMatch = new Set(['%(imported)s of %(rows)s imported', '%s failed', '%s skipped'])
+
 /** pluralMessages are the plural messages the core screens use. */
 const pluralMessages = [
 	'%s token could not be revoked.',
@@ -121,7 +124,7 @@ test('every Spanish plural message fills its three forms', () => {
 
 test('a whole number of millions has its own words wherever the count is printed', () => {
 	for (const [message, forms] of plurals()) {
-		if (countPrinted.test(message)) {
+		if (countPrinted.test(message) && !millionFormMayMatch.has(message)) {
 			expect(forms[1], message).not.toBe(forms[2])
 		}
 	}

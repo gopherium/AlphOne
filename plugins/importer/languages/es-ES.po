@@ -27,7 +27,7 @@ msgstr[2] "%s fallidas"
 msgid "%s row"
 msgid_plural "%s rows"
 msgstr[0] "%s fila"
-msgstr[1] "%s filas"
+msgstr[1] "%s de filas"
 msgstr[2] "%s filas"
 
 msgid "%s skipped"
