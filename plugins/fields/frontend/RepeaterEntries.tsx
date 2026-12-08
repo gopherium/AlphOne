@@ -167,9 +167,9 @@ function AddEntryForm({
 	const addEntry = async () => {
 		const focusedElement = document.activeElement
 		const sentCells = editedCells
-		const result = await runAdd({ contactId, field: field.name, entry: typedEntry(field.subFields, entryDraft) })
-		refetchAfter(graph, result.error)
-		const outcome = outcomeOf(result.error)
+		const addResult = await runAdd({ contactId, field: field.name, entry: typedEntry(field.subFields, entryDraft) })
+		refetchAfter(graph, addResult.error)
+		const outcome = outcomeOf(addResult.error)
 		if (outcome === 'done') {
 			setEditedCells((cells) => cellsEditedSince(cells, sentCells))
 			toaster.show(__('Entry added.', 'alphone-fields'))
@@ -177,9 +177,9 @@ function AddEntryForm({
 				onAdded(focusedElement)
 			}
 		} else if (outcome === 'field-gone') {
-			onGone(entryMessage(result.error as GraphFailure, addFailureSummary), focusedElement)
+			onGone(entryMessage(addResult.error as GraphFailure, addFailureSummary), focusedElement)
 		} else {
-			toaster.show(entryFailure(addFailureSummary, result.error as GraphFailure))
+			toaster.show(entryFailure(addFailureSummary, addResult.error as GraphFailure))
 		}
 	}
 

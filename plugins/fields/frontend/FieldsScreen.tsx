@@ -107,8 +107,8 @@ const TRASH = 2
 /** TOASTS matches the region godmin's toasts show in. */
 const TOASTS = '.godmin-toasts'
 
-/** RACED are the reasons a define answers when another field took its name first. */
-const RACED = new Set(['field_name_taken', 'field_kind_locked'])
+/** RACE_REASONS are the reasons a define answers when another field took its name first. */
+const RACE_REASONS = new Set(['field_name_taken', 'field_kind_locked'])
 
 /** LABEL_REASONS are the reasons a define answers about the label it was sent. */
 const LABEL_REASONS = new Set(['field_label_required', 'field_label_too_long'])
@@ -625,12 +625,12 @@ function fieldName(label: string, known: KnownNames, refused: readonly string[])
 /**
  * Reports whether a live field already carries a label, ignoring case and outer spaces.
  * @param label - The label typed.
- * @param live - The live fields.
+ * @param liveFields - The live fields.
  * @returns True when a live field carries it.
  */
-function labelHeld(label: string, live: FieldRow[]) {
-	const typed = label.trim().toLowerCase()
-	return live.some((row) => row.label.trim().toLowerCase() === typed)
+function isLabelOfLiveField(label: string, liveFields: FieldRow[]) {
+	const normalizedLabel = label.trim().toLowerCase()
+	return liveFields.some((row) => row.label.trim().toLowerCase() === normalizedLabel)
 }
 
 /**
@@ -661,29 +661,29 @@ function AddFieldForm({ knownNames, onAnswered }: { knownNames: KnownNames; onAn
 	const { ref: labelFieldRef, validity: labelValidity } = rejectedLabel
 	const isRepeater = kind === 'REPEATER'
 	const addField = async () => {
-		const isLabelTaken = labelHeld(label, knownNames.live)
+		const isLabelTaken = isLabelOfLiveField(label, knownNames.live)
 		setIsLabelTakenNoticeShown(isLabelTaken)
 		if (isLabelTaken) {
 			return
 		}
 		const name = fieldName(label, knownNames, rejectedNames)
 		const sentSubFields = isRepeater ? namedSubFields(subFields) : undefined
-		const result = await runDefine({ name, label, kind, subFields: sentSubFields })
-		if (!result.error?.networkError) {
+		const defineResult = await runDefine({ name, label, kind, subFields: sentSubFields })
+		if (!defineResult.error?.networkError) {
 			onAnswered()
 		}
-		if (!result.error) {
+		if (!defineResult.error) {
 			setLabel((typedLabel) => (typedLabel === label ? '' : typedLabel))
 			setSubFields([])
 			toaster.show(__('Field added.', 'alphone-fields'))
 			return
 		}
-		const reason = reasonOf(result.error)
-		if (RACED.has(reason)) {
+		const reason = reasonOf(defineResult.error)
+		if (RACE_REASONS.has(reason)) {
 			setRejectedNames((names) => [...names, name])
 		}
-		if (!aboutFormLabel(reason, isRepeater) || !rejectedLabel.reject(rejectionMessage(result.error), label)) {
-			toaster.show(writeFailure(__('Could not add the field.', 'alphone-fields'), result.error))
+		if (!aboutFormLabel(reason, isRepeater) || !rejectedLabel.reject(rejectionMessage(defineResult.error), label)) {
+			toaster.show(writeFailure(__('Could not add the field.', 'alphone-fields'), defineResult.error))
 		}
 	}
 

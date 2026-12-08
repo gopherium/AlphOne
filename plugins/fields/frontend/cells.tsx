@@ -26,7 +26,7 @@ export function EntryCells({
 			field={column}
 			value={draft[column.name]}
 			disabled={disabled}
-			onChange={(next) => onChange(column.name, next)}
+			onChange={(text) => onChange(column.name, text)}
 		/>
 	))
 }
@@ -45,7 +45,7 @@ export function FieldInput({
 	field: { label: string; kind: string }
 	value: string
 	disabled?: boolean
-	onChange: (next: string) => void
+	onChange: (text: string) => void
 }) {
 	if (field.kind === 'BOOLEAN') {
 		return (
