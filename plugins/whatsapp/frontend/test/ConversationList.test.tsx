@@ -89,6 +89,46 @@ test('shows each conversation preview and last activity', async () => {
 	).toBe('')
 })
 
+test('labels each conversation status with its translated word, not the stored value', async () => {
+	renderPluginAt(plugin, '/whatsapp', { session: adminSession })
+
+	await screen.findByText('John Doe')
+
+	expect(screen.getAllByText('Open')).toHaveLength(3)
+	expect(screen.queryByText('open')).toBeNull()
+})
+
+test('shows a status the frontend does not translate as the server stored it', async () => {
+	server.use(
+		graphql.query('WhatsAppConversations', () =>
+			HttpResponse.json({
+				data: {
+					whatsAppConversations: [
+						{
+							__typename: 'WhatsAppConversation',
+							id: '019f4a00-0000-7000-8000-000000000001',
+							status: 'archived',
+							lastActivityAt: '2026-07-06T10:05:00Z',
+							lastMessagePreview: 'hello',
+							number: null,
+							contact: {
+								__typename: 'Contact',
+								id: '019f4a00-0000-7000-8000-0000000000a1',
+								name: 'John Doe',
+							},
+						},
+					],
+				},
+			}),
+		),
+	)
+	renderPluginAt(plugin, '/whatsapp', { session: adminSession })
+
+	await screen.findByText('John Doe')
+
+	expect(screen.getByText('archived')).toBeInTheDocument()
+})
+
 test('shows an empty state when no conversations exist', async () => {
 	server.use(
 		graphql.query('WhatsAppConversations', () =>
