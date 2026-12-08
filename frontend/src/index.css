@@ -370,6 +370,19 @@
 	color: var(--wpds-color-foreground-interactive-neutral-active);
 }
 
+.alphone-tasks__done-toggle {
+	margin-inline-start: calc(-1 * (var(--wpds-dimension-padding-sm) + var(--wpds-border-width-xs)));
+}
+
+.alphone-tasks__done-chevron {
+	flex: none;
+	transition: transform 0.15s ease;
+}
+
+.alphone-tasks__done-toggle[data-panel-open] .alphone-tasks__done-chevron {
+	transform: rotate(180deg);
+}
+
 .alphone-tasks__contact-icon {
 	flex: none;
 }
