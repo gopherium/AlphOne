@@ -307,14 +307,14 @@ test('lays the channel, the value and the label on one form row, and Add identit
 	renderAt(`/contacts/${anaID}`)
 	await screen.findByRole('heading', { name: 'Ana García' })
 
-	const add = screen.getByRole('button', { name: 'Add identity' })
+	const addButton = screen.getByRole('button', { name: 'Add identity' })
 	const formRow = formRowOf('Channel')
 	const cells = [...formRow.children]
 	expect(cells).toHaveLength(3)
 	expectFieldIn(cells[0], 'Channel')
 	expectFieldIn(cells[1], 'Value')
 	expectFieldIn(cells[2], 'Label')
-	expect(formRow.nextElementSibling).toBe(add)
+	expect(formRow.nextElementSibling).toBe(addButton)
 })
 
 test('drops the session when the identity add is unauthorized', async () => {

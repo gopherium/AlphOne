@@ -136,20 +136,20 @@ test('sets Channel and Value on a line, Label on the next and Add identity under
 	request,
 }) => {
 	await openContact(page, request, { width: 1920, height: 1080 })
-	const [channel, value, label] = await Promise.all(
+	const [channelBox, valueBox, labelBox] = await Promise.all(
 		[
 			page.getByRole('combobox', { name: 'Channel' }),
 			page.getByLabel('Value', { exact: true }),
 			page.getByLabel('Label', { exact: true }),
 		].map((control) => boxOf(page, control)),
 	)
-	const add = await boxOf(page, page.getByRole('button', { name: 'Add identity', exact: true }))
+	const addButtonBox = await boxOf(page, page.getByRole('button', { name: 'Add identity', exact: true }))
 
-	for (const box of [channel, value, label]) {
+	for (const box of [channelBox, valueBox, labelBox]) {
 		expect(box.width).toBeGreaterThanOrEqual(160)
 	}
-	expect(Math.abs(value.y - channel.y)).toBeLessThanOrEqual(2)
-	expect(label.y).toBeGreaterThanOrEqual(channel.y + channel.height)
-	expect(add.y).toBeGreaterThanOrEqual(label.y + label.height)
-	expect(Math.abs(add.x - channel.x)).toBeLessThanOrEqual(2)
+	expect(Math.abs(valueBox.y - channelBox.y)).toBeLessThanOrEqual(2)
+	expect(labelBox.y).toBeGreaterThanOrEqual(channelBox.y + channelBox.height)
+	expect(addButtonBox.y).toBeGreaterThanOrEqual(labelBox.y + labelBox.height)
+	expect(Math.abs(addButtonBox.x - channelBox.x)).toBeLessThanOrEqual(2)
 })
