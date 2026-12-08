@@ -111,3 +111,15 @@ test('draws each day arrow square with no side padding, as WordPress draws an ic
 		'--wp-ui-button-padding-inline': '0px',
 	})
 })
+
+test('pulls the done toggle text onto the list edge and turns its chevron while open', () => {
+	const padding = '--wpds-dimension-padding-md'
+	const border = '--wpds-border-width-xs'
+
+	expect(declarations('.alphone-tasks__done-toggle')).toEqual({
+		'margin-inline-start': `calc(-1 * (var(${padding}) + var(${border})))`,
+	})
+	expect(declarations('.alphone-tasks__done-toggle[data-panel-open] .alphone-tasks__done-chevron')).toEqual({
+		transform: 'rotate(180deg)',
+	})
+})
