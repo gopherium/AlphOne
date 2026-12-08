@@ -72,14 +72,16 @@ export function firstTitleIn(data: unknown) {
  * Returns where a page after the cursor starts in the rows.
  * @param rows - The rows the server lists.
  * @param after - The cursor the read names, null for the first page.
- * @param keyset - Whether a cursor names a position, as the server's keyset does, rather than a row.
+ * @param isKeysetCursor - Whether a cursor names a position, as the server's keyset does, rather than a row.
  * @returns The index of the page's first row, the row count when no row follows the cursor.
  */
-export function startOf(rows: TaskNode[], after: string | null, keyset: boolean) {
+export function startOf(rows: TaskNode[], after: string | null, isKeysetCursor: boolean) {
 	if (after === null) {
 		return 0
 	}
-	const startIndex = keyset ? rows.findIndex((row) => row.id > after) : rows.findIndex((row) => row.id === after) + 1
+	const startIndex = isKeysetCursor
+		? rows.findIndex((row) => row.id > after)
+		: rows.findIndex((row) => row.id === after) + 1
 	return startIndex < 0 ? rows.length : startIndex
 }
 
@@ -87,6 +89,6 @@ export function startOf(rows: TaskNode[], after: string | null, keyset: boolean)
  * Waits long enough for reads already answered to land.
  * @returns A promise that resolves after the wait.
  */
-export function settle() {
+export function waitForAnsweredReads() {
 	return new Promise((resolve) => setTimeout(resolve, 80))
 }

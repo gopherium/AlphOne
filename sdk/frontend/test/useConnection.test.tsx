@@ -10,7 +10,7 @@ import type { GraphClient } from '../graph'
 import { HttpResponse, delay, graphql, server } from '../testing'
 import { useConnection } from '../useConnection'
 import type { ConnectionPage } from '../useConnection'
-import { firstTitleIn, pageOf, rowsOf, settle, startOf, tasksQuery, titles } from './taskPages'
+import { firstTitleIn, pageOf, rowsOf, startOf, tasksQuery, titles, waitForAnsweredReads } from './taskPages'
 import type { TaskNode } from './taskPages'
 
 /** Answers the tasks query a page at a time after the cursor it names, recording each cursor. */
@@ -340,7 +340,7 @@ test('keeps the next page of the new list loading when a next page of the old li
 	void result.current.fetchNextPage()
 	await waitFor(() => expect(result.current.isFetchingNextPage).toBe(true))
 	release.open()
-	await settle()
+	await waitForAnsweredReads()
 
 	expect(result.current.isFetchingNextPage).toBe(true)
 	release.done()
@@ -512,42 +512,42 @@ test('carries the whole document beside the rows', async () => {
 	expect(data?.tasks.edges).toHaveLength(1)
 })
 
-/** HeldRead names one read the held server answered. */
-interface HeldRead {
+/** TaskRead is the status and the cursor of one tasks read the server answered. */
+interface TaskRead {
 	status: string | null
 	after: string | null
 }
 
 /**
  * Answers each status's list a page at a time after the cursor row, holding the first read a test names.
- * @param lists - The rows of each status.
- * @param keyset - Whether a cursor names a position, as the server's keyset does, rather than a row.
- * @returns The reads so far beside the hold and its release.
+ * @param rowsOfStatus - Returns the rows the server lists for a status.
+ * @param isKeysetCursor - Whether a cursor names a position, as the server's keyset does, rather than a row.
+ * @returns The reads so far beside the check that picks the read to hold and its release.
  */
-function serveHeld(lists: (status: string | null) => TaskNode[], keyset = false) {
+function serveTaskPagesByStatus(rowsOfStatus: (status: string | null) => TaskNode[], isKeysetCursor = false) {
 	let release = () => {}
-	const held = new Promise<void>((resolve) => {
+	const releasePromise = new Promise<void>((resolve) => {
 		release = resolve
 	})
-	const gate = { reads: [] as HeldRead[], holdIf: (_read: HeldRead) => false, release: () => release() }
+	const taskServer = { reads: [] as TaskRead[], isReadToHold: (_read: TaskRead) => false, release: () => release() }
 	server.use(
 		graphql.query('Tasks', async ({ variables }) => {
-			const read: HeldRead = {
+			const read: TaskRead = {
 				status: (variables.status as string | undefined) ?? null,
 				after: (variables.after as string | null | undefined) ?? null,
 			}
-			gate.reads.push(read)
-			if (gate.holdIf(read)) {
-				gate.holdIf = () => false
-				await held
+			taskServer.reads.push(read)
+			if (taskServer.isReadToHold(read)) {
+				taskServer.isReadToHold = () => false
+				await releasePromise
 			}
-			const rows = lists(read.status)
-			const start = startOf(rows, read.after, keyset)
+			const rows = rowsOfStatus(read.status)
+			const start = startOf(rows, read.after, isKeysetCursor)
 			const end = start + Number(variables.first)
 			return HttpResponse.json({ data: { tasks: pageOf(rows.slice(start, end), end < rows.length) } })
 		}),
 	)
-	return gate
+	return taskServer
 }
 
 /** Renders the hook with variables and a pause flag a test can change. */
@@ -569,40 +569,43 @@ function renderSwitchable(initial: { variables: Record<string, unknown>; pause?:
 
 test('keeps a page loaded while a reread runs listed after the reread lands', async () => {
 	const listed = rowsOf('Call the supplier', 'Send the quote', 'Book the courier', 'File the report', 'Chase it')
-	const gate = serveHeld(() => listed)
+	const gate = serveTaskPagesByStatus(() => listed)
 	const graph = createGraphClient({ onSessionExpired: vi.fn() })
 	const { result } = renderSwitchable({ variables: { first: 2 } }, graph)
 	await waitFor(() => expect(result.current.hasNextPage).toBe(true))
 	void result.current.fetchNextPage()
 	await waitFor(() => expect(result.current.rows).toHaveLength(4))
 
-	gate.holdIf = (read) => read.after === 'send'
+	gate.isReadToHold =(read) => read.after === 'send'
 	graph.refetch(['Tasks'])
 	await waitFor(() => expect(gate.reads.filter((read) => read.after === 'send')).toHaveLength(2))
 	void result.current.fetchNextPage()
-	await settle()
+	await waitForAnsweredReads()
 	gate.release()
 
 	await waitFor(() => expect(titles(result.current.rows)).toEqual(titles(listed)))
-	await settle()
+	await waitForAnsweredReads()
 	expect(titles(result.current.rows)).toEqual(titles(listed))
 	expect(result.current.hasNextPage).toBe(false)
 })
 
 test('reads no cursor of the old list when load more is pressed right after the variables change', async () => {
 	const done = rowsOf('A1 done', 'A2 done', 'A3 done', 'Z1 done')
-	const gate = serveHeld((status) => (status === 'done' ? done : rowsOf('M1 open', 'M2 open', 'M3 open')), true)
+	const gate = serveTaskPagesByStatus(
+		(status) => (status === 'done' ? done : rowsOf('M1 open', 'M2 open', 'M3 open')),
+		true,
+	)
 	const graph = createGraphClient({ onSessionExpired: vi.fn() })
 	const { result, rerender } = renderSwitchable({ variables: { first: 2, status: 'open' } }, graph)
 	await waitFor(() => expect(result.current.hasNextPage).toBe(true))
 
-	gate.holdIf = (read) => read.status === 'done' && read.after === null
+	gate.isReadToHold =(read) => read.status === 'done' && read.after === null
 	rerender({ variables: { first: 2, status: 'done' } })
 	await waitFor(() => expect(gate.reads.some((read) => read.status === 'done')).toBe(true))
 	void result.current.fetchNextPage()
-	await settle()
+	await waitForAnsweredReads()
 	gate.release()
-	await settle()
+	await waitForAnsweredReads()
 
 	expect(gate.reads.filter((read) => read.status === 'done').map((read) => read.after)).not.toContain('m2')
 	const shown = titles(result.current.rows)
@@ -611,7 +614,7 @@ test('reads no cursor of the old list when load more is pressed right after the 
 
 test('reads a list from its first page again when the variables return to it', async () => {
 	let open = rowsOf('Call the supplier', 'Send the quote', 'Book the courier')
-	serveHeld((status) => (status === 'done' ? rowsOf('Pay the invoice') : open))
+	serveTaskPagesByStatus((status) => (status === 'done' ? rowsOf('Pay the invoice') : open))
 	const graph = createGraphClient({ onSessionExpired: vi.fn() })
 	const { result, rerender } = renderSwitchable({ variables: { first: 2, status: 'open' } }, graph)
 	await waitFor(() => expect(result.current.hasNextPage).toBe(true))
@@ -622,15 +625,15 @@ test('reads a list from its first page again when the variables return to it', a
 	await waitFor(() => expect(titles(result.current.rows)).toEqual(['Pay the invoice']))
 	open = rowsOf('Call the supplier', 'Send the quote')
 	graph.refetch(['Tasks'])
-	await settle()
+	await waitForAnsweredReads()
 	rerender({ variables: { first: 2, status: 'open' } })
-	await settle()
+	await waitForAnsweredReads()
 
 	expect(titles(result.current.rows)).toEqual(['Call the supplier', 'Send the quote'])
 })
 
 test('reads nothing while paused when its list is refetched', async () => {
-	const gate = serveHeld(() => rowsOf('Call the supplier', 'Send the quote', 'Book the courier'))
+	const gate = serveTaskPagesByStatus(() => rowsOf('Call the supplier', 'Send the quote', 'Book the courier'))
 	const graph = createGraphClient({ onSessionExpired: vi.fn() })
 	const { result, rerender } = renderSwitchable({ variables: { first: 2 }, pause: false }, graph)
 	await waitFor(() => expect(result.current.hasNextPage).toBe(true))
@@ -638,18 +641,18 @@ test('reads nothing while paused when its list is refetched', async () => {
 	await waitFor(() => expect(result.current.rows).toHaveLength(3))
 
 	rerender({ variables: { first: 2 }, pause: true })
-	await settle()
+	await waitForAnsweredReads()
 	const before = gate.reads.length
 	graph.refetch(['Tasks'])
 	graph.refetch(['Tasks'])
-	await settle()
+	await waitForAnsweredReads()
 
 	expect(gate.reads.slice(before)).toEqual([])
 })
 
 test('reads its loaded pages again once it resumes after its list was refetched while paused', async () => {
 	let listed = rowsOf('Call the supplier', 'Send the quote', 'Book the courier')
-	serveHeld(() => listed)
+	serveTaskPagesByStatus(() => listed)
 	const graph = createGraphClient({ onSessionExpired: vi.fn() })
 	const { result, rerender } = renderSwitchable({ variables: { first: 2 }, pause: false }, graph)
 	await waitFor(() => expect(result.current.hasNextPage).toBe(true))
@@ -657,10 +660,10 @@ test('reads its loaded pages again once it resumes after its list was refetched 
 	await waitFor(() => expect(result.current.rows).toHaveLength(3))
 
 	rerender({ variables: { first: 2 }, pause: true })
-	await settle()
+	await waitForAnsweredReads()
 	listed = rowsOf('Call the supplier', 'Send the quote', 'File the report')
 	graph.refetch(['Tasks'])
-	await settle()
+	await waitForAnsweredReads()
 	rerender({ variables: { first: 2 }, pause: false })
 
 	await waitFor(() =>
@@ -670,20 +673,20 @@ test('reads its loaded pages again once it resumes after its list was refetched 
 
 test('leaves a refetch heard while paused to the resume when a next page lands in between', async () => {
 	let listed = rowsOf('Call the supplier', 'Send the quote', 'Book the courier')
-	const gate = serveHeld(() => listed)
+	const gate = serveTaskPagesByStatus(() => listed)
 	const graph = createGraphClient({ onSessionExpired: vi.fn() })
 	const { result, rerender } = renderSwitchable({ variables: { first: 2 }, pause: false }, graph)
 	await waitFor(() => expect(result.current.hasNextPage).toBe(true))
-	gate.holdIf = (read) => read.after !== null
+	gate.isReadToHold =(read) => read.after !== null
 	void result.current.fetchNextPage()
 	await waitFor(() => expect(gate.reads.some((read) => read.after !== null)).toBe(true))
 
 	rerender({ variables: { first: 2 }, pause: true })
-	await settle()
+	await waitForAnsweredReads()
 	graph.refetch(['Tasks'])
 	const before = gate.reads.length
 	gate.release()
-	await settle()
+	await waitForAnsweredReads()
 
 	expect(gate.reads.slice(before)).toEqual([])
 	listed = rowsOf('Call the supplier', 'Send the quote', 'File the report')
@@ -694,7 +697,7 @@ test('leaves a refetch heard while paused to the resume when a next page lands i
 })
 
 test('reads nothing on resume when its list was not refetched while paused', async () => {
-	const gate = serveHeld(() => rowsOf('Call the supplier', 'Send the quote', 'Book the courier'))
+	const gate = serveTaskPagesByStatus(() => rowsOf('Call the supplier', 'Send the quote', 'Book the courier'))
 	const graph = createGraphClient({ onSessionExpired: vi.fn() })
 	const { result, rerender } = renderSwitchable({ variables: { first: 2 }, pause: false }, graph)
 	await waitFor(() => expect(result.current.hasNextPage).toBe(true))
@@ -702,17 +705,17 @@ test('reads nothing on resume when its list was not refetched while paused', asy
 	await waitFor(() => expect(result.current.rows).toHaveLength(3))
 
 	rerender({ variables: { first: 2 }, pause: true })
-	await settle()
+	await waitForAnsweredReads()
 	const before = gate.reads.length
 	rerender({ variables: { first: 2 }, pause: false })
-	await settle()
+	await waitForAnsweredReads()
 
 	expect(gate.reads.slice(before).filter((read) => read.after !== null)).toEqual([])
 })
 
 test('settles a burst of refetches on the newest list with one walk at a time', async () => {
 	let listed = rowsOf('Call the supplier', 'Send the quote', 'Book the courier', 'File the report')
-	const gate = serveHeld(() => listed)
+	const gate = serveTaskPagesByStatus(() => listed)
 	const graph = createGraphClient({ onSessionExpired: vi.fn() })
 	const { result } = renderSwitchable({ variables: { first: 2 } }, graph)
 	await waitFor(() => expect(result.current.hasNextPage).toBe(true))
@@ -724,8 +727,8 @@ test('settles a burst of refetches on the newest list with one walk at a time', 
 		listed = [...rowsOf(title), ...listed]
 		graph.refetch(['Tasks'])
 	}
-	await settle()
-	await settle()
+	await waitForAnsweredReads()
+	await waitForAnsweredReads()
 
 	expect(titles(result.current.rows)).toEqual(titles(listed))
 	expect(gate.reads.slice(before).filter((read) => read.after === 'renew').length).toBeLessThanOrEqual(2)
@@ -782,7 +785,7 @@ test('clears a failed reread once a later reread succeeds', async () => {
 
 test('lists fewer pages after a reread when work left the list', async () => {
 	let listed = rowsOf('Call the supplier', 'Send the quote', 'Book the courier')
-	serveHeld(() => listed)
+	serveTaskPagesByStatus(() => listed)
 	const graph = createGraphClient({ onSessionExpired: vi.fn() })
 	const { result } = renderSwitchable({ variables: { first: 2 } }, graph)
 	await waitFor(() => expect(result.current.hasNextPage).toBe(true))

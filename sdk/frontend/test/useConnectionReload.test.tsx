@@ -12,7 +12,7 @@ import type { GraphClient } from '../graph'
 import { HttpResponse, graphql, server } from '../testing'
 import { useConnection } from '../useConnection'
 import type { ConnectionResult } from '../useConnection'
-import { firstTitleIn, pageOf, rowsOf, settle, startOf, tasksQuery, titles } from './taskPages'
+import { firstTitleIn, pageOf, rowsOf, startOf, tasksQuery, titles, waitForAnsweredReads } from './taskPages'
 import type { TaskNode } from './taskPages'
 
 /** ConnectionFlags are the Load more and error flags the screen shows after a commit. */
@@ -234,7 +234,7 @@ async function serveRowsAndMoveBookToTopDuringReread(rowsBeforeMoving: TaskNode[
 	await waitFor(() => expect(firstTitleIn(result.current.data)).toBe('Book the courier'))
 	releaseInterruptedRead()
 	await waitFor(() => expect(taskServer.readCursors).toContain('call'))
-	await settle()
+	await waitForAnsweredReads()
 	expect(result.current.isError).toBe(false)
 	releaseNewerReread()
 	await waitFor(() => expect(titles(result.current.rows)).toEqual(titles(rowsAfterMoving)))
@@ -303,7 +303,7 @@ test('shows a changed first page row at once after loading more', async () => {
 	await renameTask(graph, 'call', 'Call the supplier back')
 
 	await waitFor(() => expect(titles(result.current.rows)[0]).toBe('Call the supplier back'))
-	await settle()
+	await waitForAnsweredReads()
 	expect(taskServer.readCursors).toEqual([null, null, 'send'])
 })
 
@@ -321,7 +321,7 @@ test('keeps the newest copy of a first page row while a reread drops it from the
 	graph.refetch(['Tasks'])
 	await waitFor(() => expect(firstTitleIn(result.current.data)).toBe('Send the quote'))
 	await waitFor(() => expect(taskServer.readCursors).toContain('book'))
-	await settle()
+	await waitForAnsweredReads()
 	releaseReread()
 
 	await waitFor(() => expect(titles(result.current.rows)).toEqual(titles(listedRows)))
@@ -344,7 +344,7 @@ test('keeps a first page row change that lands while the next page is in flight'
 	releaseNextPage()
 
 	await waitFor(() => expect(result.current.rows).toHaveLength(4))
-	await settle()
+	await waitForAnsweredReads()
 	expect(listsShowingOldTitleAfterNew(titlesPerCommit, 'Call the supplier', 'Call the supplier back')).toEqual([])
 })
 
@@ -429,7 +429,7 @@ test('leaves no row out when a new first row lands while the first next page is 
 	await waitFor(() => expect(firstTitleIn(result.current.data)).toBe('Approve the pricing'))
 	releaseNextPage()
 	await waitFor(() => expect(taskServer.readCursors).toContain('call'))
-	await settle()
+	await waitForAnsweredReads()
 	releaseReread()
 
 	await waitFor(() => expect(titles(result.current.rows)).toEqual(titles(rowsAfterAdding)))
@@ -504,7 +504,7 @@ test('keeps the newest copy of a row that leaves the first page while a reread r
 	await waitFor(() => expect(firstTitleIn(result.current.data)).toBe('Ask the bank'))
 	releaseInterruptedRead()
 	await waitFor(() => expect(taskServer.readCursors).toContain('approve'))
-	await settle()
+	await waitForAnsweredReads()
 	expect(result.current.isError).toBe(false)
 	releaseNewerReread()
 
@@ -536,13 +536,13 @@ test('leaves no row out when it resumes after a refetch heard while paused', asy
 		await serveRowsAndLoadTwoPages(rowsBeforeAdding)
 
 	rerender({ isPaused: true })
-	await settle()
+	await waitForAnsweredReads()
 	addRowAtTopAndRefetch()
 	const releaseReread = taskServer.holdReadAfter('call')
 	rerender({ isPaused: false })
 	await waitFor(() => expect(firstTitleIn(result.current.data)).toBe('Approve the pricing'))
 	await waitFor(() => expect(taskServer.readCursors).toContain('call'))
-	await settle()
+	await waitForAnsweredReads()
 	releaseReread()
 
 	await expectRowsAfterAddingWithNoRowLeftOut()
@@ -647,7 +647,7 @@ test('stops loading when the reload leaves no page to read', async () => {
 	releaseLoadMoreRead()
 
 	await waitFor(() => expect(titles(result.current.rows)).toEqual(titles(rowsAfterRemoving)))
-	await settle()
+	await waitForAnsweredReads()
 	expectNoRowLeftOut(titlesPerCommit, [threePagesOfRows, rowsAfterRemoving])
 	expect(result.current.isFetchingNextPage).toBe(false)
 	expect(result.current.hasNextPage).toBe(false)
@@ -687,7 +687,7 @@ test('leaves no row out when a reload interrupts the first Load more while the f
 	releaseLoadMoreRead()
 	await waitFor(() => expect(result.current.isFetchingNextPage).toBe(false))
 	releaseFirstPageRead()
-	await settle()
+	await waitForAnsweredReads()
 
 	const firstTwoPagesAfterMoving = rowsAfterMoving.slice(0, 4)
 	expect(titles(result.current.rows)).toEqual(titles(firstTwoPagesAfterMoving))
@@ -705,7 +705,7 @@ async function waitForLoadMoreToEnd(flagsPerCommit: ConnectionFlags[], commitCou
 		expect(flagsPerCommit.slice(commitCountBeforePress).some((flags) => flags.isFetchingNextPage)).toBe(true)
 		expect(flagsPerCommit.at(-1)?.isFetchingNextPage).toBe(false)
 	})
-	await settle()
+	await waitForAnsweredReads()
 }
 
 /**
@@ -772,7 +772,7 @@ test('shows a new first row when Load more is pressed during a reload, then read
 	await waitFor(() => expect(result.current.rows).toHaveLength(4))
 	releaseFirstPageRead()
 	await waitFor(() => expect(firstTitleIn(result.current.data)).toBe('Chase it'))
-	await settle()
+	await waitForAnsweredReads()
 
 	expect(titles(result.current.rows)).toEqual(titles(rowsAfterAdding).slice(0, 4))
 	const listsPastFirstPageWithoutChase = titlesPerCommit.filter(
@@ -782,7 +782,7 @@ test('shows a new first row when Load more is pressed during a reload, then read
 	const readCountBeforeNextPress = taskServer.readCursors.length
 	void result.current.fetchNextPage()
 	await waitFor(() => expect(titles(result.current.rows)).toEqual(titles(rowsAfterAdding)))
-	await settle()
+	await waitForAnsweredReads()
 	expect(taskServer.readCursors.slice(readCountBeforeNextPress)).toEqual(['book'])
 })
 
@@ -846,7 +846,7 @@ test('forgets a Load more pressed while a reload runs when that reload fails', a
 	await waitFor(() => expect(result.current.isFetchingNextPage).toBe(true))
 	releaseReadOfReread()
 	await waitFor(() => expect(flagsPerCommit.slice(commitCountBeforePress).some((flags) => flags.isError)).toBe(true))
-	await settle()
+	await waitForAnsweredReads()
 
 	expect(titleListsNotWholeRowList(titlesPerCommit.slice(commitCountBeforeReload), [rowsOfFirstTwoPages])).toEqual([])
 	const flagsSincePress = flagsPerCommit.slice(commitCountBeforePress)
@@ -871,7 +871,7 @@ test('reads the first page and the page after it on the first Load more', async 
 	void result.current.fetchNextPage()
 
 	await waitFor(() => expect(result.current.rows).toHaveLength(4))
-	await settle()
+	await waitForAnsweredReads()
 	expect(taskServer.readCursors.slice(readCountBeforePress)).toEqual([null, 'call'])
 	expect(titles(result.current.rows)).toEqual(titles(rowsAfterAdding).slice(0, 4))
 })
@@ -893,7 +893,7 @@ async function pressFirstLoadMoreAfterBookLeaves() {
 	const readCountBeforePress = taskServer.readCursors.length
 	void result.current.fetchNextPage()
 	await waitFor(() => expect(result.current.hasNextPage).toBe(false))
-	await settle()
+	await waitForAnsweredReads()
 	const setListedRows = (rows: TaskNode[]) => {
 		listedRows = rows
 	}
@@ -922,13 +922,13 @@ test('reads only the first page on a first Load more that finds no page past it,
 	const readCountBeforeSendLeaves = taskServer.readCursors.length
 	graph.refetch(['Tasks'])
 	await waitFor(() => expect(titles(result.current.rows)).toEqual(titles(rowsAfterRemovingSend)))
-	await settle()
+	await waitForAnsweredReads()
 	expect(taskServer.readCursors.slice(readCountBeforeSendLeaves)).toEqual([null, null])
 	setListedRows(rowsAfterAdding)
 	const readCountBeforeApproveArrives = taskServer.readCursors.length
 	graph.refetch(['Tasks'])
 	await waitFor(() => expect(firstTitleIn(result.current.data)).toBe('Approve the pricing'))
-	await settle()
+	await waitForAnsweredReads()
 	expect(titles(result.current.rows)).toEqual(titles(rowsAfterAdding).slice(0, 2))
 	expect(taskServer.readCursors.slice(readCountBeforeApproveArrives)).toEqual([null])
 })
@@ -944,7 +944,7 @@ test('shows the whole list when a reload adds a row above the single page a firs
 
 	graph.refetch(['Tasks'])
 	await waitFor(() => expect(titles(result.current.rows)).toEqual(titles(rowsAfterAdding)))
-	await settle()
+	await waitForAnsweredReads()
 
 	const flagsSinceApproveArrives = flagsPerCommit.slice(commitCountBeforeApproveArrives)
 	expect(flagsSinceApproveArrives).toEqual(flagsSinceApproveArrives.map(() => flagsOfWholeList))
@@ -964,7 +964,7 @@ test('keeps the rows and reports the failure when the first Load more cannot rea
 	void result.current.fetchNextPage()
 
 	await waitFor(() => expect(result.current.isError).toBe(true))
-	await settle()
+	await waitForAnsweredReads()
 	const titlesSincePress = titlesPerCommit.slice(commitCountBeforePress)
 	expect(titlesSincePress.filter((recordedTitles) => recordedTitles.length === 0)).toEqual([])
 	expect(titles(result.current.rows)).toEqual(titles(threePagesOfRows).slice(0, 2))
@@ -993,7 +993,7 @@ test('reads the second page once when a reload comes while the first Load more r
 
 	const firstTwoPagesAfterMoving = rowsAfterMoving.slice(0, 4)
 	await waitFor(() => expect(titles(result.current.rows)).toEqual(titles(firstTwoPagesAfterMoving)))
-	await settle()
+	await waitForAnsweredReads()
 	expect(taskServer.readCursors.filter((cursor) => cursor === 'call')).toHaveLength(1)
 	expectNoRowLeftOut(titlesPerCommit, [threePagesOfRows, firstTwoPagesAfterMoving])
 })
@@ -1007,7 +1007,7 @@ test('spins a first Load more that waits for the resume after a refetch heard wh
 	const { result, rerender, titlesPerCommit, flagsPerCommit } = renderAndRecordTitlesAndFlags(graph)
 	await waitFor(() => expect(result.current.hasNextPage).toBe(true))
 	rerender({ isPaused: true })
-	await settle()
+	await waitForAnsweredReads()
 	listedRows = rowsAfterAdding
 	graph.refetch(['Tasks'])
 	const commitCountBeforePress = flagsPerCommit.length
@@ -1064,10 +1064,10 @@ test('shows the newest reading on a first Load more pressed while two refetches 
 	void result.current.fetchNextPage()
 	releaseOlderQueryAnswer()
 	await waitFor(() => expect(result.current.rows).toHaveLength(4))
-	await settle()
+	await waitForAnsweredReads()
 	releaseNewerQueryAnswer()
 	await waitFor(() => expect(firstTitleIn(result.current.data)).toBe('Ask the bank'))
-	await settle()
+	await waitForAnsweredReads()
 
 	const firstTwoPagesWithAsk = rowsWithAskWithoutBook.slice(0, 4)
 	expect(titles(result.current.rows)).toEqual(titles(firstTwoPagesWithAsk))
@@ -1084,14 +1084,14 @@ test('hides Load more at once when the first Load more finds the whole list whil
 
 	void result.current.fetchNextPage()
 	await waitFor(() => expect(taskServer.readCursors).toHaveLength(4))
-	await settle()
+	await waitForAnsweredReads()
 
 	expect(flagsPerCommit.at(-1)).toEqual(flagsOfWholeList)
 	const commitIndexOfWholeList = flagsPerCommit.length - 1
 	releaseOlderQueryAnswer()
-	await settle()
+	await waitForAnsweredReads()
 	releaseNewerQueryAnswer()
-	await settle()
+	await waitForAnsweredReads()
 	const flagsSinceWholeList = flagsPerCommit.slice(commitIndexOfWholeList)
 	const titlesSinceWholeList = titlesPerCommit.slice(commitIndexOfWholeList)
 	expect(flagsSinceWholeList).toEqual(flagsSinceWholeList.map(() => flagsOfWholeList))
@@ -1115,13 +1115,13 @@ test('shows the newest reading when a reread runs while an older refetch waits f
 	graph.refetch(['Tasks'])
 
 	releaseInterruptedReread()
-	await settle()
+	await waitForAnsweredReads()
 	releaseOlderQueryAnswer()
-	await settle()
+	await waitForAnsweredReads()
 	releaseNewerQueryAnswer()
 	releaseNewerReread()
 	await waitFor(() => expect(taskServer.readCursors.filter((cursor) => cursor !== null)).toHaveLength(3))
-	await settle()
+	await waitForAnsweredReads()
 
 	const firstTwoPagesWithAsk = rowsWithAskWithoutBook.slice(0, 4)
 	expect(titles(result.current.rows)).toEqual(titles(firstTwoPagesWithAsk))
