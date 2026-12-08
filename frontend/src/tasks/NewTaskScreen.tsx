@@ -4,8 +4,8 @@ import {
 	Button,
 	InputControl,
 	PageScreen,
+	RequiredField,
 	Text,
-	ValidatedInputControl,
 	__,
 	sprintf,
 	useGraph,
@@ -19,7 +19,7 @@ import { useId, useState } from 'react'
 
 import { contactNameQuery, contactsQuery } from '../contacts/operations'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
-import { isValidDate, timeInput, titleRejectionMessage } from './format'
+import { timeInput, titleRejectionMessage } from './format'
 import { createTaskMutation } from './operations'
 import { PrioritySelect } from './PrioritySelect'
 import { TaskBreadcrumbs } from './TaskScreen'
@@ -84,7 +84,6 @@ export function NewTaskScreen({
 	const { contact, setContact, isContactLoading } = usePickedContact(contactId)
 	const [{ fetching: isCreating }, runCreate] = useGraphMutation(createTaskMutation)
 	const rejectedTitle = useRejectedField(title)
-	const { ref: titleFieldRef, validity: titleValidity } = rejectedTitle
 	const createTask = async () => {
 		const createResult = await runCreate({
 			input: {
@@ -114,7 +113,7 @@ export function NewTaskScreen({
 					type="submit"
 					form={formId}
 					size="compact"
-					disabled={title.trim() === '' || !isValidDate(dueOn) || isCreating || isContactLoading}
+					disabled={isCreating || isContactLoading}
 					loading={isCreating}
 				>
 					{__('Create task', 'alphone')}
@@ -129,17 +128,18 @@ export function NewTaskScreen({
 					void createTask()
 				}}
 			>
-				<ValidatedInputControl
-					ref={titleFieldRef}
+				<RequiredField
 					label={__('Title', 'alphone')}
 					value={title}
-					customValidity={titleValidity}
+					rejectedField={rejectedTitle}
+					missingValueMessage={__('A task needs a title.', 'alphone')}
 					onChange={(event) => setTitle(event.target.value)}
 				/>
-				<InputControl
+				<RequiredField
 					label={__('Due date', 'alphone')}
 					type="date"
 					value={dueOn}
+					missingValueMessage={__('A task needs a due date.', 'alphone')}
 					onChange={(event) => setDueOn(event.target.value)}
 				/>
 				<InputControl

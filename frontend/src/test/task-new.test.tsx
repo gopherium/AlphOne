@@ -112,13 +112,13 @@ test('offers the new task form from the day list', async () => {
 test('starts the form on the day being viewed', async () => {
 	renderAt('/tasks/new?date=2026-08-10')
 
-	expect(await screen.findByLabelText('Due date')).toHaveValue('2026-08-10')
+	expect(await screen.findByLabelText('Due date (Required)')).toHaveValue('2026-08-10')
 })
 
 test('starts the form on today when no day is given', async () => {
 	renderAt('/tasks/new')
 
-	expect(await screen.findByLabelText('Due date')).toHaveValue(today)
+	expect(await screen.findByLabelText('Due date (Required)')).toHaveValue(today)
 })
 
 test('leads the breadcrumb back to the day being viewed', async () => {
@@ -142,17 +142,17 @@ test('sets Create task last in the page header, compact, naming the form of the 
 	expect(pageHeader).not.toBeNull()
 	expect(within(pageHeader).getAllByRole('button').at(-1)).toBe(createButton)
 	expect([...createButton.classList]).toEqual(expect.arrayContaining(compactClasses()))
-	const taskForm = screen.getByLabelText('Title').closest('form') as HTMLFormElement
+	const taskForm = screen.getByLabelText('Title (Required)').closest('form') as HTMLFormElement
 	expect(createButton).toHaveAttribute('type', 'submit')
 	expect(createButton).toHaveAttribute('form', taskForm.id)
-	for (const label of ['Due date', 'Time', 'Priority', 'Link a contact']) {
+	for (const label of ['Due date (Required)', 'Time', 'Priority', 'Link a contact']) {
 		expect(taskForm).toContainElement(screen.getByLabelText(label))
 	}
 })
 
 test('creates a task and opens its detail', async () => {
 	renderAt('/tasks/new')
-	await userEvent.type(await screen.findByLabelText('Title'), 'Order more boxes')
+	await userEvent.type(await screen.findByLabelText('Title (Required)'), 'Order more boxes')
 
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
 
@@ -166,9 +166,9 @@ test('creates a task and opens its detail', async () => {
 
 test('creates a task on a day chosen in the form', async () => {
 	renderAt('/tasks/new')
-	await userEvent.type(await screen.findByLabelText('Title'), 'Order more boxes')
+	await userEvent.type(await screen.findByLabelText('Title (Required)'), 'Order more boxes')
 
-	const due = screen.getByLabelText('Due date')
+	const due = screen.getByLabelText('Due date (Required)')
 	await userEvent.clear(due)
 	await userEvent.type(due, '2026-09-01')
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
@@ -183,13 +183,15 @@ test('starts the Time field empty, next to the due date', async () => {
 	const time = await screen.findByLabelText('Time')
 	expect(time).toHaveValue('')
 	expect(time).toHaveAttribute('type', 'time')
-	expect(screen.getByLabelText('Due date').compareDocumentPosition(time) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+	expect(
+		screen.getByLabelText('Due date (Required)').compareDocumentPosition(time) & Node.DOCUMENT_POSITION_FOLLOWING,
+	).toBeTruthy()
 	expect(time.compareDocumentPosition(screen.getByLabelText('Priority')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
 
 test('creates a task at the time chosen in the form', async () => {
 	renderAt('/tasks/new')
-	await userEvent.type(await screen.findByLabelText('Title'), 'Order more boxes')
+	await userEvent.type(await screen.findByLabelText('Title (Required)'), 'Order more boxes')
 
 	await userEvent.type(screen.getByLabelText('Time'), '09:30')
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
@@ -200,7 +202,7 @@ test('creates a task at the time chosen in the form', async () => {
 
 test('creates a task with no time when the Time field stays empty', async () => {
 	renderAt('/tasks/new')
-	await userEvent.type(await screen.findByLabelText('Title'), 'Order more boxes')
+	await userEvent.type(await screen.findByLabelText('Title (Required)'), 'Order more boxes')
 
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
 
@@ -210,7 +212,7 @@ test('creates a task with no time when the Time field stays empty', async () => 
 
 test('creates a task with no time once the reader empties the Time field', async () => {
 	renderAt('/tasks/new')
-	await userEvent.type(await screen.findByLabelText('Title'), 'Order more boxes')
+	await userEvent.type(await screen.findByLabelText('Title (Required)'), 'Order more boxes')
 	const time = screen.getByLabelText('Time')
 	await userEvent.type(time, '09:30')
 
@@ -223,7 +225,7 @@ test('creates a task with no time once the reader empties the Time field', async
 
 test('creates a task with a raised priority', async () => {
 	renderAt('/tasks/new')
-	await userEvent.type(await screen.findByLabelText('Title'), 'Order more boxes')
+	await userEvent.type(await screen.findByLabelText('Title (Required)'), 'Order more boxes')
 
 	await userEvent.click(screen.getByLabelText('Priority'))
 	await userEvent.click(await screen.findByRole('option', { name: 'High' }))
@@ -235,7 +237,7 @@ test('creates a task with a raised priority', async () => {
 
 test('links the new task to a contact found by search', async () => {
 	renderAt('/tasks/new')
-	await userEvent.type(await screen.findByLabelText('Title'), 'Call her back')
+	await userEvent.type(await screen.findByLabelText('Title (Required)'), 'Call her back')
 
 	await userEvent.type(screen.getByLabelText('Link a contact'), 'maria')
 	await userEvent.click(await screen.findByRole('button', { name: 'Maria Perez' }))
@@ -266,7 +268,7 @@ function namingContact(answer: { id: string; name: string } | null) {
 test('links the new task to the contact the address names', async () => {
 	const asked = namingContact({ id: contactID, name: 'Maria Perez' })
 	renderAt(`/tasks/new?contactId=${contactID}`)
-	await userEvent.type(await screen.findByLabelText('Title'), 'Call her back')
+	await userEvent.type(await screen.findByLabelText('Title (Required)'), 'Call her back')
 
 	expect(await screen.findByRole('button', { name: 'Remove Maria Perez' })).toBeInTheDocument()
 	expect(screen.queryByLabelText('Link a contact')).not.toBeInTheDocument()
@@ -281,7 +283,7 @@ test('keeps Create task off until the contact the address names is found', async
 	server.use(graphql.query('ContactName', () => new Promise(() => {})))
 	renderAt(`/tasks/new?contactId=${contactID}`)
 
-	await userEvent.type(await screen.findByLabelText('Title'), 'Call her back')
+	await userEvent.type(await screen.findByLabelText('Title (Required)'), 'Call her back')
 
 	expect(screen.getByRole('button', { name: 'Create task' })).toHaveAttribute('aria-disabled', 'true')
 })
@@ -289,7 +291,7 @@ test('keeps Create task off until the contact the address names is found', async
 test('lets the reader drop the contact the address names and pick another', async () => {
 	namingContact({ id: '0198c000-0000-7000-8000-000000000303', name: 'Ana Lopez' })
 	renderAt('/tasks/new?contactId=0198c000-0000-7000-8000-000000000303')
-	await userEvent.type(await screen.findByLabelText('Title'), 'Call her back')
+	await userEvent.type(await screen.findByLabelText('Title (Required)'), 'Call her back')
 
 	await userEvent.click(await screen.findByRole('button', { name: 'Remove Ana Lopez' }))
 	await userEvent.type(screen.getByLabelText('Link a contact'), 'maria')
@@ -333,7 +335,7 @@ test('keeps in the new task address only a day and a contact written as text', (
 
 test('drops a linked contact before creating', async () => {
 	renderAt('/tasks/new')
-	await userEvent.type(await screen.findByLabelText('Title'), 'Call her back')
+	await userEvent.type(await screen.findByLabelText('Title (Required)'), 'Call her back')
 	await userEvent.type(screen.getByLabelText('Link a contact'), 'maria')
 	await userEvent.click(await screen.findByRole('button', { name: 'Maria Perez' }))
 
@@ -368,28 +370,49 @@ test('says when a contact search finds nobody', async () => {
 	expect(await screen.findByText('No contacts found.')).toBeInTheDocument()
 })
 
-test('refuses to create a task without a title', async () => {
+test('leaves Create task on before a title is typed', async () => {
 	renderAt('/tasks/new')
 
-	expect(await screen.findByRole('button', { name: 'Create task' })).toHaveAttribute(
-		'aria-disabled',
-		'true',
-	)
+	expect(await screen.findByRole('button', { name: 'Create task' })).not.toHaveAttribute('aria-disabled', 'true')
 })
 
-test('keeps Create task off while the due date is empty', async () => {
+test('marks Title and Due date as required in their labels', async () => {
 	renderAt('/tasks/new')
-	await userEvent.type(await screen.findByLabelText('Title'), 'Order more boxes')
 
-	await userEvent.clear(screen.getByLabelText('Due date'))
+	expect(await screen.findByLabelText('Title (Required)')).toBeRequired()
+	expect(screen.getByLabelText('Due date (Required)')).toBeRequired()
+})
 
-	expect(screen.getByRole('button', { name: 'Create task' })).toHaveAttribute('aria-disabled', 'true')
+test('shows the words under an empty Title once Create task is pressed, and sends nothing', async () => {
+	renderAt('/tasks/new')
+	const titleField = await screen.findByLabelText('Title (Required)')
+	expect(titleField).toHaveAccessibleDescription('')
+
+	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
+
+	await waitFor(() => expect(titleField).toHaveAccessibleDescription('A task needs a title.'))
+	expect(titleField).toHaveFocus()
+	expect(screen.getByLabelText('Due date (Required)')).toHaveAccessibleDescription('')
+	expect(created).toEqual([])
+})
+
+test('shows the words under an empty Due date once Create task is pressed, and sends nothing', async () => {
+	renderAt('/tasks/new')
+	await userEvent.type(await screen.findByLabelText('Title (Required)'), 'Order more boxes')
+	const dueDateField = screen.getByLabelText('Due date (Required)')
+
+	await userEvent.clear(dueDateField)
+	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
+
+	await waitFor(() => expect(dueDateField).toHaveAccessibleDescription('A task needs a due date.'))
+	expect(dueDateField).toHaveFocus()
+	expect(created).toEqual([])
 })
 
 test('shows under Title what the server says about it, with the focus there, until the reader edits it', async () => {
 	server.use(graphql.mutation('CreateTask', () => HttpResponse.json(emptyTitleAnswer)))
 	renderAt('/tasks/new')
-	const title = await screen.findByLabelText('Title')
+	const title = await screen.findByLabelText('Title (Required)')
 
 	await userEvent.type(title, 'X')
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
@@ -408,7 +431,7 @@ test('shows under Title what the server says about it, with the focus there, unt
 test('says aloud what the server said about the title as the focus moves there', async () => {
 	server.use(graphql.mutation('CreateTask', () => HttpResponse.json(emptyTitleAnswer)))
 	renderAt('/tasks/new')
-	const title = await screen.findByLabelText('Title')
+	const title = await screen.findByLabelText('Title (Required)')
 
 	await userEvent.type(title, 'X')
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
@@ -425,7 +448,7 @@ test('says in a toast that the task could not be created when the failure is abo
 		),
 	)
 	renderAt('/tasks/new')
-	const title = await screen.findByLabelText('Title')
+	const title = await screen.findByLabelText('Title (Required)')
 
 	await userEvent.type(title, 'X')
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
@@ -448,7 +471,7 @@ test('says in a toast what the server says about anything but the title', async 
 		),
 	)
 	renderAt('/tasks/new')
-	const title = await screen.findByLabelText('Title')
+	const title = await screen.findByLabelText('Title (Required)')
 
 	await userEvent.type(title, 'X')
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
@@ -471,7 +494,7 @@ test('says in a toast what the server said about a title the reader has changed 
 		}),
 	)
 	renderAt('/tasks/new')
-	const title = await screen.findByLabelText('Title')
+	const title = await screen.findByLabelText('Title (Required)')
 	await userEvent.type(title, 'X')
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
 
@@ -495,7 +518,7 @@ test('drops the session when creation is unauthorized', async () => {
 	)
 	const client = renderAt('/tasks/new')
 
-	await userEvent.type(await screen.findByLabelText('Title'), 'X')
+	await userEvent.type(await screen.findByLabelText('Title (Required)'), 'X')
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
 
 	await waitFor(() => expect(client.getQueryData(sessionQueryKey)).toBeNull())
