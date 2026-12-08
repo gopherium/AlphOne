@@ -6,6 +6,7 @@ import {
 	adminSession,
 	badgeClasses,
 	buttonClasses,
+	buttonLinkClasses,
 	graphql,
 	http,
 	server,
@@ -25,7 +26,7 @@ import { configureAppChannelNames } from '../contacts/channel'
 import { plugins } from '../plugins'
 import { createAppRouter } from '../router'
 
-export { badgeClasses, buttonClasses }
+export { badgeClasses, buttonClasses, buttonLinkClasses }
 
 configureAuthTransport(graphAuthTransport)
 configureAppChannelNames()

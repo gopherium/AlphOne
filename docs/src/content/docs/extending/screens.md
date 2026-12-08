@@ -117,7 +117,7 @@ title is the page's only second level heading. `PageScreen` with
 page moves one level down with it.
 
 ```tsx
-import { Button, PageScreen } from '@alphone/frontend-sdk'
+import { ButtonLink, PageScreen } from '@alphone/frontend-sdk'
 import { Link } from '@tanstack/react-router'
 
 export function InvoicesScreen() {
@@ -127,13 +127,13 @@ export function InvoicesScreen() {
 			headingLevel={2}
 			subtitle="Everything billed this month"
 			actions={
-				<Button
+				<ButtonLink
 					variant="solid"
 					size="compact"
 					render={<Link to="/invoices/new" />}
 				>
 					New invoice
-				</Button>
+				</ButtonLink>
 			}
 		>
 			<InvoiceRows />
@@ -141,6 +141,12 @@ export function InvoicesScreen() {
 	)
 }
 ```
+
+Pick the control by what it does. A `ButtonLink` opens another page, so
+it is the one for a link that should look like a button, as here. A
+`Link` alone is for a link in running text or a breadcrumb. A `Button`
+acts on the page, such as saving a form or opening a file picker, and
+renders a `<button>`.
 
 `subtitle` and `actions` are optional. The page spans the full canvas
 width, so a screen with one action and a screen with four still line up.

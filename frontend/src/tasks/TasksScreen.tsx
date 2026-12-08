@@ -2,8 +2,8 @@
 
 import {
 	Button,
+	ButtonLink,
 	Collapsible,
-	IconButton,
 	ListEmpty,
 	LoadingScreen,
 	LoadMore,
@@ -64,9 +64,9 @@ export function TasksScreen({ date, today }: { date: string; today: string }) {
 			actions={
 				<>
 					<DayNavigation date={date} today={today} />
-					<Button variant="solid" size="compact" render={<Link to="/tasks/new" search={{ date }} />}>
+					<ButtonLink variant="solid" size="compact" render={<Link to="/tasks/new" search={{ date }} />}>
 						{__('New task', 'alphone')}
-					</Button>
+					</ButtonLink>
 				</>
 			}
 		>
@@ -84,35 +84,34 @@ export function TasksScreen({ date, today }: { date: string; today: string }) {
 function DayNavigation({ date, today }: { date: string; today: string }) {
 	return (
 		<Stack direction="row" gap="xs" align="center">
-			<IconButton
-				icon={chevronLeft}
-				label={__('Previous day', 'alphone')}
+			<ButtonLink
 				variant="minimal"
 				tone="neutral"
 				size="compact"
-				nativeButton={false}
+				aria-label={__('Previous day', 'alphone')}
 				render={<Link to="/tasks" search={{ date: shiftDate(date, -1) }} />}
-			/>
+			>
+				<ButtonLink.Icon icon={chevronLeft} />
+			</ButtonLink>
 			{date === today ? null : (
-				<Button
+				<ButtonLink
 					variant="minimal"
 					tone="neutral"
 					size="compact"
-					nativeButton={false}
 					render={<Link to="/tasks" search={{ date: today }} />}
 				>
 					{__('Today', 'alphone')}
-				</Button>
+				</ButtonLink>
 			)}
-			<IconButton
-				icon={chevronRight}
-				label={__('Next day', 'alphone')}
+			<ButtonLink
 				variant="minimal"
 				tone="neutral"
 				size="compact"
-				nativeButton={false}
+				aria-label={__('Next day', 'alphone')}
 				render={<Link to="/tasks" search={{ date: shiftDate(date, 1) }} />}
-			/>
+			>
+				<ButtonLink.Icon icon={chevronRight} />
+			</ButtonLink>
 		</Stack>
 	)
 }

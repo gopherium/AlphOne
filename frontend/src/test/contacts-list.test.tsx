@@ -14,7 +14,7 @@ import { configureAppErrorText } from '../i18n/errors'
 import { startAppLocale } from '../i18n/start'
 import { createAppRouter } from '../router'
 import { gate } from './gate'
-import { badgeClasses, busyClasses, buttonClasses, renderAt, renderLimitedAt, signalsOf } from './render'
+import { badgeClasses, busyClasses, buttonClasses, buttonLinkClasses, renderAt, renderLimitedAt, signalsOf } from './render'
 
 /** identity is one way a contact is reached, as the contact page answers it. */
 interface identity {
@@ -323,7 +323,7 @@ test('draws Add Contact as a compact button, as a WordPress page header does', a
 	renderAt('/contacts')
 
 	const add = await screen.findByRole('link', { name: 'Add Contact' })
-	expect([...add.classList]).toEqual(buttonClasses('solid', 'compact'))
+	expect([...add.classList]).toEqual(buttonLinkClasses('solid', 'compact'))
 	expect(add).toHaveAttribute('href', '/contacts/new')
 })
 

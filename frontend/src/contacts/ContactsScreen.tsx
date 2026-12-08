@@ -2,6 +2,7 @@
 
 import {
 	Button,
+	ButtonLink,
 	ErrorNotice,
 	ListEmpty,
 	ListNoResults,
@@ -162,9 +163,9 @@ export function ContactsScreen() {
 			headingLevel={2}
 			subtitle={__('Manage the people you work with and how to reach them.', 'alphone')}
 			actions={
-				<Button variant="solid" size="compact" render={<Link to="/contacts/new" />}>
+				<ButtonLink variant="solid" size="compact" render={<Link to="/contacts/new" />}>
 					{__('Add Contact', 'alphone')}
-				</Button>
+				</ButtonLink>
 			}
 			list
 			listLabel={__('Contacts', 'alphone')}

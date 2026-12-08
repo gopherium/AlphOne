@@ -17,7 +17,7 @@ import { createAppRouter } from '../router'
 import { RevokeDialog } from '../users/TokenModals'
 import type { ApiToken } from '../users/tokenFields'
 import { gate } from './gate'
-import { buttonClasses, renderAt } from './render'
+import { buttonClasses, buttonLinkClasses, renderAt } from './render'
 
 /** token is one token as the listing answers it. */
 interface token {
@@ -381,7 +381,7 @@ test('draws Add Token as a compact button, as a WordPress page header does', asy
 	renderAt('/users/tokens')
 
 	const add = await screen.findByRole('link', { name: 'Add Token' })
-	expect([...add.classList]).toEqual(buttonClasses('solid', 'compact'))
+	expect([...add.classList]).toEqual(buttonLinkClasses('solid', 'compact'))
 })
 
 test('names the list region as the tab names the tokens', async () => {

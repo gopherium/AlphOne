@@ -9,7 +9,7 @@ import { beforeEach, expect, test } from 'vitest'
 
 import { sessionQueryKey } from '@gopherium/react-auth'
 import { configureAppErrorText } from '../i18n/errors'
-import { busyClasses, buttonClasses, compactClasses, liveStream, renderAt } from './render'
+import { busyClasses, buttonClasses, buttonLinkClasses, compactClasses, liveStream, renderAt } from './render'
 import {
 	addedID,
 	addedToast,
@@ -98,10 +98,19 @@ test('draws every header button compact, as a WordPress page header does', async
 	renderAt(`/tasks?date=${tomorrow}`)
 
 	const add = await screen.findByRole('link', { name: 'New task' })
-	expect([...add.classList]).toEqual(buttonClasses('solid', 'compact'))
+	expect([...add.classList]).toEqual(buttonLinkClasses('solid', 'compact'))
 	for (const name of ['Previous day', 'Today', 'Next day']) {
-		expect([...screen.getByRole('button', { name }).classList]).toEqual(expect.arrayContaining(compactClasses()))
+		expect([...screen.getByRole('link', { name }).classList]).toEqual(expect.arrayContaining(compactClasses()))
 	}
+})
+
+test('opens the day navigation as links, since each one opens another address', async () => {
+	renderAt(`/tasks?date=${tomorrow}`)
+
+	await screen.findByRole('heading', { name: 'Tasks' })
+	expect(screen.getByRole('link', { name: 'Previous day' })).toHaveAttribute('href', `/tasks?date=${today}`)
+	expect(screen.getByRole('link', { name: 'Next day' })).toHaveAttribute('href', `/tasks?date=${localDate(2)}`)
+	expect(screen.queryByRole('button', { name: 'Previous day' })).not.toBeInTheDocument()
 })
 
 test('asks the backend for today', async () => {
@@ -388,9 +397,9 @@ test('names the day a task was added for, keeps it out of the day shown and open
 	servePerDay()
 	renderAt('/tasks')
 	await screen.findByText('Call the supplier')
-	await userEvent.click(screen.getByRole('button', { name: 'Next day' }))
+	await userEvent.click(screen.getByRole('link', { name: 'Next day' }))
 	await screen.findByText('Nothing due today')
-	await userEvent.click(await screen.findByRole('button', { name: 'Today' }))
+	await userEvent.click(await screen.findByRole('link', { name: 'Today' }))
 	await screen.findByText('Call the supplier')
 
 	await userEvent.type(screen.getByRole('textbox', { name: 'Task title' }), 'Order more boxes')
@@ -405,7 +414,7 @@ test('names the day a task was added for, keeps it out of the day shown and open
 	await userEvent.click(screen.getByRole('button', { name: 'View' }))
 
 	expect(await screen.findByRole('listitem', { name: 'Order more boxes' })).toBeInTheDocument()
-	expect(screen.getByRole('button', { name: 'Today' })).toBeInTheDocument()
+	expect(screen.getByRole('link', { name: 'Today' })).toBeInTheDocument()
 })
 
 test('returns focus to the task title after an add', async () => {
@@ -468,7 +477,7 @@ test('names the day of an add that lands after the day shown changed', async () 
 
 	await userEvent.type(screen.getByRole('textbox', { name: 'Task title' }), 'Order more boxes')
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
-	await userEvent.click(screen.getByRole('button', { name: 'Next day' }))
+	await userEvent.click(screen.getByRole('link', { name: 'Next day' }))
 	await screen.findByText('Nothing due today')
 	release?.()
 
@@ -498,7 +507,7 @@ test('moves the quick add due date along with the day shown and keeps a typed ti
 	await userEvent.type(screen.getByRole('textbox', { name: 'Task title' }), 'Order more boxes')
 	await pickDue(localDate(3))
 
-	await userEvent.click(screen.getByRole('button', { name: 'Next day' }))
+	await userEvent.click(screen.getByRole('link', { name: 'Next day' }))
 
 	await waitFor(() => expect(screen.getByLabelText('Due date')).toHaveValue(tomorrow))
 	expect(screen.getByRole('textbox', { name: 'Task title' })).toHaveValue('Order more boxes')
@@ -955,11 +964,11 @@ test('walks to the next and previous day', async () => {
 	renderAt(`/tasks?date=${tomorrow}`)
 	await screen.findByText(`Work due ${tomorrow}`)
 
-	await userEvent.click(screen.getByRole('button', { name: 'Next day' }))
+	await userEvent.click(screen.getByRole('link', { name: 'Next day' }))
 
 	expect(await screen.findByText(`Work due ${localDate(2)}`)).toBeInTheDocument()
 
-	await userEvent.click(screen.getByRole('button', { name: 'Previous day' }))
+	await userEvent.click(screen.getByRole('link', { name: 'Previous day' }))
 
 	expect(await screen.findByText(`Work due ${tomorrow}`)).toBeInTheDocument()
 })
@@ -968,14 +977,14 @@ test('offers a way back to today only when looking at another day', async () => 
 	renderAt('/tasks')
 	await screen.findByText('Call the supplier')
 
-	expect(screen.queryByRole('button', { name: 'Today' })).not.toBeInTheDocument()
+	expect(screen.queryByRole('link', { name: 'Today' })).not.toBeInTheDocument()
 
-	await userEvent.click(screen.getByRole('button', { name: 'Next day' }))
+	await userEvent.click(screen.getByRole('link', { name: 'Next day' }))
 	await waitFor(() => expect(listedDates).toContain(tomorrow))
-	await userEvent.click(await screen.findByRole('button', { name: 'Today' }))
+	await userEvent.click(await screen.findByRole('link', { name: 'Today' }))
 
 	await waitFor(() =>
-		expect(screen.queryByRole('button', { name: 'Today' })).not.toBeInTheDocument(),
+		expect(screen.queryByRole('link', { name: 'Today' })).not.toBeInTheDocument(),
 	)
 })
 

@@ -2,6 +2,7 @@
 
 import {
 	Button,
+	ButtonLink,
 	ErrorNotice,
 	ListEmpty,
 	ListNoResults,
@@ -103,9 +104,9 @@ export function TokensScreen() {
 			headingLevel={2}
 			subtitle={__('Manage the tokens your programs sign in with.', 'alphone')}
 			actions={
-				<Button variant="solid" size="compact" render={<Link to="/users/tokens/new" />}>
+				<ButtonLink variant="solid" size="compact" render={<Link to="/users/tokens/new" />}>
 					{__('Add Token', 'alphone')}
-				</Button>
+				</ButtonLink>
 			}
 			tabs={heading.tabs}
 			list
