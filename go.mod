@@ -39,7 +39,7 @@ require (
 	github.com/vektah/gqlparser/v2 v2.5.64
 	github.com/vikstrous/dataloadgen v0.0.10
 	github.com/xuri/excelize/v2 v2.11.1
-	gocloud.dev v0.49.0
+	gocloud.dev v0.50.0
 	golang.org/x/net v0.63.0
 	golang.org/x/text v0.44.0
 )
