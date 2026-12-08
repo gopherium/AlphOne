@@ -10,15 +10,15 @@
 		"dev": "pnpm --filter @alphone/frontend dev"
 	},
 	"devDependencies": {
-		"@graphql-codegen/cli": "^7.4.6",
-		"@graphql-codegen/client-preset": "^6.2.3",
-		"@playwright/test": "1.65.1",
-		"eslint": "^10.15.0",
-		"eslint-plugin-jsdoc": "^65.5.4",
+		"@graphql-codegen/cli": "^8.0.0",
+		"@graphql-codegen/client-preset": "^7.0.0",
+		"@playwright/test": "1.65.2",
+		"eslint": "^10.16.0",
+		"eslint-plugin-jsdoc": "^65.6.3",
 		"eslint-plugin-sonarjs": "^4.2.3",
 		"eslint-plugin-tsdoc": "^0.5.4",
-		"knip": "^6.48.0",
-		"oxlint": "^1.95.0",
+		"knip": "^6.49.0",
+		"oxlint": "^1.96.0",
 		"typescript-eslint": "^8.74.0"
 	}
 }
