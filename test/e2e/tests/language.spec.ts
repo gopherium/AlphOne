@@ -27,6 +27,7 @@ test('reads the interface in the language the reader chose', async ({ page, brow
 
 	const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
 	const theirs = await context.newPage()
+	await theirs.setViewportSize({ width: 1280, height: 900 })
 	await theirs.goto('/')
 	await theirs.getByLabel('Email').fill(reader.email)
 	await theirs.getByLabel('Password').fill(reader.password)
@@ -43,6 +44,11 @@ test('reads the interface in the language the reader chose', async ({ page, brow
 
 	await expect(theirs.getByRole('heading', { level: 2, name: 'Idioma' })).toBeVisible()
 	await expect(theirs.getByRole('button', { name: 'Guardar' })).toBeVisible()
+	const languageSelect = await theirs.getByRole('combobox', { name: 'Idioma' }).boundingBox()
+	const saveButton = await theirs.getByRole('button', { name: 'Guardar' }).boundingBox()
+	expect(languageSelect).not.toBeNull()
+	expect(saveButton).not.toBeNull()
+	expect(saveButton!.width).toBeLessThan(languageSelect!.width)
 	await expect(theirs.getByRole('region', { name: 'Navegación' })).toBeVisible()
 
 	await expect(page.getByRole('region', { name: 'Navigation' })).toBeVisible()

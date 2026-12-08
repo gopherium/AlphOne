@@ -20,7 +20,7 @@ import { setLocaleMutation, supportedLocalesQuery } from './localeOperations'
 
 /**
  * Names a locale in its own language, so a reader finds their entry whatever language the screen speaks.
- * @param locale The locale code, such as es-ES.
+ * @param locale - The locale code, such as es-ES.
  * @returns The capitalised language name, such as Español (España).
  */
 function languageName(locale: string): string {
