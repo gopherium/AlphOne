@@ -355,7 +355,7 @@ test('shows an empty state with a solid add button when no contacts exist', asyn
 
 	const empty = await emptyTitled('No contacts yet')
 	const add = within(empty).getByRole('link', { name: 'Add Contact' })
-	expect([...add.classList]).toEqual(buttonClasses('solid'))
+	expect([...add.classList]).toEqual(buttonLinkClasses('solid'))
 	expect(add).toHaveAttribute('href', '/contacts/new')
 	expect(empty.querySelector('svg path')?.getAttribute('d')).toBe(drawingOf(people))
 })

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
-	Button,
 	ButtonLink,
 	ErrorNotice,
 	ListEmpty,
@@ -48,7 +47,11 @@ function TokensEmpty({ narrowed }: { narrowed: boolean }) {
 		<ListEmpty
 			icon={key}
 			title={__('No API tokens yet', 'alphone')}
-			actions={<Button render={<Link to="/users/tokens/new" />}>{__('Add Token', 'alphone')}</Button>}
+			actions={
+				<ButtonLink variant="solid" render={<Link to="/users/tokens/new" />}>
+					{__('Add Token', 'alphone')}
+				</ButtonLink>
+			}
 		/>
 	)
 }

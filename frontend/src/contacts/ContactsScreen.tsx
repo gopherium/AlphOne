@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
-	Button,
 	ButtonLink,
 	ErrorNotice,
 	ListEmpty,
@@ -48,7 +47,11 @@ function ContactsEmpty({ narrowed }: { narrowed: boolean }) {
 		<ListEmpty
 			icon={people}
 			title={__('No contacts yet', 'alphone')}
-			actions={<Button render={<Link to="/contacts/new" />}>{__('Add Contact', 'alphone')}</Button>}
+			actions={
+				<ButtonLink variant="solid" render={<Link to="/contacts/new" />}>
+					{__('Add Contact', 'alphone')}
+				</ButtonLink>
+			}
 		/>
 	)
 }

@@ -516,7 +516,7 @@ test('shows an empty state with a solid add button at its default size when no t
 	const title = await screen.findByRole('heading', { level: 3, name: 'No API tokens yet' })
 	const add = within(title.closest('.godmin-empty') as HTMLElement).getByRole('link', { name: 'Add Token' })
 	expect(add).toHaveAttribute('href', '/users/tokens/new')
-	expect([...add.classList]).toEqual(buttonClasses('solid'))
+	expect([...add.classList]).toEqual(buttonLinkClasses('solid'))
 })
 
 /**
