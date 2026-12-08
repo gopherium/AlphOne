@@ -6,7 +6,6 @@ import {
 	LoadingScreen,
 	PageScreen,
 	SelectControl,
-	Stack,
 	Text,
 	__,
 	displayLocale,
@@ -18,6 +17,22 @@ import {
 import { useState } from 'react'
 
 import { setLocaleMutation, supportedLocalesQuery } from './localeOperations'
+
+/**
+ * Names a locale in its own language, so a reader finds their entry whatever language the screen speaks.
+ * @param locale The locale code, such as es-ES.
+ * @returns The capitalised language name, such as Español (España).
+ */
+function languageName(locale: string): string {
+	let name: string
+	try {
+		name = new Intl.DisplayNames([locale], { type: 'language', languageDisplay: 'standard' }).of(locale) ?? locale
+	} catch {
+		// A malformed or unsupported tag such as en_US makes Intl throw; show the code rather than crash the screen.
+		return locale
+	}
+	return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1)
+}
 
 /**
  * Renders the screen where a reader picks the language the interface speaks.
@@ -43,7 +58,7 @@ export function LanguageScreen() {
 			</PageScreen>
 		)
 	}
-	const offered = asked.data.supportedLocales.map((locale) => ({ label: locale, value: locale }))
+	const offered = asked.data.supportedLocales.map((locale) => ({ label: languageName(locale), value: locale }))
 	const choose = (picked: string) => {
 		setSaved(false)
 		setChosen(picked)
@@ -59,18 +74,24 @@ export function LanguageScreen() {
 	}
 	return (
 		<PageScreen title={__('Language', 'alphone')} headingLevel={2}>
-			<Stack direction="column" gap="sm">
+			<form
+				className="godmin-form"
+				onSubmit={(event) => {
+					event.preventDefault()
+					void submit()
+				}}
+			>
 				<SelectControl
 					label={__('Language', 'alphone')}
 					value={offered.find((option) => option.value === chosen)}
 					items={offered}
 					onValueChange={(item) => item?.value != null && choose(item.value)}
 				/>
-				<Button loading={written.fetching} onClick={() => void submit()}>
+				<Button type="submit" loading={written.fetching}>
 					{__('Save', 'alphone')}
 				</Button>
 				{saved && <Text role="status">{__('The language changes when the page next loads.', 'alphone')}</Text>}
-			</Stack>
+			</form>
 		</PageScreen>
 	)
 }

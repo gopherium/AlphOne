@@ -19,8 +19,21 @@ test('offers every locale the server serves', async () => {
 
 	await userEvent.click(await screen.findByRole('combobox', { name: 'Language' }))
 
-	expect(await screen.findByRole('option', { name: 'en-US' })).toBeInTheDocument()
-	expect(screen.getByRole('option', { name: 'es-ES' })).toBeInTheDocument()
+	expect(await screen.findByRole('option', { name: 'English (United States)' })).toBeInTheDocument()
+	expect(screen.getByRole('option', { name: 'Español (España)' })).toBeInTheDocument()
+})
+
+test('still shows the screen when the server serves a tag Intl rejects', async () => {
+	server.use(
+		graphql.query('SupportedLocales', () =>
+			HttpResponse.json({ data: { supportedLocales: ['en_US', 'es-ES'] } })),
+	)
+	renderAt('/language')
+
+	await userEvent.click(await screen.findByRole('combobox', { name: 'Language' }))
+
+	expect(await screen.findByRole('option', { name: 'en_US' })).toBeInTheDocument()
+	expect(screen.getByRole('option', { name: 'Español (España)' })).toBeInTheDocument()
 })
 
 test('stores the chosen locale and confirms the change', async () => {
@@ -34,7 +47,7 @@ test('stores the chosen locale and confirms the change', async () => {
 	renderAt('/language')
 
 	await userEvent.click(await screen.findByRole('combobox', { name: 'Language' }))
-	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
+	await userEvent.click(await screen.findByRole('option', { name: 'Español (España)' }))
 	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
 	expect(await screen.findByRole('status')).toHaveTextContent('The language changes when the page next loads.')
@@ -48,7 +61,7 @@ test('shows the save button busy while the choice is on its way', async () => {
 	renderAt('/language')
 
 	await userEvent.click(await screen.findByRole('combobox', { name: 'Language' }))
-	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
+	await userEvent.click(await screen.findByRole('option', { name: 'Español (España)' }))
 	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
 	const save = screen.getByRole('button', { name: 'Save' })
@@ -64,14 +77,14 @@ test('says in a toast that a refused choice was not saved, in the words of the s
 	renderAt('/language')
 
 	await userEvent.click(await screen.findByRole('combobox', { name: 'Language' }))
-	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
+	await userEvent.click(await screen.findByRole('option', { name: 'Español (España)' }))
 	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
 	expect(
 		await screen.findByText('Could not save the language. that locale is not served', { selector: '.godmin-toast' }),
 	).toBeInTheDocument()
 	expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-	expect(screen.getByRole('combobox', { name: 'Language' })).toHaveTextContent('es-ES')
+	expect(screen.getByRole('combobox', { name: 'Language' })).toHaveTextContent('Español (España)')
 	await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).not.toHaveAttribute('aria-disabled', 'true'))
 })
 
@@ -91,7 +104,7 @@ test('says in a toast that a save that answered nothing at all was not saved', a
 	renderAt('/language')
 
 	await userEvent.click(await screen.findByRole('combobox', { name: 'Language' }))
-	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
+	await userEvent.click(await screen.findByRole('option', { name: 'Español (España)' }))
 	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
 	expect(await screen.findByText('Could not save the language.', { selector: '.godmin-toast' })).toBeInTheDocument()
