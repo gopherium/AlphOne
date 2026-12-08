@@ -518,6 +518,28 @@ test('starts the next task on the day shown at normal priority after an add', as
 	expect(screen.getByLabelText('Priority')).toHaveTextContent('Normal')
 })
 
+test('keeps a title typed while a quick add runs once the task is added', async () => {
+	const addAnswerGate = gate()
+	server.use(
+		graphql.mutation('CreateTask', async () => {
+			await addAnswerGate.held
+		}),
+	)
+	renderAt('/tasks')
+	await screen.findByText('Call the supplier')
+	const titleField = screen.getByRole('textbox', { name: 'Task title' })
+	await userEvent.type(titleField, 'Order more boxes')
+	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
+
+	await userEvent.clear(titleField)
+	await userEvent.type(titleField, 'Call Maria Perez')
+	addAnswerGate.release()
+
+	expect(await screen.findByText('Task added.')).toBeInTheDocument()
+	expect(created).toEqual([expect.objectContaining({ title: 'Order more boxes' })])
+	expect(titleField).toHaveValue('Call Maria Perez')
+})
+
 test('moves the quick add due date along with the day shown and keeps a typed title', async () => {
 	renderAt('/tasks')
 	await screen.findByText('Call the supplier')

@@ -55,7 +55,7 @@ export function QuickAddForm({
 	const addTask = async () => {
 		const addResult = await runAdd({ input: { title, dueOn, ...timeInput(dueTime), priority, contactId } })
 		if (addResult.data) {
-			setTitle('')
+			setTitle((typedTitle) => (typedTitle === title ? '' : typedTitle))
 			setDueOnChoice(null)
 			setDueTime('')
 			setPriority(0)
