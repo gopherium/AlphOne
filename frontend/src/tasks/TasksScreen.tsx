@@ -3,6 +3,7 @@
 import {
 	Button,
 	Collapsible,
+	Icon,
 	IconButton,
 	ListEmpty,
 	LoadingScreen,
@@ -12,6 +13,7 @@ import {
 	SectionTitle,
 	Stack,
 	__,
+	chevronDown,
 	chevronLeft,
 	chevronRight,
 	formatNumber,
@@ -207,10 +209,11 @@ function DoneGroup({
 		<Collapsible.Root>
 			<Collapsible.Trigger
 				render={
-					<Button variant="minimal" tone="neutral" size="compact">
+					<Button variant="minimal" tone="neutral" size="compact" className="alphone-tasks__done-toggle">
 						{sprintf(__('Done (%(count)s)', 'alphone'), {
 							count: `${formatNumber(rows.length)}${tasks.hasNextPage ? '+' : ''}`,
 						})}
+						<Icon icon={chevronDown} className="alphone-tasks__done-chevron" aria-hidden="true" />
 					</Button>
 				}
 			/>

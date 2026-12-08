@@ -104,6 +104,18 @@ test('gives the time and the title one lead group that takes the row share, the 
 	expect(declarations('.alphone-tasks__title', phone)).toEqual({})
 })
 
+test('pulls the done toggle text back onto the list edge by its padding and border, and turns its chevron while open', () => {
+	const padding = '--wpds-dimension-padding-sm'
+	const border = '--wpds-border-width-xs'
+
+	expect(declarations('.alphone-tasks__done-toggle')).toEqual({
+		'margin-inline-start': `calc(-1 * (var(${padding}) + var(${border})))`,
+	})
+	expect(declarations('.alphone-tasks__done-toggle[data-panel-open] .alphone-tasks__done-chevron')).toEqual({
+		transform: 'rotate(180deg)',
+	})
+})
+
 test('keeps the person icon its full size beside a name cut short', () => {
 	expect(declarations('.alphone-tasks__contact-icon')).toEqual({
 		flex: 'none',

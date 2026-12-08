@@ -84,6 +84,7 @@ export {
 	calendar,
 	caution,
 	check,
+	chevronDown,
 	chevronLeft,
 	chevronRight,
 	close,
