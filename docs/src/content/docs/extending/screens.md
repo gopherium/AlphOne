@@ -487,13 +487,14 @@ column readable. A form inside a dialog is `FormDialog` instead, or
 For a list read with `useConnection`, `LoadMore` renders the next page
 button and hides itself once every page is loaded. The first press reads
 the first page again with the next one. When the list is refetched, every
-loaded page is read again from the first, so the rows keep their current
-order. While that reading runs, a list where Load more was pressed keeps
-the rows it showed, then shows the new rows all at once. If a few new rows
-push the last loaded rows down, the reading goes on until it reaches them.
-If many new rows arrive at once, the last loaded rows move behind the
-button instead. If the reading fails, the list keeps its rows and shows the
-error, and the next press reads the list again before it adds a page.
+loaded page is read again from the first, so the rows come in the order
+the server lists them now. While that reading runs, a list where Load more
+was pressed keeps the rows it showed, then shows the new rows all at once.
+If a few new rows push the last loaded rows down, the reading goes on until
+it reaches them. If many new rows arrive at once, the last loaded rows move
+behind the button instead. If the reading fails, the list keeps its rows
+and shows the error, and the next press reads the list again before it adds
+a page.
 
 ```tsx
 <LoadMore query={invoices}>Load more</LoadMore>
