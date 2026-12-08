@@ -100,8 +100,25 @@ test('draws every header button compact, as a WordPress page header does', async
 	const add = await screen.findByRole('link', { name: 'New task' })
 	expect([...add.classList]).toEqual(buttonLinkClasses('solid', 'compact'))
 	for (const name of ['Previous day', 'Today', 'Next day']) {
-		expect([...screen.getByRole('link', { name }).classList]).toEqual(expect.arrayContaining(compactClasses()))
+		const link = screen.getByRole('link', { name })
+		expect([...link.classList]).toEqual(expect.arrayContaining(compactClasses()))
+		if (name !== 'Today') {
+			expect(link).toHaveClass('alphone-tasks__day-navigation-link')
+		}
 	}
+})
+
+test('shows the day-navigation labels on hover', async () => {
+	renderAt(`/tasks?date=${tomorrow}`)
+
+	const previous = await screen.findByRole('link', { name: 'Previous day' })
+	await userEvent.hover(previous)
+	expect(await screen.findByText('Previous day')).toBeVisible()
+
+	const next = screen.getByRole('link', { name: 'Next day' })
+	await userEvent.unhover(previous)
+	await userEvent.hover(next)
+	expect(await screen.findByText('Next day')).toBeVisible()
 })
 
 test('opens the day navigation as links, since each one opens another address', async () => {

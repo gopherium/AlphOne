@@ -444,6 +444,12 @@
 	flex-grow: 0;
 }
 
+.alphone-tasks__day-navigation-link {
+	--wp-ui-button-aspect-ratio: 1;
+	--wp-ui-button-min-width: var(--wpds-dimension-size-md);
+	--wp-ui-button-padding-inline: 0;
+}
+
 .alphone-tokens__grant {
 	flex: 1 1 0;
 	min-width: 0;

@@ -14,7 +14,15 @@ import { configureAppErrorText } from '../i18n/errors'
 import { startAppLocale } from '../i18n/start'
 import { createAppRouter } from '../router'
 import { gate } from './gate'
-import { badgeClasses, busyClasses, buttonClasses, buttonLinkClasses, renderAt, renderLimitedAt, signalsOf } from './render'
+import {
+	badgeClasses,
+	busyClasses,
+	buttonClasses,
+	buttonLinkClasses,
+	renderAt,
+	renderLimitedAt,
+	signalsOf,
+} from './render'
 
 /** identity is one way a contact is reached, as the contact page answers it. */
 interface identity {

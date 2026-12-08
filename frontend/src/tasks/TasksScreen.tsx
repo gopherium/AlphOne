@@ -20,6 +20,7 @@ import {
 } from '@alphone/frontend-sdk'
 import { useConnection } from '@alphone/frontend-sdk'
 import type { ConnectionResult } from '@alphone/frontend-sdk'
+import { Tooltip } from '@wordpress/ui'
 import { Link, useNavigate } from '@tanstack/react-router'
 
 import { formatDay, shiftDate } from './format'
@@ -84,15 +85,23 @@ export function TasksScreen({ date, today }: { date: string; today: string }) {
 function DayNavigation({ date, today }: { date: string; today: string }) {
 	return (
 		<Stack direction="row" gap="xs" align="center">
-			<ButtonLink
-				variant="minimal"
-				tone="neutral"
-				size="compact"
-				aria-label={__('Previous day', 'alphone')}
-				render={<Link to="/tasks" search={{ date: shiftDate(date, -1) }} />}
-			>
-				<ButtonLink.Icon icon={chevronLeft} />
-			</ButtonLink>
+			<Tooltip.Root>
+				<Tooltip.Trigger
+					render={
+						<ButtonLink
+							className="alphone-tasks__day-navigation-link"
+							variant="minimal"
+							tone="neutral"
+							size="compact"
+							aria-label={__('Previous day', 'alphone')}
+							render={<Link to="/tasks" search={{ date: shiftDate(date, -1) }} />}
+						>
+							<ButtonLink.Icon icon={chevronLeft} />
+						</ButtonLink>
+					}
+				/>
+				<Tooltip.Popup>{__('Previous day', 'alphone')}</Tooltip.Popup>
+			</Tooltip.Root>
 			{date === today ? null : (
 				<ButtonLink
 					variant="minimal"
@@ -103,15 +112,23 @@ function DayNavigation({ date, today }: { date: string; today: string }) {
 					{__('Today', 'alphone')}
 				</ButtonLink>
 			)}
-			<ButtonLink
-				variant="minimal"
-				tone="neutral"
-				size="compact"
-				aria-label={__('Next day', 'alphone')}
-				render={<Link to="/tasks" search={{ date: shiftDate(date, 1) }} />}
-			>
-				<ButtonLink.Icon icon={chevronRight} />
-			</ButtonLink>
+			<Tooltip.Root>
+				<Tooltip.Trigger
+					render={
+						<ButtonLink
+							className="alphone-tasks__day-navigation-link"
+							variant="minimal"
+							tone="neutral"
+							size="compact"
+							aria-label={__('Next day', 'alphone')}
+							render={<Link to="/tasks" search={{ date: shiftDate(date, 1) }} />}
+						>
+							<ButtonLink.Icon icon={chevronRight} />
+						</ButtonLink>
+					}
+				/>
+				<Tooltip.Popup>{__('Next day', 'alphone')}</Tooltip.Popup>
+			</Tooltip.Root>
 		</Stack>
 	)
 }
