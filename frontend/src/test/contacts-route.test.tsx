@@ -113,9 +113,8 @@ test('creates a contact, confirms it and opens its detail', async () => {
 	)
 	renderAt('/contacts/new')
 	const createButton = await screen.findByRole('button', { name: 'Create contact' })
-	expect(createButton).toHaveAttribute('aria-disabled', 'true')
 
-	await userEvent.type(screen.getByLabelText('Name'), 'New Ltd')
+	await userEvent.type(screen.getByLabelText('Name (Required)'), 'New Ltd')
 	await userEvent.click(createButton)
 
 	expect(
@@ -135,7 +134,7 @@ test('reports invalid contact details on create', async () => {
 		),
 	)
 	renderAt('/contacts/new')
-	const nameField = await screen.findByLabelText('Name')
+	const nameField = await screen.findByLabelText('Name (Required)')
 
 	await userEvent.type(nameField, 'X')
 	await userEvent.click(screen.getByRole('button', { name: 'Create contact' }))
@@ -161,7 +160,7 @@ test('says aloud what the server said about a new contact name as the focus move
 	)
 	renderAt('/contacts/new')
 
-	const nameField = await screen.findByLabelText('Name')
+	const nameField = await screen.findByLabelText('Name (Required)')
 	await userEvent.type(nameField, 'Maria Perez')
 	await userEvent.click(screen.getByRole('button', { name: 'Create contact' }))
 
@@ -176,7 +175,7 @@ test('says in a toast that the contact could not be created when the failure is 
 		),
 	)
 	renderAt('/contacts/new')
-	const nameField = await screen.findByLabelText('Name')
+	const nameField = await screen.findByLabelText('Name (Required)')
 
 	await userEvent.type(nameField, 'X')
 	await userEvent.click(screen.getByRole('button', { name: 'Create contact' }))
@@ -200,7 +199,7 @@ test('drops the session when the create is unauthorized', async () => {
 	)
 	const client = renderAt('/contacts/new')
 
-	await userEvent.type(await screen.findByLabelText('Name'), 'X')
+	await userEvent.type(await screen.findByLabelText('Name (Required)'), 'X')
 	await userEvent.click(screen.getByRole('button', { name: 'Create contact' }))
 
 	await waitFor(() =>
@@ -210,7 +209,7 @@ test('drops the session when the create is unauthorized', async () => {
 
 test('sets Create contact last in the page header, compact, naming the form of the Name field', async () => {
 	renderAt('/contacts/new')
-	const nameForm = (await screen.findByLabelText('Name')).closest('form') as HTMLFormElement
+	const nameForm = (await screen.findByLabelText('Name (Required)')).closest('form') as HTMLFormElement
 
 	const createButton = screen.getByRole('button', { name: 'Create contact' })
 	const pageHeader = createButton.closest('.godmin-page__head') as HTMLElement
@@ -224,13 +223,65 @@ test('sets Create contact last in the page header, compact, naming the form of t
 
 test('draws the Name field of a new contact in a stacked form with no form row', async () => {
 	renderAt('/contacts/new')
-	const nameField = await screen.findByLabelText('Name')
+	const nameField = await screen.findByLabelText('Name (Required)')
 
 	const nameForm = nameField.closest('form') as HTMLFormElement
 	expect(nameForm).toHaveClass('godmin-form')
 	expect(nameForm).not.toHaveClass('godmin-form--inline')
 	expect(nameForm.querySelector('.godmin-form__row')).toBeNull()
 	expect(nameForm).not.toContainElement(screen.getByRole('button', { name: 'Create contact' }))
+})
+
+test('leaves Create contact on before a name is typed', async () => {
+	renderAt('/contacts/new')
+
+	expect(await screen.findByRole('button', { name: 'Create contact' })).not.toHaveAttribute('aria-disabled', 'true')
+})
+
+test('marks Name as required in its label', async () => {
+	renderAt('/contacts/new')
+
+	expect(await screen.findByLabelText('Name (Required)')).toBeRequired()
+})
+
+test('shows the words under an empty Name once Create contact is pressed, and sends nothing', async () => {
+	let createCount = 0
+	server.use(
+		graphql.mutation('CreateContact', () => {
+			createCount += 1
+			return HttpResponse.json({ data: { createContact: { __typename: 'Contact', id: anaID, name: '' } } })
+		}),
+	)
+	renderAt('/contacts/new')
+	const nameField = await screen.findByLabelText('Name (Required)')
+	expect(nameField).toHaveAccessibleDescription('')
+
+	await userEvent.click(screen.getByRole('button', { name: 'Create contact' }))
+
+	await waitFor(() => expect(nameField).toHaveAccessibleDescription('A contact needs a name.'))
+	expect(nameField).toHaveFocus()
+	expect(createCount).toBe(0)
+	expect(screen.queryByText('Contact added.')).not.toBeInTheDocument()
+})
+
+test('takes a name of spaces only for an empty one', async () => {
+	let createCount = 0
+	server.use(
+		graphql.mutation('CreateContact', () => {
+			createCount += 1
+			return HttpResponse.json({ data: { createContact: { __typename: 'Contact', id: anaID, name: '   ' } } })
+		}),
+	)
+	renderAt('/contacts/new')
+	const nameField = await screen.findByLabelText('Name (Required)')
+
+	await userEvent.type(nameField, '   ')
+	await userEvent.click(screen.getByRole('button', { name: 'Create contact' }))
+
+	await waitFor(() => expect(nameField).toHaveAccessibleDescription('A contact needs a name.'))
+	expect(nameField).toHaveFocus()
+	expect(createCount).toBe(0)
+	expect(screen.queryByText('Contact added.')).not.toBeInTheDocument()
 })
 
 test('shows the contact detail with its identities', async () => {
@@ -839,7 +890,7 @@ test('shows the reader the sentence the reason names, not the server prose', asy
 	)
 	renderAt('/contacts/new')
 
-	await userEvent.type(await screen.findByLabelText('Name'), 'X')
+	await userEvent.type(await screen.findByLabelText('Name (Required)'), 'X')
 	await userEvent.click(screen.getByRole('button', { name: 'Create contact' }))
 
 	expect(await screen.findByText('A contact needs a name.')).toBeInTheDocument()

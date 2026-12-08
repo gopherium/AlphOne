@@ -3,7 +3,7 @@
 import {
 	Button,
 	PageScreen,
-	ValidatedInputControl,
+	RequiredField,
 	__,
 	rejectionMessage,
 	useGraphMutation,
@@ -36,7 +36,6 @@ export function NewContactScreen({
 	const [name, setName] = useState('')
 	const [{ fetching: isCreating }, runCreate] = useGraphMutation(createContactMutation)
 	const rejectedName = useRejectedField(name)
-	const { ref: nameFieldRef, validity: nameValidity } = rejectedName
 	const createContact = async () => {
 		const createResult = await runCreate({ name })
 		if (createResult.data) {
@@ -53,13 +52,7 @@ export function NewContactScreen({
 			headingLevel={2}
 			breadcrumbs={<ContactBreadcrumbs />}
 			actions={
-				<Button
-					type="submit"
-					form={formId}
-					size="compact"
-					disabled={name.trim() === '' || isCreating}
-					loading={isCreating}
-				>
+				<Button type="submit" form={formId} size="compact" loading={isCreating}>
 					{__('Create contact', 'alphone')}
 				</Button>
 			}
@@ -72,11 +65,11 @@ export function NewContactScreen({
 					void createContact()
 				}}
 			>
-				<ValidatedInputControl
-					ref={nameFieldRef}
+				<RequiredField
 					label={__('Name', 'alphone')}
 					value={name}
-					customValidity={nameValidity}
+					rejectedField={rejectedName}
+					missingValueMessage={__('A contact needs a name.', 'alphone')}
 					onChange={(event) => setName(event.target.value)}
 				/>
 			</form>
