@@ -38,12 +38,12 @@ export function NewContactScreen({
 	const rejectedName = useRejectedField(name)
 	const { ref: nameFieldRef, validity: nameValidity } = rejectedName
 	const createContact = async () => {
-		const result = await runCreate({ name })
-		if (result.data) {
+		const createResult = await runCreate({ name })
+		if (createResult.data) {
 			toaster.show(__('Contact added.', 'alphone'))
-			onCreated(result.data.createContact)
-		} else if (!rejectedName.reject(rejectionMessage(result.error), name)) {
-			toaster.show(writeFailure(__('Could not create the contact.', 'alphone'), result.error))
+			onCreated(createResult.data.createContact)
+		} else if (!rejectedName.reject(rejectionMessage(createResult.error), name)) {
+			toaster.show(writeFailure(__('Could not create the contact.', 'alphone'), createResult.error))
 		}
 	}
 

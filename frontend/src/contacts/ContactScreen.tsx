@@ -180,7 +180,7 @@ function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: Conn
 					/>
 					<SectionTitle id={identitiesHeadingId}>{__('Identities', 'alphone')}</SectionTitle>
 					<IdentityList contact={contact} labelledBy={identitiesHeadingId} addFormId={addIdentityFormId} />
-					<AddIdentityForm contact={contact} id={addIdentityFormId} />
+					<AddIdentityForm contact={contact} formId={addIdentityFormId} />
 					<Text className="alphone-contacts__created">
 						{sprintf(__('Created %(date)s', 'alphone'), { date: formatDate(contact.createdAt) })}
 					</Text>
@@ -382,7 +382,7 @@ function RemoveIdentityDialog({
  * @param props - The contact and the form's id.
  * @returns The add identity form.
  */
-function AddIdentityForm({ contact, id }: { contact: ContactDetail; id: string }) {
+function AddIdentityForm({ contact, formId }: { contact: ContactDetail; formId: string }) {
 	const refreshContact = useContactRefresh()
 	const toaster = useToaster()
 	const [channel, setChannel] = useState('email')
@@ -393,32 +393,32 @@ function AddIdentityForm({ contact, id }: { contact: ContactDetail; id: string }
 	const rejectedIdentifier = useRejectedField(identityKey)
 	const { ref: identifierFieldRef, validity: identifierValidity } = rejectedIdentifier
 	const channels = channelItems()
-	const submitIdentity = async () => {
-		const result = await runAdd({
+	const addIdentity = async () => {
+		const addResult = await runAdd({
 			contactId: contact.id,
 			identity: { channel, identifier, displayName: label },
 		})
-		if (result.data) {
+		if (addResult.data) {
 			setIdentifier('')
 			setLabel('')
 			toaster.show(__('Identity added.', 'alphone'))
 			refreshContact()
 			return
 		}
-		const failure = identityError(result.error)
-		const isChannelReason = channelReasons.includes(graphExtensions(result.error).reason)
-		if (isChannelReason || !rejectedIdentifier.reject(rejectionMessage(failure), identityKey)) {
-			toaster.show(writeFailure(__('Could not add the identity.', 'alphone'), failure))
+		const identityFailure = identityError(addResult.error)
+		const isChannelReason = channelReasons.includes(graphExtensions(addResult.error).reason)
+		if (isChannelReason || !rejectedIdentifier.reject(rejectionMessage(identityFailure), identityKey)) {
+			toaster.show(writeFailure(__('Could not add the identity.', 'alphone'), identityFailure))
 		}
 	}
 
 	return (
 		<form
-			id={id}
+			id={formId}
 			className="godmin-form godmin-form--inline"
 			onSubmit={(event) => {
 				event.preventDefault()
-				void submitIdentity()
+				void addIdentity()
 			}}
 		>
 			<div className="godmin-form__row">
