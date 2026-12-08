@@ -149,8 +149,8 @@ test('shows the task with its due date and priority', async () => {
 	renderAt(`/tasks/${taskID}`)
 
 	expect(await screen.findByRole('heading', { name: 'Call the supplier' })).toBeInTheDocument()
-	expect(screen.getByLabelText('Title')).toHaveValue('Call the supplier')
-	expect(screen.getByLabelText('Due date')).toHaveValue('2026-08-10')
+	expect(screen.getByLabelText('Title (Required)')).toHaveValue('Call the supplier')
+	expect(screen.getByLabelText('Due date (Required)')).toHaveValue('2026-08-10')
 	expect(screen.getByLabelText('Priority')).toHaveTextContent('Normal')
 })
 
@@ -167,10 +167,10 @@ test(
 		expect(within(header).getAllByRole('button').slice(-2)).toEqual([completeButton, saveButton])
 		expect([...completeButton.classList]).toEqual(buttonClasses('outline', 'compact'))
 		expect([...saveButton.classList]).toEqual(expect.arrayContaining(compactClasses()))
-		const taskForm = screen.getByLabelText('Title').closest('form') as HTMLFormElement
+		const taskForm = screen.getByLabelText('Title (Required)').closest('form') as HTMLFormElement
 		expect(saveButton).toHaveAttribute('type', 'submit')
 		expect(saveButton).toHaveAttribute('form', taskForm.id)
-		for (const label of ['Due date', 'Time', 'Priority']) {
+		for (const label of ['Due date (Required)', 'Time', 'Priority']) {
 			expect(taskForm).toContainElement(screen.getByLabelText(label))
 		}
 	},
@@ -178,7 +178,7 @@ test(
 
 test('reads Save changes on the Save of a task', async () => {
 	renderAt(`/tasks/${taskID}`)
-	const taskForm = (await screen.findByLabelText('Title')).closest('form') as HTMLFormElement
+	const taskForm = (await screen.findByLabelText('Title (Required)')).closest('form') as HTMLFormElement
 
 	expect(screen.getByRole('button', { name: 'Save changes' })).toHaveAttribute('form', taskForm.id)
 })
@@ -186,7 +186,7 @@ test('reads Save changes on the Save of a task', async () => {
 test('says Saving changes to a screen reader while the task saves', async () => {
 	server.use(graphql.mutation('UpdateTask', () => new Promise(() => {})))
 	renderAt(`/tasks/${taskID}`)
-	const taskForm = (await screen.findByLabelText('Title')).closest('form') as HTMLFormElement
+	const taskForm = (await screen.findByLabelText('Title (Required)')).closest('form') as HTMLFormElement
 	const saveButton = screen.getAllByRole('button').find((button) => button.getAttribute('form') === taskForm.id)
 
 	await userEvent.click(saveButton as HTMLElement)
@@ -204,7 +204,7 @@ test('shows an unmapped priority as normal', async () => {
 
 test('renames a task', async () => {
 	renderAt(`/tasks/${taskID}`)
-	const title = await screen.findByLabelText('Title')
+	const title = await screen.findByLabelText('Title (Required)')
 
 	await userEvent.clear(title)
 	await userEvent.type(title, 'Call the supplier back')
@@ -220,7 +220,7 @@ test('renames a task', async () => {
 
 test('reschedules a task from the date field', async () => {
 	renderAt(`/tasks/${taskID}`)
-	const due = await screen.findByLabelText('Due date')
+	const due = await screen.findByLabelText('Due date (Required)')
 
 	await userEvent.clear(due)
 	await userEvent.type(due, '2026-08-20')
@@ -230,12 +230,44 @@ test('reschedules a task from the date field', async () => {
 	expect(patched[0]).toMatchObject({ due_on: '2026-08-20' })
 })
 
-test('keeps Save off while the due date is empty', async () => {
+test('marks Title and Due date as required in their labels', async () => {
 	renderAt(`/tasks/${taskID}`)
 
-	await userEvent.clear(await screen.findByLabelText('Due date'))
+	expect(await screen.findByLabelText('Title (Required)')).toBeRequired()
+	expect(screen.getByLabelText('Due date (Required)')).toBeRequired()
+})
 
-	expect(screen.getByRole('button', { name: 'Save changes' })).toHaveAttribute('aria-disabled', 'true')
+test(
+	'leaves Save changes on while the title is empty, and shows the words under Title once it is pressed',
+	async () => {
+		renderAt(`/tasks/${taskID}`)
+		const titleField = await screen.findByLabelText('Title (Required)')
+		const saveButton = screen.getByRole('button', { name: 'Save changes' })
+
+		await userEvent.clear(titleField)
+
+		expect(saveButton).not.toHaveAttribute('aria-disabled', 'true')
+		expect(titleField).toHaveAccessibleDescription('')
+
+		await userEvent.click(saveButton)
+
+		await waitFor(() => expect(titleField).toHaveAccessibleDescription('A task needs a title.'))
+		expect(titleField).toHaveFocus()
+		expect(screen.getByLabelText('Due date (Required)')).toHaveAccessibleDescription('')
+		expect(patched).toEqual([])
+	},
+)
+
+test('shows the words under an empty Due date once Save changes is pressed, and sends nothing', async () => {
+	renderAt(`/tasks/${taskID}`)
+	const dueDateField = await screen.findByLabelText('Due date (Required)')
+
+	await userEvent.clear(dueDateField)
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+
+	await waitFor(() => expect(dueDateField).toHaveAccessibleDescription('A task needs a due date.'))
+	expect(dueDateField).toHaveFocus()
+	expect(patched).toEqual([])
 })
 
 test('shows the time of a task in the Time field next to the due date', async () => {
@@ -246,7 +278,7 @@ test('shows the time of a task in the Time field next to the due date', async ()
 	const time = await screen.findByLabelText('Time')
 	expect(time).toHaveValue('09:30')
 	expect(time).toHaveAttribute('type', 'time')
-	const due = screen.getByLabelText('Due date')
+	const due = screen.getByLabelText('Due date (Required)')
 	expect(due.compareDocumentPosition(time) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 	expect(time.compareDocumentPosition(screen.getByLabelText('Priority')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
@@ -296,7 +328,7 @@ test('clears the time of a task the reader empties, sending a null time', async 
 test('keeps the time of a task a save leaves alone', async () => {
 	stored = { ...stored, due_time: '09:30' }
 	renderAt(`/tasks/${taskID}`)
-	const title = await screen.findByLabelText('Title')
+	const title = await screen.findByLabelText('Title (Required)')
 
 	await userEvent.type(title, ' back')
 	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
@@ -307,7 +339,7 @@ test('keeps the time of a task a save leaves alone', async () => {
 
 test('sends no time for a task that had none when the field stays empty', async () => {
 	renderAt(`/tasks/${taskID}`)
-	const title = await screen.findByLabelText('Title')
+	const title = await screen.findByLabelText('Title (Required)')
 
 	await userEvent.type(title, ' back')
 	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
@@ -431,7 +463,7 @@ test('reports when the task cannot be loaded', async () => {
 test('shows under Title what the server says about it, with the focus there, until the reader edits it', async () => {
 	server.use(graphql.mutation('UpdateTask', () => HttpResponse.json(emptyTitleAnswer)))
 	renderAt(`/tasks/${taskID}`)
-	const title = await screen.findByLabelText('Title')
+	const title = await screen.findByLabelText('Title (Required)')
 
 	await userEvent.type(title, ' back')
 	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
@@ -450,7 +482,7 @@ test('shows under Title what the server says about it, with the focus there, unt
 test('says aloud what the server said about the title as the focus moves there', async () => {
 	server.use(graphql.mutation('UpdateTask', () => HttpResponse.json(emptyTitleAnswer)))
 	renderAt(`/tasks/${taskID}`)
-	const title = await screen.findByLabelText('Title')
+	const title = await screen.findByLabelText('Title (Required)')
 
 	await userEvent.type(title, ' back')
 	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
@@ -469,7 +501,7 @@ test('shows nothing when a title the server turned down before a save is typed a
 		),
 	)
 	renderAt(`/tasks/${taskID}`)
-	const title = await screen.findByLabelText('Title')
+	const title = await screen.findByLabelText('Title (Required)')
 	await userEvent.type(title, ' back')
 	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 	await screen.findByText(emptyTitle)
@@ -494,7 +526,7 @@ test('says in a toast that the task could not be saved when the failure is about
 		}),
 	)
 	renderAt(`/tasks/${taskID}`)
-	const title = await screen.findByLabelText('Title')
+	const title = await screen.findByLabelText('Title (Required)')
 
 	await userEvent.type(title, ' back')
 	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
@@ -521,7 +553,7 @@ test('says in a toast what the server says about anything but the title', async 
 		),
 	)
 	renderAt(`/tasks/${taskID}`)
-	const title = await screen.findByLabelText('Title')
+	const title = await screen.findByLabelText('Title (Required)')
 
 	await userEvent.type(title, ' back')
 	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
@@ -544,7 +576,7 @@ test('says in a toast what the server said about a title the reader has changed 
 		}),
 	)
 	renderAt(`/tasks/${taskID}`)
-	const title = await screen.findByLabelText('Title')
+	const title = await screen.findByLabelText('Title (Required)')
 	await userEvent.type(title, ' back')
 	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
@@ -587,7 +619,7 @@ test('keeps a failed Complete in a toast, whatever field the server names', asyn
 	expect(
 		await screen.findByText(`Could not save the task. ${emptyTitle}`, { selector: '.godmin-toast' }),
 	).toBeInTheDocument()
-	expect(screen.getByLabelText('Title')).toBeValid()
+	expect(screen.getByLabelText('Title (Required)')).toBeValid()
 })
 
 test('drops the session when the task detail is unauthorized', async () => {

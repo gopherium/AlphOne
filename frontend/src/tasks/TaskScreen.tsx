@@ -8,8 +8,8 @@ import {
 	PageBreadcrumb,
 	PageBreadcrumbs,
 	PageScreen,
+	RequiredField,
 	Text,
-	ValidatedInputControl,
 	__,
 	useGraph,
 	useGraphMutation,
@@ -21,7 +21,7 @@ import {
 import { Link } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 
-import { isValidDate, statusMessage, timeChange, titleRejectionMessage } from './format'
+import { statusMessage, timeChange, titleRejectionMessage } from './format'
 import { taskDetailQuery, updateTaskMutation } from './operations'
 import { PrioritySelect } from './PrioritySelect'
 
@@ -112,7 +112,6 @@ function TaskRecord({ task }: { task: DetailedTask }) {
 	const [{ fetching: isSaving }, runSave] = useGraphMutation(updateTaskMutation)
 	const [{ fetching: isToggling }, runToggle] = useGraphMutation(updateTaskMutation)
 	const rejectedTitle = useRejectedField(title)
-	const { ref: titleFieldRef, validity: titleValidity } = rejectedTitle
 	const nextStatus = task.status === 'done' ? 'open' : 'done'
 	const showToastAndRefetch = (message: string) => {
 		toaster.show(message)
@@ -155,7 +154,6 @@ function TaskRecord({ task }: { task: DetailedTask }) {
 						type="submit"
 						form={formId}
 						size="compact"
-						disabled={title.trim() === '' || !isValidDate(dueOn) || isSaving}
 						loading={isSaving}
 						loadingAnnouncement={__('Saving changes', 'alphone')}
 					>
@@ -173,17 +171,18 @@ function TaskRecord({ task }: { task: DetailedTask }) {
 					void saveTask()
 				}}
 			>
-				<ValidatedInputControl
-					ref={titleFieldRef}
+				<RequiredField
 					label={__('Title', 'alphone')}
 					value={title}
-					customValidity={titleValidity}
+					rejectedField={rejectedTitle}
+					missingValueMessage={__('A task needs a title.', 'alphone')}
 					onChange={(event) => setTitle(event.target.value)}
 				/>
-				<InputControl
+				<RequiredField
 					label={__('Due date', 'alphone')}
 					type="date"
 					value={dueOn}
+					missingValueMessage={__('A task needs a due date.', 'alphone')}
 					onChange={(event) => setDueOn(event.target.value)}
 				/>
 				<InputControl

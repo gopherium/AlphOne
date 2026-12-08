@@ -858,5 +858,5 @@ test('adds a task from a contact on a chosen day', async ({ page }) => {
 	await row.getByRole('link', { name: title }).click()
 
 	await expect(page.getByRole('heading', { name: title })).toBeVisible()
-	await expect(page.getByLabel('Due date', { exact: true })).toHaveValue(due)
+	await expect(page.getByLabel('Due date (Required)', { exact: true })).toHaveValue(due)
 })
