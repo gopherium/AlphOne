@@ -12,7 +12,7 @@ import {
 	sprintf,
 	trash,
 } from '@alphone/frontend-sdk'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 
 import { entryText } from './cellText'
@@ -58,7 +58,7 @@ export function EntryRow({
 					name={name}
 					isSaving={row.pending}
 					isLocked={row.locked}
-					onSave={(draft) => void entryHandlers.save(entry.id, draft)}
+					onSave={(draft, currentDraft) => void entryHandlers.save(entry.id, draft, currentDraft)}
 					onCancel={() => entryHandlers.cancel(entry.id)}
 				/>
 			</LogItem>
@@ -150,15 +150,20 @@ function EntryEditor({
 	name: string
 	isSaving: boolean
 	isLocked: boolean
-	onSave: (draft: EntryText) => void
+	onSave: (draft: EntryText, currentDraft: () => EntryText) => void
 	onCancel: () => void
 }) {
 	const [draft, setDraft] = useState(() => entryText(subFields, cells))
+	const draftRef = useRef(draft)
 	const formRef = useRef<HTMLFormElement>(null)
 
 	useEffect(() => {
 		focusFirstControl(formRef.current as HTMLFormElement)
 	}, [])
+
+	useLayoutEffect(() => {
+		draftRef.current = draft
+	})
 
 	return (
 		<form
@@ -167,13 +172,12 @@ function EntryEditor({
 			aria-label={sprintf(__('Edit entry: %(name)s', 'alphone-fields'), { name })}
 			onSubmit={(event) => {
 				event.preventDefault()
-				onSave(draft)
+				onSave(draft, () => draftRef.current)
 			}}
 		>
 			<EntryCells
 				subFields={subFields}
 				draft={draft}
-				disabled={isLocked}
 				onChange={(key, text) => setDraft((previousDraft) => ({ ...previousDraft, [key]: text }))}
 			/>
 			<Stack direction="row" gap="sm" align="center">

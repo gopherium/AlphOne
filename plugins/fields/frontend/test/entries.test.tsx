@@ -1435,7 +1435,7 @@ test('Enter in a cell during a save in flight sends one update', async () => {
 	expect(updateAnswerGate.called).toHaveBeenCalledOnce()
 })
 
-test('a save in flight locks its cells, Save, Cancel and every other row', async () => {
+test('a save in flight keeps its cells editable and locks Save entry, Cancel and every other row', async () => {
 	serveCatalogue([history])
 	serveValues({ history: [offerSent, firstCall] })
 	const updateAnswerGate = hold('UpdateContactFieldEntry', updateAnswer)
@@ -1445,12 +1445,82 @@ test('a save in flight locks its cells, Save, Cancel and every other row', async
 	await userEvent.click(editor.getByRole('button', { name: 'Save entry' }))
 	await waitFor(() => expect(updateAnswerGate.called).toHaveBeenCalledOnce())
 
-	expect(editor.getByLabelText('Date')).toBeDisabled()
-	expect(editor.getByLabelText('Comment')).toBeDisabled()
+	expect(editor.getByLabelText('Date')).toBeEnabled()
+	expect(editor.getByLabelText('Comment')).toBeEnabled()
 	expect(editor.getByRole('button', { name: 'Save entry' })).toHaveAttribute('aria-disabled', 'true')
 	expect(editor.getByRole('button', { name: 'Cancel' })).toHaveAttribute('aria-disabled', 'true')
 	expect(screen.getByRole('button', { name: `Edit entry: ${firstCallName}` })).toHaveAttribute('aria-disabled', 'true')
 	updateAnswerGate.release()
+})
+
+test('an entry edited while its save runs keeps its editor open with the newer text', async () => {
+	serveCatalogue([history])
+	serveValues({ history: [offerSent] })
+	const updateAnswerGate = hold('UpdateContactFieldEntry', updateAnswer)
+
+	renderPanel()
+	const editor = await editEntry(offerSentName)
+	await userEvent.click(editor.getByRole('button', { name: 'Save entry' }))
+	await waitFor(() => expect(updateAnswerGate.called).toHaveBeenCalledOnce())
+	await userEvent.type(editor.getByLabelText('Comment'), ' Asked for a call back.')
+	updateAnswerGate.release()
+
+	await screen.findByText('Entry saved.', TOAST)
+	expect(screen.getByRole('form', { name: `Edit entry: ${offerSentName}` })).toBeInTheDocument()
+	expect(editor.getByLabelText('Comment')).toHaveValue(`${offerSent.comment} Asked for a call back.`)
+})
+
+test('an entry edited while its save runs still says Entry saved and reads the list again', async () => {
+	serveCatalogue([history])
+	serveValues({ history: [offerSent] })
+	const updateAnswerGate = hold('UpdateContactFieldEntry', updateAnswer)
+
+	const { graph } = renderPanel()
+	const editor = await editEntry(offerSentName)
+	await userEvent.click(editor.getByRole('button', { name: 'Save entry' }))
+	await waitFor(() => expect(updateAnswerGate.called).toHaveBeenCalledOnce())
+	await userEvent.type(editor.getByLabelText('Comment'), ' Asked for a call back.')
+	updateAnswerGate.release()
+
+	expect(await screen.findByText('Entry saved.', TOAST)).toBeInTheDocument()
+	expect(graph.refetch).toHaveBeenCalledWith(['ContactFieldValues'])
+	expect(screen.getByRole('form', { name: `Edit entry: ${offerSentName}` })).toBeInTheDocument()
+})
+
+test('an entry edited while its save runs leaves the focus in its editor', async () => {
+	serveCatalogue([visits])
+	serveValues({ visits: [{ id: ID1, note: 'Called.', minutes: 30, paid: false }] })
+	const updateAnswerGate = hold('UpdateContactFieldEntry', updateAnswer)
+
+	renderPanel()
+	const editor = await editEntry('Called.')
+	const noteCell = editor.getByLabelText('Note')
+	await userEvent.type(noteCell, ' Paid in cash.{Enter}')
+	await waitFor(() => expect(updateAnswerGate.called).toHaveBeenCalledOnce())
+	await userEvent.type(noteCell, ' Card next time.')
+	updateAnswerGate.release()
+
+	await screen.findByText('Entry saved.', TOAST)
+	expect(noteCell).toHaveFocus()
+	expect(noteCell).toHaveValue('Called. Paid in cash. Card next time.')
+})
+
+test('Save entry turns on again once a save lands under an editor that stayed open', async () => {
+	serveCatalogue([history])
+	serveValues({ history: [offerSent] })
+	const updateAnswerGate = hold('UpdateContactFieldEntry', updateAnswer)
+
+	renderPanel()
+	const editor = await editEntry(offerSentName)
+	const saveButton = editor.getByRole('button', { name: 'Save entry' })
+	await userEvent.click(saveButton)
+	await waitFor(() => expect(updateAnswerGate.called).toHaveBeenCalledOnce())
+	await userEvent.type(editor.getByLabelText('Comment'), ' Asked for a call back.')
+	expect(saveButton).toHaveAttribute('aria-disabled', 'true')
+	updateAnswerGate.release()
+
+	await waitFor(() => expect(saveButton).not.toHaveAttribute('aria-disabled', 'true'))
+	expect(saveButton).toBeInTheDocument()
 })
 
 test('a saved entry closes the editor, reads the list again and puts focus on Edit entry', async () => {

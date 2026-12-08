@@ -31,7 +31,7 @@ export interface RowState {
 export interface EntryHandlers {
 	edit: (id: string) => void
 	cancel: (id: string) => void
-	save: (id: string, draft: EntryText) => Promise<void>
+	save: (id: string, draft: EntryText, currentDraft: () => EntryText) => Promise<void>
 	remove: (id: string) => void
 }
 
@@ -48,6 +48,16 @@ export type GoneHandler = (message: string, from: Element | null) => void
 interface SettleSteps {
 	failureSummary: string
 	done: () => void
+}
+
+/**
+ * Reports whether two entry texts hold the same text in every cell.
+ * @param editorDraft - The text the editor holds.
+ * @param sentDraft - The text a save sent.
+ * @returns Whether every cell of both texts reads the same.
+ */
+function isSameEntryText(editorDraft: EntryText, sentDraft: EntryText): boolean {
+	return Object.keys({ ...editorDraft, ...sentDraft }).every((key) => editorDraft[key] === sentDraft[key])
 }
 
 /**
@@ -148,7 +158,7 @@ export function useEntryActions({
 			setEditedEntryId('')
 			setRowFocus({ id })
 		},
-		save: async (id, draft) => {
+		save: async (id, draft, currentDraft) => {
 			const focusedElement = document.activeElement
 			setActiveWriteEntryId(id)
 			const result = await runUpdate({
@@ -161,9 +171,11 @@ export function useEntryActions({
 			const entryFailureMessage = settle(id, focusedElement, result.error, {
 				failureSummary: __('Could not save the entry.', 'alphone-fields'),
 				done: () => {
-					setEditedEntryId('')
 					toaster.show(__('Entry saved.', 'alphone-fields'))
-					whenFocusStayed(focusedElement, () => setRowFocus({ id }))
+					if (isSameEntryText(currentDraft(), draft)) {
+						setEditedEntryId('')
+						whenFocusStayed(focusedElement, () => setRowFocus({ id }))
+					}
 				},
 			})
 			if (entryFailureMessage !== undefined) {
