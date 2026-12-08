@@ -485,14 +485,36 @@ column readable. A form inside a dialog is `FormDialog` instead, or
 `RenameDialog` for one new name, as [Dialogs](#dialogs) shows.
 
 For a list read with `useConnection`, `LoadMore` renders the next page
-button and hides itself once every page is loaded. When the list is
-refetched, every loaded page is read again from the first, so the rows keep
-their current order. If a few new rows push the last loaded rows down, the
-reading goes on until it reaches them. If many new rows arrive at once, the
-last loaded rows move behind the button instead.
+button and hides itself once every page is loaded. The first press reads
+the first page again with the next one. When the list is refetched, every
+loaded page is read again from the first, so the rows come in the order
+the server lists them now. While that reading runs, a list where Load more
+was pressed keeps the rows it showed, then shows the new rows all at once.
+If a few new rows push the last loaded rows down, the reading goes on until
+it reaches them. If many new rows arrive at once, the last loaded rows move
+behind the button instead. If the reading fails, the list keeps its rows
+and shows the error, and the next press reads the list again before it adds
+a page.
 
 ```tsx
 <LoadMore query={invoices}>Load more</LoadMore>
+```
+
+Each row the `select` of `useConnection` returns needs a string `id`,
+which tells the rows apart from page to page. The type check rejects a
+row without one. When a type has no `id` but another field tells its
+rows apart, such as `code` in [Types without an id](#types-without-an-id),
+copy that field into `id` in `select`. A key on `graphKeys` is for the
+cache only, so the rows still need their own `id`.
+
+```ts
+select: (data) =>
+	data.invoiceStatuses && {
+		...data.invoiceStatuses,
+		edges: data.invoiceStatuses.edges.map((edge) => ({
+			node: { ...edge.node, id: String(edge.node.code) },
+		})),
+	},
 ```
 
 ## Lists with DataViews
