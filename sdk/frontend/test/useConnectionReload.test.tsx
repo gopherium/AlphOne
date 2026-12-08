@@ -18,6 +18,7 @@ import type { TaskNode } from './taskPages'
 /** ConnectionFlags are the Load more and error flags the screen shows after a commit. */
 type ConnectionFlags = Pick<ConnectionResult<TaskNode>, 'isFetchingNextPage' | 'hasNextPage' | 'isError'>
 
+/** renameTaskMutation renames one task by its id. */
 const renameTaskMutation = gql`
 	mutation RenameTask($id: ID!, $title: String!) {
 		renameTask(id: $id, title: $title) {
@@ -115,7 +116,10 @@ function serveTaskPages(rowsToServe: () => TaskNode[]) {
 	}
 }
 
-/** Returns a promise beside the function that resolves it. */
+/**
+ * Returns a promise beside the function that resolves it.
+ * @returns The promise and its release.
+ */
 function promiseWithRelease() {
 	let release = () => {}
 	const promise = new Promise<void>((resolve) => {
@@ -124,7 +128,10 @@ function promiseWithRelease() {
 	return { promise, release: () => release() }
 }
 
-/** Answers the task rename with the task under its new title, which the task server lists from then on. */
+/**
+ * Answers the task rename with the task under its new title, which the task server lists from then on.
+ * @param taskServer - The task server whose renamed titles the rename records.
+ */
 function serveTaskRename(taskServer: { titleAfterRenameById: Map<string, string> }) {
 	server.use(
 		graphql.mutation('RenameTask', ({ variables }) => {
@@ -135,7 +142,13 @@ function serveTaskRename(taskServer: { titleAfterRenameById: Map<string, string>
 	)
 }
 
-/** Reads the tasks on pages of two, recording the titles and the flags the screen shows after each commit. */
+/**
+ * Reads the tasks on pages of two, recording the titles and the flags the screen shows after each commit.
+ * @param titlesPerCommit - The list the titles of each commit are added to.
+ * @param flagsPerCommit - The list the flags of each commit are added to.
+ * @param isPaused - Whether the connection is paused.
+ * @returns The connection.
+ */
 function useConnectionRecordingTitlesAndFlags(
 	titlesPerCommit: string[][],
 	flagsPerCommit: ConnectionFlags[],
@@ -155,7 +168,11 @@ function useConnectionRecordingTitlesAndFlags(
 	return connection
 }
 
-/** Renders the recording hook inside the graph client, unpaused until a test rerenders it. */
+/**
+ * Renders the recording hook inside the graph client, unpaused until a test rerenders it.
+ * @param graph - The graph client the hook reads through.
+ * @returns The render, its rerender and the titles and flags per commit.
+ */
 function renderAndRecordTitlesAndFlags(graph: GraphClient) {
 	const titlesPerCommit: string[][] = []
 	const flagsPerCommit: ConnectionFlags[] = []
@@ -170,7 +187,11 @@ function renderAndRecordTitlesAndFlags(graph: GraphClient) {
 	return { result, rerender, titlesPerCommit, flagsPerCommit }
 }
 
-/** Renders the recording hook and loads the second page of the rows served. */
+/**
+ * Renders the recording hook and loads the second page of the rows served.
+ * @param graph - The graph client the hook reads through.
+ * @returns The render, its rerender and the titles and flags per commit.
+ */
 async function loadTwoPagesAndRecordTitlesAndFlags(graph: GraphClient) {
 	const { result, rerender, titlesPerCommit, flagsPerCommit } = renderAndRecordTitlesAndFlags(graph)
 	await waitFor(() => expect(result.current.hasNextPage).toBe(true))
@@ -241,7 +262,13 @@ async function serveRowsAndMoveBookToTopDuringReread(rowsBeforeMoving: TaskNode[
 	return { rowsAfterMoving, taskServer, titlesPerCommit }
 }
 
-/** Returns the recorded title lists that show the old title after one showed the new title. */
+/**
+ * Returns the recorded title lists that show the old title after one showed the new title.
+ * @param titlesPerCommit - The titles recorded after each commit.
+ * @param oldTitle - The title before the rename.
+ * @param newTitle - The title after the rename.
+ * @returns The title lists, empty when none shows the old title after the new one.
+ */
 function listsShowingOldTitleAfterNew(titlesPerCommit: string[][], oldTitle: string, newTitle: string) {
 	const firstNewTitleIndex = titlesPerCommit.findIndex((recordedTitles) => recordedTitles.includes(newTitle))
 	return titlesPerCommit.filter(
@@ -249,7 +276,12 @@ function listsShowingOldTitleAfterNew(titlesPerCommit: string[][], oldTitle: str
 	)
 }
 
-/** Returns each recorded title list that is not the start of any row list. */
+/**
+ * Returns each recorded title list that is not the start of any row list.
+ * @param titlesPerCommit - The titles recorded after each commit.
+ * @param rowLists - The row lists the server listed.
+ * @returns The title lists, empty when each starts a row list.
+ */
 function titleListsNotPrefixOfAnyRowList(titlesPerCommit: string[][], rowLists: TaskNode[][]) {
 	return titlesPerCommit.filter(
 		(recordedTitles) =>
@@ -259,24 +291,42 @@ function titleListsNotPrefixOfAnyRowList(titlesPerCommit: string[][], rowLists: 
 	)
 }
 
-/** Returns each recorded title list that holds fewer titles than the list recorded before it. */
+/**
+ * Returns each recorded title list that holds fewer titles than the list recorded before it.
+ * @param titlesPerCommit - The titles recorded after each commit.
+ * @returns The title lists, empty when no list shrinks.
+ */
 function titleListsShorterThanPrevious(titlesPerCommit: string[][]) {
 	return titlesPerCommit.filter(
 		(recordedTitles, index) => index > 0 && recordedTitles.length < titlesPerCommit[index - 1].length,
 	)
 }
 
-/** Reports whether the recorded titles equal one of the row lists in full. */
+/**
+ * Reports whether the recorded titles equal one of the row lists in full.
+ * @param recordedTitles - The titles recorded after one commit.
+ * @param rowLists - The row lists the server listed.
+ * @returns Whether the titles are a whole row list.
+ */
 function isWholeRowList(recordedTitles: string[], rowLists: TaskNode[][]) {
 	return rowLists.some((rowList) => titles(rowList).join('\n') === recordedTitles.join('\n'))
 }
 
-/** Returns each recorded title list that does not equal a whole row list. */
+/**
+ * Returns each recorded title list that does not equal a whole row list.
+ * @param titlesPerCommit - The titles recorded after each commit.
+ * @param rowLists - The row lists the server listed.
+ * @returns The title lists, empty when each is a whole row list.
+ */
 function titleListsNotWholeRowList(titlesPerCommit: string[][], rowLists: TaskNode[][]) {
 	return titlesPerCommit.filter((recordedTitles) => !isWholeRowList(recordedTitles, rowLists))
 }
 
-/** Expects title lists to start a row list until one is a whole row list, later ones whole, and none to shrink. */
+/**
+ * Expects title lists to start a row list until one is a whole row list, later ones whole, and none to shrink.
+ * @param titlesPerCommit - The titles recorded after each commit.
+ * @param rowLists - The row lists the server listed.
+ */
 function expectNoRowLeftOut(titlesPerCommit: string[][], rowLists: TaskNode[][]) {
 	const indexOfFirstWholeRowList = titlesPerCommit.findIndex((recordedTitles) =>
 		isWholeRowList(recordedTitles, rowLists),
@@ -288,7 +338,12 @@ function expectNoRowLeftOut(titlesPerCommit: string[][], rowLists: TaskNode[][])
 	expect(titleListsShorterThanPrevious(titlesPerCommit)).toEqual([])
 }
 
-/** Renames a task through the graph client. */
+/**
+ * Renames a task through the graph client.
+ * @param graph - The graph client the rename goes through.
+ * @param id - The task's id.
+ * @param title - The task's new title.
+ */
 async function renameTask(graph: GraphClient, id: string, title: string) {
 	await graph.client.mutation(renameTaskMutation, { id, title }).toPromise()
 }
@@ -561,7 +616,12 @@ const threePagesOfRows = rowsOf(
 /** fourPagesOfRows are eight rows the server lists on four pages of two. */
 const fourPagesOfRows = [...threePagesOfRows, ...rowsOf('Quote the job', 'Renew the contract')]
 
-/** Returns the rows with the row of the given id moved to the top. */
+/**
+ * Returns the rows with the row of the given id moved to the top.
+ * @param rows - The rows.
+ * @param id - The id of the row to move.
+ * @returns The rows, the given row first.
+ */
 function rowsWithRowAtTop(rows: TaskNode[], id: string) {
 	return [...rows.filter((row) => row.id === id), ...rows.filter((row) => row.id !== id)]
 }
