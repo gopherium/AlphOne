@@ -499,6 +499,23 @@ error, and the next press reads the list again before it adds a page.
 <LoadMore query={invoices}>Load more</LoadMore>
 ```
 
+Each row the `select` of `useConnection` returns needs a string `id`,
+which tells the rows apart from page to page. The type check rejects a
+row without one. When a type has no `id` but another field tells its
+rows apart, such as `code` in [Types without an id](#types-without-an-id),
+copy that field into `id` in `select`. A key on `graphKeys` is for the
+cache only, so the rows still need their own `id`.
+
+```ts
+select: (data) =>
+	data.invoiceStatuses && {
+		...data.invoiceStatuses,
+		edges: data.invoiceStatuses.edges.map((edge) => ({
+			node: { ...edge.node, id: String(edge.node.code) },
+		})),
+	},
+```
+
 ## Lists with DataViews
 
 A short table you fill yourself fits the part above. A list a reader

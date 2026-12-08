@@ -9,7 +9,6 @@ import { createGraphClient } from '../graph'
 import type { GraphClient } from '../graph'
 import { HttpResponse, delay, graphql, server } from '../testing'
 import { useConnection } from '../useConnection'
-import type { ConnectionPage } from '../useConnection'
 import { firstTitleIn, pageOf, rowsOf, startOf, tasksQuery, titles, waitForAnsweredReads } from './taskPages'
 import type { TaskNode } from './taskPages'
 
@@ -410,29 +409,6 @@ test('lists a row once when two pages both carry it', async () => {
 	void result.current.fetchNextPage()
 
 	await waitFor(() => expect(result.current.hasNextPage).toBe(false))
-	expect(titles(result.current.rows)).toEqual(['Call the supplier', 'Send the quote', 'Book the courier'])
-})
-
-test('lists every row without an id as its page carries it after loading more', async () => {
-	servePaged(() => rowsOf('Call the supplier', 'Send the quote', 'Book the courier'))
-	const graph = createGraphClient({ onSessionExpired: vi.fn() })
-	const { result } = renderHook(
-		() =>
-			useConnection({
-				query: tasksQuery,
-				variables: { first: 2 },
-				select: (data: { tasks: ConnectionPage<TaskNode> }) => ({
-					pageInfo: data.tasks.pageInfo,
-					edges: data.tasks.edges.map((edge) => ({ node: { title: edge.node.title } })),
-				}),
-			}),
-		{ wrapper: ({ children }: { children: ReactNode }) => <GraphProvider graph={graph}>{children}</GraphProvider> },
-	)
-	await waitFor(() => expect(result.current.hasNextPage).toBe(true))
-
-	void result.current.fetchNextPage()
-
-	await waitFor(() => expect(result.current.rows).toHaveLength(3))
 	expect(titles(result.current.rows)).toEqual(['Call the supplier', 'Send the quote', 'Book the courier'])
 })
 

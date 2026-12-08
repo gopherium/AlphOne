@@ -67,8 +67,13 @@ interface loaderInput<TData, TVariables extends AnyVariables, TNode> {
 /** loadedRows is what a reread reads again: the page count past the first, every loaded id and the last page's ids. */
 interface loadedRows {
 	pageCountPastFirst: number
-	rowIds: Set<unknown>
-	lastPageIds: Set<unknown>
+	rowIds: Set<string>
+	lastPageIds: Set<string>
+}
+
+/** rowWithId is a row a connection lists, known by its id. */
+interface rowWithId {
+	id: string
 }
 
 /**
@@ -76,7 +81,7 @@ interface loadedRows {
  * @param options - The document, its variables, the page selector, and the pause flag.
  * @returns The merged rows beside the load more controls.
  */
-export function useConnection<TData, TVariables extends AnyVariables, TNode>(
+export function useConnection<TData, TVariables extends AnyVariables, TNode extends rowWithId>(
 	options: ConnectionOptions<TData, TVariables, TNode>,
 ): ConnectionResult<TNode, TData> {
 	const variablesKey = JSON.stringify(options.variables)
@@ -152,7 +157,7 @@ function hasJobBeforeNextPage<TNode>(loader: pageLoader<TNode>): boolean {
  * @param firstPage - The query's first page, if it answers the current variables.
  * @param showPages - Shows the loader's pages to the screen.
  */
-function copyQueryRowsIntoPages<TNode>(
+function copyQueryRowsIntoPages<TNode extends rowWithId>(
 	loader: pageLoader<TNode>,
 	firstPage: ConnectionPage<TNode> | undefined,
 	showPages: () => void,
@@ -171,7 +176,7 @@ function copyQueryRowsIntoPages<TNode>(
  * @param firstPage - The query's first page, if it answers the current variables.
  * @returns The pages, the same list when no row changed.
  */
-function pagesWithQueryRows<TNode>(
+function pagesWithQueryRows<TNode extends rowWithId>(
 	pages: ConnectionPage<TNode>[],
 	firstPage: ConnectionPage<TNode> | undefined,
 ): ConnectionPage<TNode>[] {
@@ -186,9 +191,9 @@ function pagesWithQueryRows<TNode>(
  * @param queryRowsById - The rows of the query's first page by their id.
  * @returns The page, the same page when no row changed.
  */
-function pageWithQueryRows<TNode>(
+function pageWithQueryRows<TNode extends rowWithId>(
 	page: ConnectionPage<TNode>,
-	queryRowsById: Map<unknown, TNode>,
+	queryRowsById: Map<string, TNode>,
 ): ConnectionPage<TNode> {
 	const edgesAfterCopy = page.edges.map((edge) => edgeWithQueryRow(edge, queryRowsById))
 	return edgesAfterCopy.some((edge, index) => edge !== page.edges[index]) ? { ...page, edges: edgesAfterCopy } : page
@@ -200,8 +205,11 @@ function pageWithQueryRows<TNode>(
  * @param queryRowsById - The rows of the query's first page by their id.
  * @returns The edge, the same edge when the query lists its row unchanged or not at all.
  */
-function edgeWithQueryRow<TNode>(edge: { node: TNode }, queryRowsById: Map<unknown, TNode>): { node: TNode } {
-	const queryRow = queryRowsById.get(idOf(edge.node))
+function edgeWithQueryRow<TNode extends rowWithId>(
+	edge: { node: TNode },
+	queryRowsById: Map<string, TNode>,
+): { node: TNode } {
+	const queryRow = queryRowsById.get(edge.node.id)
 	if (queryRow === undefined || JSON.stringify(queryRow) === JSON.stringify(edge.node)) {
 		return edge
 	}
@@ -211,10 +219,10 @@ function edgeWithQueryRow<TNode>(edge: { node: TNode }, queryRowsById: Map<unkno
 /**
  * Returns the rows of a page by their id.
  * @param page - The page, if there is one.
- * @returns The rows by id, rows without one left out.
+ * @returns The rows by id.
  */
-function rowsByIdOf<TNode>(page: ConnectionPage<TNode> | undefined): Map<unknown, TNode> {
-	return new Map(rowsOf([page]).filter((row) => idOf(row) !== undefined).map((row) => [idOf(row), row]))
+function rowsByIdOf<TNode extends rowWithId>(page: ConnectionPage<TNode> | undefined): Map<string, TNode> {
+	return new Map(rowsOf([page]).map((row) => [row.id, row]))
 }
 
 /**
@@ -227,7 +235,7 @@ function rowsByIdOf<TNode>(page: ConnectionPage<TNode> | undefined): Map<unknown
  * @param setSnapshot - The setter of the loader snapshot.
  * @returns The loader.
  */
-function usePageLoader<TData, TVariables extends AnyVariables, TNode>(
+function usePageLoader<TData, TVariables extends AnyVariables, TNode extends rowWithId>(
 	graph: { onRefetch: (listener: (operations: readonly string[]) => void) => () => void },
 	query: TypedDocumentNode<TData, TVariables>,
 	variablesKey: string,
@@ -270,7 +278,7 @@ function usePageLoader<TData, TVariables extends AnyVariables, TNode>(
  * @param inputRef - What the loader reads with.
  * @param showPages - Shows the loader's pages to the screen.
  */
-async function runWaitingJobs<TData, TVariables extends AnyVariables, TNode>(
+async function runWaitingJobs<TData, TVariables extends AnyVariables, TNode extends rowWithId>(
 	loader: pageLoader<TNode>,
 	inputRef: { current: loaderInput<TData, TVariables, TNode> },
 	showPages: () => void,
@@ -323,7 +331,7 @@ function keepsPagesOfOlderRefetch<TNode>(loader: pageLoader<TNode>): boolean {
  * @param loader - The loader.
  * @param inputRef - What the loader reads with.
  */
-async function reread<TData, TVariables extends AnyVariables, TNode>(
+async function reread<TData, TVariables extends AnyVariables, TNode extends rowWithId>(
 	loader: pageLoader<TNode>,
 	inputRef: { current: loaderInput<TData, TVariables, TNode> },
 ) {
@@ -355,7 +363,7 @@ async function reread<TData, TVariables extends AnyVariables, TNode>(
  * @param inputRef - What the loader reads with.
  * @param showPages - Shows the loader's pages to the screen.
  */
-async function readNextPage<TData, TVariables extends AnyVariables, TNode>(
+async function readNextPage<TData, TVariables extends AnyVariables, TNode extends rowWithId>(
 	loader: pageLoader<TNode>,
 	inputRef: { current: loaderInput<TData, TVariables, TNode> },
 	showPages: () => void,
@@ -437,7 +445,7 @@ async function firstTwoPages<TData, TVariables extends AnyVariables, TNode>(
  * @param hasNewerRefetch - Reports whether a refetch of the list came after the reread started.
  * @returns The first page and the pages past it the list keeps, undefined when a read failed or a newer refetch came.
  */
-async function rereadPages<TData, TVariables extends AnyVariables, TNode>(
+async function rereadPages<TData, TVariables extends AnyVariables, TNode extends rowWithId>(
 	client: Client,
 	options: ConnectionOptions<TData, TVariables, TNode>,
 	rowsBeforeReread: loadedRows,
@@ -465,7 +473,7 @@ async function rereadPages<TData, TVariables extends AnyVariables, TNode>(
  * @param rowsBeforeReread - The rows loaded before the reread.
  * @returns The pages the list keeps.
  */
-function keptPages<TNode>(
+function keptPages<TNode extends rowWithId>(
 	pagesPastFirst: ConnectionPage<TNode>[],
 	rowsBeforeReread: loadedRows,
 ): ConnectionPage<TNode>[] {
@@ -484,7 +492,10 @@ function keptPages<TNode>(
  * @param rowsBeforeReread - The rows loaded before the reread.
  * @returns Whether to read another page, past the loaded count only while the page just read held a loaded row.
  */
-function shouldRereadAnotherPage<TNode>(pages: ConnectionPage<TNode>[], rowsBeforeReread: loadedRows): boolean {
+function shouldRereadAnotherPage<TNode extends rowWithId>(
+	pages: ConnectionPage<TNode>[],
+	rowsBeforeReread: loadedRows,
+): boolean {
 	if (pages.length <= rowsBeforeReread.pageCountPastFirst) {
 		return true
 	}
@@ -501,7 +512,7 @@ function shouldRereadAnotherPage<TNode>(pages: ConnectionPage<TNode>[], rowsBefo
  * @param pages - The pages the loader keeps, the first page first.
  * @returns The page count past the first beside the ids of every kept row and of the last page's rows.
  */
-function loadedRowsOf<TNode>(pages: ConnectionPage<TNode>[]): loadedRows {
+function loadedRowsOf<TNode extends rowWithId>(pages: ConnectionPage<TNode>[]): loadedRows {
 	return { pageCountPastFirst: pages.length - 1, rowIds: idsOf(pages), lastPageIds: idsOf(pages.slice(-1)) }
 }
 
@@ -517,10 +528,10 @@ function pagesUnlessFirstOnly<TNode>(pages: ConnectionPage<TNode>[]): Connection
 /**
  * Returns the ids of the rows the given pages hold.
  * @param pages - The pages, the first possibly not loaded yet.
- * @returns The ids, rows without one left out.
+ * @returns The ids.
  */
-function idsOf<TNode>(pages: (ConnectionPage<TNode> | undefined)[]): Set<unknown> {
-	return new Set(rowsOf(pages).map(idOf).filter((id) => id !== undefined))
+function idsOf<TNode extends rowWithId>(pages: (ConnectionPage<TNode> | undefined)[]): Set<string> {
+	return new Set(rowsOf(pages).map((row) => row.id))
 }
 
 /**
@@ -564,30 +575,20 @@ function pageIn<TData, TNode>(
 }
 
 /**
- * Returns the rows of the given pages in order, each node with an id listed once.
+ * Returns the rows of the given pages in order, each id listed once.
  * @param pages - The pages, the first possibly not loaded yet.
  * @returns The rows.
  */
-function rowsOf<TNode>(pages: (ConnectionPage<TNode> | undefined)[]): TNode[] {
-	const seen = new Set<unknown>()
+function rowsOf<TNode extends rowWithId>(pages: (ConnectionPage<TNode> | undefined)[]): TNode[] {
+	const rowIds = new Set<string>()
 	const rows: TNode[] = []
 	for (const edge of pages.flatMap((page) => page?.edges ?? [])) {
-		const id = idOf(edge.node)
-		if (id === undefined || !seen.has(id)) {
-			seen.add(id)
+		if (!rowIds.has(edge.node.id)) {
+			rowIds.add(edge.node.id)
 			rows.push(edge.node)
 		}
 	}
 	return rows
-}
-
-/**
- * Returns the id a node carries.
- * @param node - The node.
- * @returns The id, undefined when the node has none.
- */
-function idOf(node: unknown): unknown {
-	return (node as { id?: unknown }).id
 }
 
 /**
