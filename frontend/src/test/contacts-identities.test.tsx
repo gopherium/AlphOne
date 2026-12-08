@@ -19,6 +19,7 @@ import {
 	serveAnaGarcia,
 } from './contactScreen'
 import type { IdentityRow } from './contactScreen'
+import { gate } from './gate'
 import { busyClasses, renderAt, renderLimitedAt, signalsOf } from './render'
 
 /** identityID3 is the id of the third identity a removal test serves. */
@@ -51,6 +52,26 @@ async function addEmailIdentity() {
 	await screen.findByRole('heading', { name: 'Ana García' })
 	await userEvent.type(screen.getByLabelText('Value'), 'maria@example.com')
 	await userEvent.click(screen.getByRole('button', { name: 'Add identity' }))
+}
+
+/**
+ * Serves an identity add that answers once the gate opens.
+ * @param addAnswerGate - The gate that holds the answer of the add.
+ * @returns The identities the adds sent.
+ */
+function serveIdentityAddOnRelease(addAnswerGate: ReturnType<typeof gate>) {
+	const sentIdentities: Record<string, unknown>[] = []
+	server.use(
+		graphql.mutation('AddContactIdentity', async ({ variables }) => {
+			const sentIdentity = variables.identity as Record<string, unknown>
+			sentIdentities.push(sentIdentity)
+			await addAnswerGate.held
+			return HttpResponse.json({
+				data: { addContactIdentity: { __typename: 'ContactIdentity', id: identityID3, ...sentIdentity } },
+			})
+		}),
+	)
+	return sentIdentities
 }
 
 beforeEach(serveAnaGarcia)
@@ -103,6 +124,48 @@ test('adds an email identity to the contact', async () => {
 	})
 	expect(screen.getByLabelText('Value')).toHaveValue('')
 	expect(screen.getByText('Identity added.')).toBeInTheDocument()
+})
+
+test('keeps a value typed while an identity is added once the identity is added', async () => {
+	const addAnswerGate = gate()
+	const sentIdentities = serveIdentityAddOnRelease(addAnswerGate)
+	renderAt(`/contacts/${anaID}`)
+	await screen.findByRole('heading', { name: 'Ana García' })
+	const valueField = screen.getByLabelText('Value')
+	const labelField = screen.getByLabelText('Label')
+	await userEvent.type(valueField, 'maria@example.com')
+	await userEvent.type(labelField, 'Work')
+	await userEvent.click(screen.getByRole('button', { name: 'Add identity' }))
+
+	await userEvent.clear(valueField)
+	await userEvent.type(valueField, 'support@example.com')
+	addAnswerGate.release()
+
+	expect(await screen.findByText('Identity added.')).toBeInTheDocument()
+	expect(sentIdentities).toEqual([{ channel: 'email', identifier: 'maria@example.com', displayName: 'Work' }])
+	expect(valueField).toHaveValue('support@example.com')
+	expect(labelField).toHaveValue('')
+})
+
+test('keeps a label typed while an identity is added once the identity is added', async () => {
+	const addAnswerGate = gate()
+	const sentIdentities = serveIdentityAddOnRelease(addAnswerGate)
+	renderAt(`/contacts/${anaID}`)
+	await screen.findByRole('heading', { name: 'Ana García' })
+	const valueField = screen.getByLabelText('Value')
+	const labelField = screen.getByLabelText('Label')
+	await userEvent.type(valueField, 'maria@example.com')
+	await userEvent.type(labelField, 'Work')
+	await userEvent.click(screen.getByRole('button', { name: 'Add identity' }))
+
+	await userEvent.clear(labelField)
+	await userEvent.type(labelField, 'Home')
+	addAnswerGate.release()
+
+	expect(await screen.findByText('Identity added.')).toBeInTheDocument()
+	expect(sentIdentities).toEqual([{ channel: 'email', identifier: 'maria@example.com', displayName: 'Work' }])
+	expect(valueField).toHaveValue('')
+	expect(labelField).toHaveValue('Home')
 })
 
 test('adds a phone identity through the channel select', async () => {

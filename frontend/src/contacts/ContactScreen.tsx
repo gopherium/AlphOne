@@ -400,8 +400,8 @@ function AddIdentityForm({ contact, formId }: { contact: ContactDetail; formId: 
 			identity: { channel, identifier, displayName: label },
 		})
 		if (addResult.data) {
-			setIdentifier('')
-			setLabel('')
+			setIdentifier((typedIdentifier) => (typedIdentifier === identifier ? '' : typedIdentifier))
+			setLabel((typedLabel) => (typedLabel === label ? '' : typedLabel))
 			toaster.show(__('Identity added.', 'alphone'))
 			refreshContact()
 			return
