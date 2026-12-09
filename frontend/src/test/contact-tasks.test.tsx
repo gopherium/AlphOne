@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test } from 'vitest'
 
 import { sessionQueryKey } from '@gopherium/react-auth'
+import { gate } from './gate'
 import { buttonClasses, renderAt } from './render'
 
 const contactID = '0198c000-0000-7000-8000-000000000401'
@@ -186,18 +187,18 @@ test('shows the time of a contact task before its title and keeps its due date a
 	renderAt(`/contacts/${contactID}`)
 
 	const row = await screen.findByRole('listitem', { name: 'Call her back' })
-	const time = within(row).getByText('09:30')
-	const title = row.querySelector('.alphone-tasks__title') as Element
-	const due = within(row).getByText(dueLabel(today))
-	expect(time.tagName).toBe('TIME')
-	expect(time).toHaveClass('alphone-tasks__time')
-	expect(row.querySelector('.alphone-tasks__check')?.compareDocumentPosition(time)).toBe(
+	const timeText = within(row).getByText('09:30')
+	const titleText = row.querySelector('.alphone-tasks__title') as Element
+	const dueDateText = within(row).getByText(dueLabel(today))
+	expect(timeText.tagName).toBe('TIME')
+	expect(timeText).toHaveClass('alphone-tasks__time')
+	expect(row.querySelector('.alphone-tasks__check')?.compareDocumentPosition(timeText)).toBe(
 		Node.DOCUMENT_POSITION_FOLLOWING,
 	)
-	expect(time.nextElementSibling).toBe(title)
-	expect(time.parentElement).toHaveClass('alphone-tasks__lead')
-	expect(time.parentElement?.parentElement).toBe(row)
-	expect(title.compareDocumentPosition(due) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+	expect(timeText.nextElementSibling).toBe(titleText)
+	expect(timeText.parentElement).toHaveClass('alphone-tasks__lead')
+	expect(timeText.parentElement?.parentElement).toBe(row)
+	expect(titleText.compareDocumentPosition(dueDateText) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
 
 test('leaves the time column blank on a contact task with no time, as wide as a timed one', async () => {
@@ -691,13 +692,10 @@ test('shows under Task title what the server says, with the focus there, until t
 })
 
 test('disables the row control while its update is in flight', async () => {
-	let release: (() => void) | undefined
-	const held = new Promise<void>((resolve) => {
-		release = resolve
-	})
+	const updateAnswerGate = gate()
 	server.use(
 		graphql.mutation('UpdateTask', async ({ variables }) => {
-			await held
+			await updateAnswerGate.held
 			return HttpResponse.json({
 				data: {
 					updateTask: taskNode(taskRow(String(variables.id), 'Call her back', today)),
@@ -717,7 +715,7 @@ test('disables the row control while its update is in flight', async () => {
 			'true',
 		),
 	)
-	release?.()
+	updateAnswerGate.release()
 })
 
 test('says in a toast that the task could not be added when the failure is about no field', async () => {
@@ -764,9 +762,9 @@ test('drops the session when the contact detail is unauthorized', async () => {
 		),
 	)
 
-	const client = renderAt(`/contacts/${contactID}`)
+	const queryClient = renderAt(`/contacts/${contactID}`)
 
-	await waitFor(() => expect(client.getQueryData(sessionQueryKey)).toBeNull())
+	await waitFor(() => expect(queryClient.getQueryData(sessionQueryKey)).toBeNull())
 })
 
 test('leaves the list alone when completing a contact task fails', async () => {

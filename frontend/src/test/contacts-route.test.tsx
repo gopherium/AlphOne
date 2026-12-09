@@ -47,21 +47,21 @@ function serveEmptyList() {
  * @returns The way to rename the contact to Maria Perez on the server.
  */
 function serveRenames(renameAnswerGate?: ReturnType<typeof gate>) {
-	let currentName = 'Ana García'
+	let serverName = 'Ana García'
 	server.use(
 		graphql.query('ContactDetail', ({ variables }) =>
-			HttpResponse.json({ data: { contact: detailFor(String(variables.id), currentName, []) } }),
+			HttpResponse.json({ data: { contact: detailFor(String(variables.id), serverName, []) } }),
 		),
 		graphql.mutation('RenameContact', async ({ variables }) => {
 			await renameAnswerGate?.held
-			currentName = String(variables.name)
+			serverName = String(variables.name)
 			return HttpResponse.json({
-				data: { renameContact: { __typename: 'Contact', id: String(variables.id), name: currentName } },
+				data: { renameContact: { __typename: 'Contact', id: String(variables.id), name: serverName } },
 			})
 		}),
 	)
 	return () => {
-		currentName = 'Maria Perez'
+		serverName = 'Maria Perez'
 	}
 }
 
@@ -73,8 +73,8 @@ function contactsCrumb() {
 	return within(screen.getByRole('navigation', { name: 'Breadcrumbs' })).getByRole('link', { name: 'Contacts' })
 }
 
-/** The answer of a rename the server refuses. */
-const refusedRename = {
+/** The answer of a rename the server rejects. */
+const rejectedRenameAnswer = {
 	data: null,
 	errors: [{ message: 'invalid contact details', extensions: { code: 'VALIDATION' } }],
 }
@@ -107,15 +107,15 @@ test('loads the contact page in a chunk of its own, off the first paint', () => 
 })
 
 test('creates a contact, confirms it and opens its detail', async () => {
-	const newID = '0198c000-0000-7000-8000-000000000009'
+	const newContactID = '0198c000-0000-7000-8000-000000000009'
 	server.use(
 		graphql.mutation('CreateContact', () =>
 			HttpResponse.json({
-				data: { createContact: { __typename: 'Contact', id: newID, name: 'New Ltd' } },
+				data: { createContact: { __typename: 'Contact', id: newContactID, name: 'New Ltd' } },
 			}),
 		),
 		graphql.query('ContactDetail', () =>
-			HttpResponse.json({ data: { contact: detailFor(newID, 'New Ltd', []) } }),
+			HttpResponse.json({ data: { contact: detailFor(newContactID, 'New Ltd', []) } }),
 		),
 	)
 	renderAt('/contacts/new')
@@ -204,13 +204,13 @@ test('drops the session when the create is unauthorized', async () => {
 			}),
 		),
 	)
-	const client = renderAt('/contacts/new')
+	const queryClient = renderAt('/contacts/new')
 
 	await userEvent.type(await screen.findByLabelText('Name (Required)'), 'X')
 	await userEvent.click(screen.getByRole('button', { name: 'Create contact' }))
 
 	await waitFor(() =>
-		expect(client.getQueryData(sessionQueryKey)).toBeNull(),
+		expect(queryClient.getQueryData(sessionQueryKey)).toBeNull(),
 	)
 })
 
@@ -391,32 +391,32 @@ test('sets the plugin panels in the main work under the tasks', async () => {
 })
 
 test('sets the section headings a size above the field labels', async () => {
-	const large = textClasses('heading-lg')
+	const largeHeadingClasses = textClasses('heading-lg')
 	renderAt(`/contacts/${anaID}`)
 	await screen.findByRole('heading', { level: 2, name: 'Ana García' })
 
-	const identities = screen.getByRole('heading', { level: 3, name: 'Identities' })
-	const tasks = screen.getByRole('heading', { level: 3, name: 'Tasks' })
-	expect([...identities.classList]).toEqual(expect.arrayContaining(large))
-	expect([...tasks.classList]).toEqual(expect.arrayContaining(large))
+	const identitiesHeading = screen.getByRole('heading', { level: 3, name: 'Identities' })
+	const tasksHeading = screen.getByRole('heading', { level: 3, name: 'Tasks' })
+	expect([...identitiesHeading.classList]).toEqual(expect.arrayContaining(largeHeadingClasses))
+	expect([...tasksHeading.classList]).toEqual(expect.arrayContaining(largeHeadingClasses))
 })
 
 test('renames a contact', async () => {
-	let currentName = 'Ana García'
+	let serverName = 'Ana García'
 	server.use(
 		graphql.query('ContactDetail', ({ variables }) =>
 			HttpResponse.json({
-				data: { contact: detailFor(String(variables.id), currentName, []) },
+				data: { contact: detailFor(String(variables.id), serverName, []) },
 			}),
 		),
 		graphql.mutation('RenameContact', ({ variables }) => {
-			currentName = String(variables.name)
+			serverName = String(variables.name)
 			return HttpResponse.json({
 				data: {
 					renameContact: {
 						__typename: 'Contact',
 						id: String(variables.id),
-						name: currentName,
+						name: serverName,
 					},
 				},
 			})
@@ -666,7 +666,7 @@ test('shows the server words in the failure notice when the name changed while t
 	server.use(
 		graphql.mutation('RenameContact', async () => {
 			await renameAnswerGate.held
-			return HttpResponse.json(refusedRename)
+			return HttpResponse.json(rejectedRenameAnswer)
 		}),
 	)
 	const nameField = await saveEditedName()
@@ -859,7 +859,7 @@ test('follows a newer name from the server once the reader undid an edit', async
 })
 
 test('reports invalid contact details on rename', async () => {
-	server.use(graphql.mutation('RenameContact', () => HttpResponse.json(refusedRename)))
+	server.use(graphql.mutation('RenameContact', () => HttpResponse.json(rejectedRenameAnswer)))
 
 	const nameField = await saveEditedName()
 
@@ -870,7 +870,7 @@ test('reports invalid contact details on rename', async () => {
 })
 
 test('says aloud what the server said about a renamed contact as the focus moves there', async () => {
-	server.use(graphql.mutation('RenameContact', () => HttpResponse.json(refusedRename)))
+	server.use(graphql.mutation('RenameContact', () => HttpResponse.json(rejectedRenameAnswer)))
 
 	const nameField = await saveEditedName()
 
@@ -879,7 +879,7 @@ test('says aloud what the server said about a renamed contact as the focus moves
 })
 
 test('takes the message about a name away as the reader edits it', async () => {
-	server.use(graphql.mutation('RenameContact', () => HttpResponse.json(refusedRename)))
+	server.use(graphql.mutation('RenameContact', () => HttpResponse.json(rejectedRenameAnswer)))
 	const nameField = await saveEditedName()
 	await screen.findByText('invalid contact details')
 
@@ -893,7 +893,7 @@ test('shows nothing when a refused name is typed again after another one saved',
 	server.use(
 		graphql.mutation('RenameContact', ({ variables }) => {
 			if (variables.name === 'Ana García Ltd') {
-				return HttpResponse.json(refusedRename)
+				return HttpResponse.json(rejectedRenameAnswer)
 			}
 			return HttpResponse.json({
 				data: { renameContact: { __typename: 'Contact', id: anaID, name: String(variables.name) } },
@@ -949,7 +949,7 @@ test('shows no toast when the rename fails', async () => {
 })
 
 test('keeps the message under the name and shows no notice when the server rejects the name on screen', async () => {
-	server.use(graphql.mutation('RenameContact', () => HttpResponse.json(refusedRename)))
+	server.use(graphql.mutation('RenameContact', () => HttpResponse.json(rejectedRenameAnswer)))
 
 	const nameField = await saveEditedName()
 
@@ -1061,14 +1061,14 @@ test('drops the session when the rename is unauthorized', async () => {
 			}),
 		),
 	)
-	const client = renderAt(`/contacts/${anaID}`)
+	const queryClient = renderAt(`/contacts/${anaID}`)
 	const nameField = await screen.findByLabelText('Name (Required)')
 
 	await userEvent.type(nameField, ' Ltd')
 	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
 	await waitFor(() =>
-		expect(client.getQueryData(sessionQueryKey)).toBeNull(),
+		expect(queryClient.getQueryData(sessionQueryKey)).toBeNull(),
 	)
 })
 
@@ -1107,10 +1107,10 @@ test('drops the session when the contact detail is unauthorized', async () => {
 		),
 	)
 
-	const client = renderAt(`/contacts/${anaID}`)
+	const queryClient = renderAt(`/contacts/${anaID}`)
 
 	await waitFor(() =>
-		expect(client.getQueryData(sessionQueryKey)).toBeNull(),
+		expect(queryClient.getQueryData(sessionQueryKey)).toBeNull(),
 	)
 })
 

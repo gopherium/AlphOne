@@ -264,13 +264,10 @@ test('takes the message about an identity away when the reader picks another cha
 })
 
 test('puts the answer about a value in a toast when the reader picked another channel before it came', async () => {
-	let answer = () => {}
-	const answered = new Promise<void>((resolve) => {
-		answer = resolve
-	})
+	const addAnswerGate = gate()
 	server.use(
 		graphql.mutation('AddContactIdentity', async () => {
-			await answered
+			await addAnswerGate.held
 			return HttpResponse.json(heldByBruno)
 		}),
 	)
@@ -278,7 +275,7 @@ test('puts the answer about a value in a toast when the reader picked another ch
 
 	await userEvent.click(screen.getByRole('combobox', { name: 'Channel' }))
 	await userEvent.click(await screen.findByRole('option', { name: 'Phone' }))
-	answer()
+	addAnswerGate.release()
 
 	const toast = await screen.findByText('Could not add the identity. Already on contact Bruno.', {
 		selector: '.godmin-toast',
@@ -389,13 +386,13 @@ test('drops the session when the identity add is unauthorized', async () => {
 			}),
 		),
 	)
-	const client = renderAt(`/contacts/${anaID}`)
+	const queryClient = renderAt(`/contacts/${anaID}`)
 	await screen.findByRole('heading', { name: 'Ana García' })
 
 	await userEvent.type(screen.getByLabelText('Value'), 'maria@example.com')
 	await userEvent.click(screen.getByRole('button', { name: 'Add identity' }))
 
-	await waitFor(() => expect(client.getQueryData(sessionQueryKey)).toBeNull())
+	await waitFor(() => expect(queryClient.getQueryData(sessionQueryKey)).toBeNull())
 })
 
 test('drops the session when the identity removal is unauthorized', async () => {
@@ -407,23 +404,23 @@ test('drops the session when the identity removal is unauthorized', async () => 
 			}),
 		),
 	)
-	const client = renderAt(`/contacts/${anaID}`)
+	const queryClient = renderAt(`/contacts/${anaID}`)
 	await screen.findByRole('heading', { name: 'Ana García' })
 
 	await userEvent.click(within(await askToRemove('184467235')).getByRole('button', { name: 'Remove' }))
 
-	await waitFor(() => expect(client.getQueryData(sessionQueryKey)).toBeNull())
+	await waitFor(() => expect(queryClient.getQueryData(sessionQueryKey)).toBeNull())
 })
 
 test('asks before it removes an identity, in a red question that says it cannot be undone', async () => {
 	renderAt(`/contacts/${anaID}`)
 	await screen.findByRole('heading', { name: 'Ana García' })
 
-	const question = await askToRemove('184467235')
+	const removeDialog = await askToRemove('184467235')
 
-	expect(question).toHaveAccessibleDescription('This action cannot be undone.')
-	expect(within(question).getByRole('button', { name: 'Remove' }).className).toMatch(/irreversible/)
-	expect(within(question).getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
+	expect(removeDialog).toHaveAccessibleDescription('This action cannot be undone.')
+	expect(within(removeDialog).getByRole('button', { name: 'Remove' }).className).toMatch(/irreversible/)
+	expect(within(removeDialog).getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
 })
 
 test('keeps the identity and sends nothing when the reader cancels its removal', async () => {
@@ -526,54 +523,51 @@ test('puts the focus on the first field of Add identity once the only identity g
 })
 
 test('holds the question with a spinner on Remove until the removal ends', async () => {
-	let answer = () => {}
-	const answered = new Promise<void>((resolve) => {
-		answer = resolve
-	})
+	const removeAnswerGate = gate()
 	server.use(
 		graphql.mutation('DeleteContactIdentity', async () => {
-			await answered
+			await removeAnswerGate.held
 			return HttpResponse.json({ data: { deleteContactIdentity: true } })
 		}),
 	)
 	renderAt(`/contacts/${anaID}`)
 	await screen.findByRole('heading', { name: 'Ana García' })
-	const question = await askToRemove('184467235')
-	const remove = within(question).getByRole('button', { name: 'Remove' })
+	const removeDialog = await askToRemove('184467235')
+	const removeButton = within(removeDialog).getByRole('button', { name: 'Remove' })
 
-	await userEvent.click(remove)
-	await waitFor(() => expect(remove).toHaveAttribute('aria-disabled', 'true'))
-	expect([...remove.classList]).toEqual(expect.arrayContaining(busyClasses()))
+	await userEvent.click(removeButton)
+	await waitFor(() => expect(removeButton).toHaveAttribute('aria-disabled', 'true'))
+	expect([...removeButton.classList]).toEqual(expect.arrayContaining(busyClasses()))
 	await userEvent.keyboard('{Escape}')
-	expect(screen.getByRole('alertdialog', { name: 'Remove 184467235?' })).toBe(question)
+	expect(screen.getByRole('alertdialog', { name: 'Remove 184467235?' })).toBe(removeDialog)
 	expect(screen.queryByText('Identity removed.')).not.toBeInTheDocument()
-	answer()
+	removeAnswerGate.release()
 
 	await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
 	expect(screen.getByText('Identity removed.')).toBeInTheDocument()
 })
 
 test.each([
-	{ answered: { message: 'internal error' }, words: 'Could not remove the identity.' },
+	{ serverError: { message: 'internal error' }, words: 'Could not remove the identity.' },
 	{
-		answered: { message: 'identity not found', extensions: { code: 'NOT_FOUND', reason: 'identity_not_found' } },
+		serverError: { message: 'identity not found', extensions: { code: 'NOT_FOUND', reason: 'identity_not_found' } },
 		words: 'Could not remove the identity. That address is no longer on this contact.',
 	},
-])('says inside the question that an identity could not be removed: $words', async ({ answered, words }) => {
+])('says inside the question that an identity could not be removed: $words', async ({ serverError, words }) => {
 	configureAppErrorText()
-	server.use(graphql.mutation('DeleteContactIdentity', () => HttpResponse.json({ data: null, errors: [answered] })))
+	server.use(graphql.mutation('DeleteContactIdentity', () => HttpResponse.json({ data: null, errors: [serverError] })))
 	renderAt(`/contacts/${anaID}`)
 	await screen.findByRole('heading', { name: 'Ana García' })
-	const question = await askToRemove('184467235')
-	const remove = within(question).getByRole('button', { name: 'Remove' })
+	const removeDialog = await askToRemove('184467235')
+	const removeButton = within(removeDialog).getByRole('button', { name: 'Remove' })
 
-	await userEvent.click(remove)
+	await userEvent.click(removeButton)
 
-	expect(await within(question).findByText(words)).toBeInTheDocument()
-	expect(screen.getByRole('alertdialog', { name: 'Remove 184467235?' })).toBe(question)
+	expect(await within(removeDialog).findByText(words)).toBeInTheDocument()
+	expect(screen.getByRole('alertdialog', { name: 'Remove 184467235?' })).toBe(removeDialog)
 	expect(document.querySelector('.godmin-toast')).toBeNull()
 	expect(screen.queryByText('Identity removed.')).not.toBeInTheDocument()
-	await waitFor(() => expect(remove).not.toHaveAttribute('aria-disabled', 'true'))
+	await waitFor(() => expect(removeButton).not.toHaveAttribute('aria-disabled', 'true'))
 })
 
 /** shortLimit is the time limit in milliseconds a busy dialog waits on its write in a test that runs past it. */
@@ -584,15 +578,15 @@ test('stops a removal past the time limit and says inside the question that the 
 	const signals = signalsOf('DeleteContactIdentity')
 	renderLimitedAt(`/contacts/${anaID}`, shortLimit)
 	await screen.findByRole('heading', { name: 'Ana García' })
-	const question = await askToRemove('184467235')
-	const remove = within(question).getByRole('button', { name: 'Remove' })
+	const removeDialog = await askToRemove('184467235')
+	const removeButton = within(removeDialog).getByRole('button', { name: 'Remove' })
 
-	await userEvent.click(remove)
+	await userEvent.click(removeButton)
 
-	expect(await within(question).findByText('Could not get a valid response from the server.')).toBeInTheDocument()
+	expect(await within(removeDialog).findByText('Could not get a valid response from the server.')).toBeInTheDocument()
 	expect(signals).toHaveLength(1)
 	expect(signals[0]?.aborted).toBe(true)
-	await waitFor(() => expect(remove).not.toHaveAttribute('aria-disabled', 'true'))
+	await waitFor(() => expect(removeButton).not.toHaveAttribute('aria-disabled', 'true'))
 	expect(screen.getByText('WhatsApp: 184467235 (Ana G)')).toBeInTheDocument()
 	expect(screen.queryByText('Could not remove the identity.')).not.toBeInTheDocument()
 	expect(document.querySelector('.godmin-toast')).toBeNull()

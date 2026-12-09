@@ -743,9 +743,9 @@ test('drops the session when the contacts request is unauthorized', async () => 
 		),
 	)
 
-	const client = renderAt('/contacts')
+	const queryClient = renderAt('/contacts')
 
-	await waitFor(() => expect(client.getQueryData(sessionQueryKey)).toBeNull())
+	await waitFor(() => expect(queryClient.getQueryData(sessionQueryKey)).toBeNull())
 })
 
 test('lays the contacts out as a list on a phone', async () => {
