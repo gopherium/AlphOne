@@ -157,8 +157,8 @@ test('keeps the time of a postponed task, sending the new day alone', async () =
 	expect(patched[0]).toEqual({ id: callID, body: { due_on: tomorrow } })
 	await screen.findByText(movedToast(tomorrow))
 	await userEvent.click(screen.getByRole('link', { name: 'Next day' }))
-	const moved = await screen.findByRole('listitem', { name: 'Call the supplier' })
-	expect(within(moved).getByText('09:30')).toHaveClass('alphone-tasks__time')
+	const nextDayRow = await screen.findByRole('listitem', { name: 'Call the supplier' })
+	expect(within(nextDayRow).getByText('09:30')).toHaveClass('alphone-tasks__time')
 })
 
 test('starts the quick add with no time', async () => {

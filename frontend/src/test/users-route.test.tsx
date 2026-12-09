@@ -142,9 +142,9 @@ test('leaves API tokens out of the header, now that it is a tab', async () => {
 test('draws Add User as a compact button, as a WordPress page header does', async () => {
 	renderAt('/users')
 
-	const add = await screen.findByRole('link', { name: 'Add User' })
-	expect(add).toHaveAttribute('href', '/users/new')
-	expect([...add.classList]).toEqual(buttonLinkClasses('solid', 'compact'))
+	const addUserLink = await screen.findByRole('link', { name: 'Add User' })
+	expect(addUserLink).toHaveAttribute('href', '/users/new')
+	expect([...addUserLink.classList]).toEqual(buttonLinkClasses('solid', 'compact'))
 })
 
 test('names the list region Users', async () => {

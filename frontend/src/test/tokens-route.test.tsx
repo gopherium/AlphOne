@@ -380,8 +380,8 @@ test('lines the list up with the title, out to the canvas edges, as the Users ta
 test('draws Add Token as a compact button, as a WordPress page header does', async () => {
 	renderAt('/users/tokens')
 
-	const add = await screen.findByRole('link', { name: 'Add Token' })
-	expect([...add.classList]).toEqual(buttonLinkClasses('solid', 'compact'))
+	const addTokenLink = await screen.findByRole('link', { name: 'Add Token' })
+	expect([...addTokenLink.classList]).toEqual(buttonLinkClasses('solid', 'compact'))
 })
 
 test('names the list region as the tab names the tokens', async () => {
@@ -514,9 +514,9 @@ test('shows an empty state with a solid add button at its default size when no t
 	renderAt('/users/tokens')
 
 	const title = await screen.findByRole('heading', { level: 3, name: 'No API tokens yet' })
-	const add = within(title.closest('.godmin-empty') as HTMLElement).getByRole('link', { name: 'Add Token' })
-	expect(add).toHaveAttribute('href', '/users/tokens/new')
-	expect([...add.classList]).toEqual(buttonLinkClasses('solid'))
+	const addTokenLink = within(title.closest('.godmin-empty') as HTMLElement).getByRole('link', { name: 'Add Token' })
+	expect(addTokenLink).toHaveAttribute('href', '/users/tokens/new')
+	expect([...addTokenLink.classList]).toEqual(buttonLinkClasses('solid'))
 })
 
 /**
