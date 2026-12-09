@@ -6,15 +6,15 @@ import {
 	HttpResponse,
 	adminSession,
 	buttonClasses,
+	cardClasses,
 	graphql,
 	http,
 	paging,
 	server,
 	textClasses,
 } from '@alphone/frontend-sdk/testing'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ComponentType } from 'react'
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 
 import {
@@ -322,18 +322,6 @@ test('sets the Fields heading and a repeater heading a size above the field labe
 	expect([...fields.classList]).toEqual(expect.arrayContaining(textClasses('heading-lg')))
 	expect([...repeater.classList]).toEqual(expect.arrayContaining(textClasses('heading-md')))
 })
-
-/**
- * Returns the classes the given part of a card renders with.
- * @param Part - The card part to sample.
- * @returns The class names, in order.
- */
-function cardClasses(Part: ComponentType) {
-	const { container, unmount } = render(<Part />)
-	const classes = [...(container.firstElementChild as Element).classList]
-	unmount()
-	return classes
-}
 
 test('frames a repeater in a card, its name in the header and its add form and entries in the content', async () => {
 	serveCatalogue([history, jobTitle])
