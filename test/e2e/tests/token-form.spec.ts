@@ -19,35 +19,35 @@ const reader = {
 	password: 'correct horse battery',
 }
 
-/** SignedIn is the browser state of an account that has signed in. */
-type SignedIn = Awaited<ReturnType<BrowserContext['storageState']>>
+/** SignedInState is the browser state of an account that has signed in. */
+type SignedInState = Awaited<ReturnType<BrowserContext['storageState']>>
 
-/** spanish is the signed-in state of the reader once it reads Spanish. */
-let spanish: SignedIn
+/** spanishReaderState is the signed-in state of the reader once it reads Spanish. */
+let spanishReaderState: SignedInState
 
 /**
  * Signs the reader in and picks Spanish on the Language screen.
  * @param browser - The browser the reader's context opens in.
  * @returns The reader's signed-in state.
  */
-async function signInInSpanish(browser: Browser): Promise<SignedIn> {
-	const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } })
-	const page = await context.newPage()
-	await page.goto('/')
-	await page.getByLabel('Email').fill(reader.email)
-	await page.getByLabel('Password').fill(reader.password)
-	await page.getByRole('button', { name: 'Log in' }).click()
-	await expect(page.getByRole('heading', { name: 'Tasks' })).toBeVisible()
+async function signInInSpanish(browser: Browser): Promise<SignedInState> {
+	const readerContext = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } })
+	const readerPage = await readerContext.newPage()
+	await readerPage.goto('/')
+	await readerPage.getByLabel('Email').fill(reader.email)
+	await readerPage.getByLabel('Password').fill(reader.password)
+	await readerPage.getByRole('button', { name: 'Log in' }).click()
+	await expect(readerPage.getByRole('heading', { name: 'Tasks' })).toBeVisible()
 
-	await page.goto('/language')
-	await page.getByRole('combobox', { name: 'Language' }).click()
-	await page.getByRole('option', { name: 'es-ES' }).click()
-	await page.getByRole('button', { name: 'Save' }).click()
-	await expect(page.getByText('The language changes when the page next loads.')).toBeVisible()
+	await readerPage.goto('/language')
+	await readerPage.getByRole('combobox', { name: 'Language' }).click()
+	await readerPage.getByRole('option', { name: 'es-ES' }).click()
+	await readerPage.getByRole('button', { name: 'Save' }).click()
+	await expect(readerPage.getByText('The language changes when the page next loads.')).toBeVisible()
 
-	const state = await context.storageState()
-	await context.close()
-	return state
+	const readerState = await readerContext.storageState()
+	await readerContext.close()
+	return readerState
 }
 
 /**
@@ -57,19 +57,19 @@ async function signInInSpanish(browser: Browser): Promise<SignedIn> {
  * @returns The page showing the form.
  */
 async function openForm(browser: Browser, viewport: { width: number; height: number }): Promise<Page> {
-	const context = await browser.newContext({ baseURL, storageState: spanish, viewport })
-	const page = await context.newPage()
-	await page.goto('/users/tokens/new')
-	await expect(page.getByRole('heading', { level: 2, name: 'Token nuevo' })).toBeVisible()
-	await expect(page.getByRole('checkbox', { name: 'Escribir correo electrónico' })).toBeVisible()
-	return page
+	const spanishReaderContext = await browser.newContext({ baseURL, storageState: spanishReaderState, viewport })
+	const spanishReaderPage = await spanishReaderContext.newPage()
+	await spanishReaderPage.goto('/users/tokens/new')
+	await expect(spanishReaderPage.getByRole('heading', { level: 2, name: 'Token nuevo' })).toBeVisible()
+	await expect(spanishReaderPage.getByRole('checkbox', { name: 'Escribir correo electrónico' })).toBeVisible()
+	return spanishReaderPage
 }
 
 test.beforeAll(async ({ browser }) => {
-	const admin = await browser.newContext({ baseURL, storageState: authFile })
-	await provisionUser(await admin.newPage(), browser, reader)
-	await admin.close()
-	spanish = await signInInSpanish(browser)
+	const adminContext = await browser.newContext({ baseURL, storageState: authFile })
+	await provisionUser(await adminContext.newPage(), browser, reader)
+	await adminContext.close()
+	spanishReaderState = await signInInSpanish(browser)
 })
 
 test('keeps every area label and description beside its box on a phone', async ({ browser }) => {
