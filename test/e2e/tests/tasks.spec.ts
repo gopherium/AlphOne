@@ -360,6 +360,26 @@ test('carries work left over from an earlier day into today', async ({ page }) =
 	await expect(page.getByRole('listitem', { name: title })).toBeVisible()
 })
 
+test('draws each day arrow as a square as tall as New task, on a desktop and on a phone', async ({ page }) => {
+	for (const size of [
+		{ width: 1280, height: 800 },
+		{ width: 390, height: 844 },
+	]) {
+		await page.setViewportSize(size)
+		await page.goto('/tasks')
+		const newTaskHeight = await page
+			.getByRole('link', { name: 'New task', exact: true })
+			.evaluate((element) => element.getBoundingClientRect().height)
+		for (const name of ['Previous day', 'Next day']) {
+			const arrowSize = await page.getByRole('link', { name, exact: true }).evaluate((element) => {
+				const rect = element.getBoundingClientRect()
+				return { width: rect.width, height: rect.height }
+			})
+			expect(arrowSize, `${name} at ${size.width} pixels`).toEqual({ width: newTaskHeight, height: newTaskHeight })
+		}
+	}
+})
+
 test('adds a task with a due date and a priority from the tasks screen', async ({ page }) => {
 	const title = `Order more boxes ${Date.now()}`
 
