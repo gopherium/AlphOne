@@ -11,6 +11,7 @@ import {
 	PageScreen,
 	SectionTitle,
 	Stack,
+	Tooltip,
 	__,
 	chevronLeft,
 	chevronRight,
@@ -20,8 +21,8 @@ import {
 } from '@alphone/frontend-sdk'
 import { useConnection } from '@alphone/frontend-sdk'
 import type { ConnectionResult } from '@alphone/frontend-sdk'
-import { Tooltip } from '@wordpress/ui'
 import { Link, useNavigate } from '@tanstack/react-router'
+import type { ComponentProps } from 'react'
 
 import { formatDay, shiftDate } from './format'
 import { dayTasksQuery, overdueTasksQuery } from './operations'
@@ -85,23 +86,7 @@ export function TasksScreen({ date, today }: { date: string; today: string }) {
 function DayNavigation({ date, today }: { date: string; today: string }) {
 	return (
 		<Stack direction="row" gap="xs" align="center">
-			<Tooltip.Root>
-				<Tooltip.Trigger
-					render={
-						<ButtonLink
-							className="alphone-tasks__day-navigation-link"
-							variant="minimal"
-							tone="neutral"
-							size="compact"
-							aria-label={__('Previous day', 'alphone')}
-							render={<Link to="/tasks" search={{ date: shiftDate(date, -1) }} />}
-						>
-							<ButtonLink.Icon icon={chevronLeft} />
-						</ButtonLink>
-					}
-				/>
-				<Tooltip.Popup>{__('Previous day', 'alphone')}</Tooltip.Popup>
-			</Tooltip.Root>
+			<DayArrowLink day={shiftDate(date, -1)} icon={chevronLeft} label={__('Previous day', 'alphone')} />
 			{date === today ? null : (
 				<ButtonLink
 					variant="minimal"
@@ -112,24 +97,42 @@ function DayNavigation({ date, today }: { date: string; today: string }) {
 					{__('Today', 'alphone')}
 				</ButtonLink>
 			)}
-			<Tooltip.Root>
-				<Tooltip.Trigger
-					render={
-						<ButtonLink
-							className="alphone-tasks__day-navigation-link"
-							variant="minimal"
-							tone="neutral"
-							size="compact"
-							aria-label={__('Next day', 'alphone')}
-							render={<Link to="/tasks" search={{ date: shiftDate(date, 1) }} />}
-						>
-							<ButtonLink.Icon icon={chevronRight} />
-						</ButtonLink>
-					}
-				/>
-				<Tooltip.Popup>{__('Next day', 'alphone')}</Tooltip.Popup>
-			</Tooltip.Root>
+			<DayArrowLink day={shiftDate(date, 1)} icon={chevronRight} label={__('Next day', 'alphone')} />
 		</Stack>
+	)
+}
+
+/**
+ * Renders an icon-only link to a day, with its label in a tooltip.
+ * @returns The day arrow link.
+ */
+function DayArrowLink({
+	day,
+	icon,
+	label,
+}: {
+	day: string
+	icon: ComponentProps<typeof ButtonLink.Icon>['icon']
+	label: string
+}) {
+	return (
+		<Tooltip.Root>
+			<Tooltip.Trigger
+				render={
+					<ButtonLink
+						className="alphone-tasks__day-navigation-link"
+						variant="minimal"
+						tone="neutral"
+						size="compact"
+						aria-label={label}
+						render={<Link to="/tasks" search={{ date: day }} />}
+					>
+						<ButtonLink.Icon icon={icon} />
+					</ButtonLink>
+				}
+			/>
+			<Tooltip.Popup>{label}</Tooltip.Popup>
+		</Tooltip.Root>
 	)
 }
 
