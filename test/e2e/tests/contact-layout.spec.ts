@@ -36,12 +36,12 @@ async function seedContact(request: APIRequestContext, stamp: number): Promise<s
 /**
  * Returns the bounding box of a locator, failing when it renders none.
  * @param page - The page showing the contact.
- * @param found - What to measure.
+ * @param locator - What to measure.
  * @returns The box.
  */
-async function boxOf(page: Page, found: ReturnType<Page['locator']>): Promise<Box> {
-	await expect(found).toBeVisible()
-	const box = await found.boundingBox()
+async function boxOf(page: Page, locator: ReturnType<Page['locator']>): Promise<Box> {
+	await expect(locator).toBeVisible()
+	const box = await locator.boundingBox()
 	expect(box, 'the element renders no box').not.toBeNull()
 	return box as Box
 }
@@ -58,32 +58,34 @@ async function openContact(page: Page, request: APIRequestContext, size: { width
 	const id = await seedContact(request, stamp)
 	await page.setViewportSize(size)
 	await page.goto(`/contacts/${id}`)
-	const list = await boxOf(page, page.getByRole('list', { name: 'Contact tasks' }))
-	const fields = await boxOf(page, page.getByRole('heading', { name: 'Fields', exact: true }))
-	return { stamp, list, fields }
+	const taskListBox = await boxOf(page, page.getByRole('list', { name: 'Contact tasks' }))
+	const fieldsHeadingBox = await boxOf(page, page.getByRole('heading', { name: 'Fields', exact: true }))
+	return { stamp, taskListBox, fieldsHeadingBox }
 }
 
 test('sets the fields under the tasks and the name beside them on a desktop', async ({ page, request }) => {
-	const { list, fields } = await openContact(page, request, { width: 1280, height: 720 })
-	const details = page.getByRole('region', { name: 'Contact details' })
-	const name = await boxOf(page, details.getByLabel('Name (Required)', { exact: true }))
+	const { taskListBox, fieldsHeadingBox } = await openContact(page, request, { width: 1280, height: 720 })
+	const detailsRegion = page.getByRole('region', { name: 'Contact details' })
+	const nameBox = await boxOf(page, detailsRegion.getByLabel('Name (Required)', { exact: true }))
 
-	expect(fields.y).toBeGreaterThanOrEqual(list.y + list.height)
-	expect(name.x).toBeGreaterThanOrEqual(list.x + list.width)
-	expect(name.y).toBeLessThan(list.y + list.height)
+	expect(fieldsHeadingBox.y).toBeGreaterThanOrEqual(taskListBox.y + taskListBox.height)
+	expect(nameBox.x).toBeGreaterThanOrEqual(taskListBox.x + taskListBox.width)
+	expect(nameBox.y).toBeLessThan(taskListBox.y + taskListBox.height)
 })
 
 test('stacks the details under the main work on a tablet and keeps the task form inside', async ({ page, request }) => {
 	const { stamp } = await openContact(page, request, { width: 800, height: 1000 })
-	const main = await boxOf(page, page.locator('.godmin-page__main'))
-	const details = await boxOf(page, page.getByRole('region', { name: 'Contact details' }))
-	const form = await boxOf(page, page.locator('.alphone-tasks__add--contact'))
+	const mainColumnBox = await boxOf(page, page.locator('.godmin-page__main'))
+	const detailsBox = await boxOf(page, page.getByRole('region', { name: 'Contact details' }))
+	const taskFormBox = await boxOf(page, page.locator('.alphone-tasks__add--contact'))
 
-	expect(details.y, 'the tablet stacks the details under the main work').toBeGreaterThanOrEqual(main.y + main.height)
-	expect(form.x + form.width).toBeLessThanOrEqual(main.x + main.width + 0.5)
-	const share = await page.evaluate((name) => {
+	expect(detailsBox.y, 'the tablet stacks the details under the main work').toBeGreaterThanOrEqual(
+		mainColumnBox.y + mainColumnBox.height,
+	)
+	expect(taskFormBox.x + taskFormBox.width).toBeLessThanOrEqual(mainColumnBox.x + mainColumnBox.width + 0.5)
+	const leadWidthShare = await page.evaluate((taskTitle) => {
 		const row = [...document.querySelectorAll('.alphone-tasks__row')].find(
-			(candidate) => candidate.getAttribute('aria-label') === name,
+			(candidate) => candidate.getAttribute('aria-label') === taskTitle,
 		)
 		const lead = row?.querySelector('.alphone-tasks__lead')
 		if (!row || !lead) {
@@ -91,7 +93,7 @@ test('stacks the details under the main work on a tablet and keeps the task form
 		}
 		return lead.getBoundingClientRect().width / row.getBoundingClientRect().width
 	}, `Approve the pricing before the renewal ${stamp}`)
-	expect(share).toBeGreaterThan(0.5)
+	expect(leadWidthShare).toBeGreaterThan(0.5)
 })
 
 test('keeps the title, the due date and Postpone of a normal contact task on one line on a desktop', async ({
@@ -116,19 +118,19 @@ test('keeps the title, the due date and Postpone of a normal contact task on one
 })
 
 test('moves the fields under the tasks on a phone', async ({ page, request }) => {
-	const { list, fields } = await openContact(page, request, { width: 390, height: 844 })
+	const { taskListBox, fieldsHeadingBox } = await openContact(page, request, { width: 390, height: 844 })
 
-	expect(fields.y).toBeGreaterThanOrEqual(list.y + list.height)
+	expect(fieldsHeadingBox.y).toBeGreaterThanOrEqual(taskListBox.y + taskListBox.height)
 })
 
 test('gives the tasks and the fields all the room the details leave on a wide screen', async ({ page, request }) => {
-	const { list, fields } = await openContact(page, request, { width: 1920, height: 1080 })
-	const main = await boxOf(page, page.locator('.godmin-page__main'))
-	const details = await boxOf(page, page.getByRole('region', { name: 'Contact details' }))
+	const { taskListBox, fieldsHeadingBox } = await openContact(page, request, { width: 1920, height: 1080 })
+	const mainColumnBox = await boxOf(page, page.locator('.godmin-page__main'))
+	const detailsBox = await boxOf(page, page.getByRole('region', { name: 'Contact details' }))
 
-	expect(Math.abs(details.width - 408)).toBeLessThanOrEqual(1)
-	expect(Math.abs(main.width - 1140)).toBeLessThanOrEqual(1)
-	expect(fields.y).toBeGreaterThanOrEqual(list.y + list.height)
+	expect(Math.abs(detailsBox.width - 408)).toBeLessThanOrEqual(1)
+	expect(Math.abs(mainColumnBox.width - 1140)).toBeLessThanOrEqual(1)
+	expect(fieldsHeadingBox.y).toBeGreaterThanOrEqual(taskListBox.y + taskListBox.height)
 })
 
 test('sets Channel and Value on a line, Label on the next and Add identity under the row', async ({

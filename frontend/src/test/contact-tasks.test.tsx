@@ -13,7 +13,7 @@ const callID = '0198c000-0000-7000-8000-000000000402'
 const quoteID = '0198c000-0000-7000-8000-000000000403'
 
 /** The words the server answers a task with no title with. */
-const emptyTitle = 'task: empty title'
+const emptyTitleMessage = 'task: empty title'
 
 // These dates are computed independently of the screen's own date helper.
 function localDate(offsetDays: number) {
@@ -107,14 +107,14 @@ function contactDetail(id: string, rows: ReturnType<typeof taskRow>[], endCursor
 }
 
 let contactFilters: string[] = []
-let created: Record<string, unknown>[] = []
-let patched: Record<string, unknown>[] = []
+let createdTaskInputs: Record<string, unknown>[] = []
+let taskChanges: Record<string, unknown>[] = []
 let tasks: ReturnType<typeof taskRow>[] = []
 
 beforeEach(() => {
 	contactFilters = []
-	created = []
-	patched = []
+	createdTaskInputs = []
+	taskChanges = []
 	tasks = [taskRow(callID, 'Call her back', today), taskRow(quoteID, 'Send the quote', tomorrow)]
 	server.use(
 		graphql.query('ContactDetail', ({ variables }) => {
@@ -123,7 +123,7 @@ beforeEach(() => {
 		}),
 		graphql.mutation('CreateTask', ({ variables }) => {
 			const input = variables.input as Record<string, unknown>
-			created.push({
+			createdTaskInputs.push({
 				title: input.title,
 				due_on: input.dueOn,
 				contact_id: input.contactId,
@@ -143,8 +143,8 @@ beforeEach(() => {
 		graphql.mutation('UpdateTask', ({ variables }) => {
 			const input = variables.input as { status?: string; dueOn?: string }
 			const id = String(variables.id)
-			const timed = 'dueTime' in input ? { due_time: input.dueTime } : {}
-			patched.push({ id, status: input.status, due_on: input.dueOn, ...timed })
+			const dueTimeChange = 'dueTime' in input ? { due_time: input.dueTime } : {}
+			taskChanges.push({ id, status: input.status, due_on: input.dueOn, ...dueTimeChange })
 			tasks = tasks.filter((row) => row.id !== id)
 			return HttpResponse.json({
 				data: {
@@ -282,8 +282,8 @@ test('completes a task from the contact page', async () => {
 	const row = screen.getByRole('listitem', { name: 'Call her back' })
 	await userEvent.click(within(row).getByRole('checkbox', { name: 'Complete' }))
 
-	await waitFor(() => expect(patched).toHaveLength(1))
-	expect(patched[0]).toMatchObject({ id: callID, status: 'done' })
+	await waitFor(() => expect(taskChanges).toHaveLength(1))
+	expect(taskChanges[0]).toMatchObject({ id: callID, status: 'done' })
 	expect(await screen.findByText('Task completed.')).toBeInTheDocument()
 })
 
@@ -296,8 +296,8 @@ test('undoes a completion on the contact page from its toast', async () => {
 
 	await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
 
-	await waitFor(() => expect(patched).toHaveLength(2))
-	expect(patched[1]).toMatchObject({ id: callID, status: 'open' })
+	await waitFor(() => expect(taskChanges).toHaveLength(2))
+	expect(taskChanges[1]).toMatchObject({ id: callID, status: 'open' })
 })
 
 test('rereads the task list that is open when an undo lands from another screen', async () => {
@@ -337,8 +337,8 @@ test('pushes a task to tomorrow from the contact page', async () => {
 	const row = screen.getByRole('listitem', { name: 'Call her back' })
 	await userEvent.click(within(row).getByRole('button', { name: 'Postpone' }))
 
-	await waitFor(() => expect(patched).toHaveLength(1))
-	expect(patched[0]).toMatchObject({ id: callID, due_on: tomorrow })
+	await waitFor(() => expect(taskChanges).toHaveLength(1))
+	expect(taskChanges[0]).toMatchObject({ id: callID, due_on: tomorrow })
 	expect(await screen.findByText(movedToast(tomorrow))).toBeInTheDocument()
 })
 
@@ -351,8 +351,8 @@ test('undoes a postpone on the contact page from its toast', async () => {
 
 	await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
 
-	await waitFor(() => expect(patched).toHaveLength(2))
-	expect(patched[1]).toMatchObject({ id: callID, due_on: today })
+	await waitFor(() => expect(taskChanges).toHaveLength(2))
+	expect(taskChanges[1]).toMatchObject({ id: callID, due_on: today })
 })
 
 test('adds a task for the contact due today', async () => {
@@ -362,8 +362,8 @@ test('adds a task for the contact due today', async () => {
 	await userEvent.type(screen.getByRole('textbox', { name: 'Task title' }), 'Send the invoice')
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 
-	await waitFor(() => expect(created).toHaveLength(1))
-	expect(created[0]).toMatchObject({
+	await waitFor(() => expect(createdTaskInputs).toHaveLength(1))
+	expect(createdTaskInputs[0]).toMatchObject({
 		title: 'Send the invoice',
 		contact_id: contactID,
 		due_on: today,
@@ -391,27 +391,32 @@ test('adds a task for the contact at the chosen priority', async () => {
 	await userEvent.click(await screen.findByRole('option', { name: 'High' }))
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 
-	await waitFor(() => expect(created).toHaveLength(1))
-	expect(created[0]).toMatchObject({ title: 'Send the invoice', contact_id: contactID, due_on: today, priority: 1 })
+	await waitFor(() => expect(createdTaskInputs).toHaveLength(1))
+	expect(createdTaskInputs[0]).toMatchObject({
+		title: 'Send the invoice',
+		contact_id: contactID,
+		due_on: today,
+		priority: 1,
+	})
 	const row = await screen.findByRole('listitem', { name: 'Send the invoice' })
 	expect(within(row).getByText('High')).toBeInTheDocument()
 })
 
 test('adds a task for the contact due on the chosen day', async () => {
-	const chosen = localDate(3)
+	const dueDate = localDate(3)
 	renderAt(`/contacts/${contactID}`)
 	await screen.findByRole('list', { name: 'Contact tasks' })
 
 	await userEvent.type(screen.getByRole('textbox', { name: 'Task title' }), 'Send the invoice')
-	const due = screen.getByLabelText('Due date')
-	await userEvent.clear(due)
-	await userEvent.type(due, chosen)
+	const dueDateField = screen.getByLabelText('Due date')
+	await userEvent.clear(dueDateField)
+	await userEvent.type(dueDateField, dueDate)
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 
-	await waitFor(() => expect(created).toHaveLength(1))
-	expect(created[0]).toMatchObject({ title: 'Send the invoice', contact_id: contactID, due_on: chosen })
+	await waitFor(() => expect(createdTaskInputs).toHaveLength(1))
+	expect(createdTaskInputs[0]).toMatchObject({ title: 'Send the invoice', contact_id: contactID, due_on: dueDate })
 	const row = await screen.findByRole('listitem', { name: 'Send the invoice' })
-	expect(within(row).getByText(dueLabel(chosen))).toBeInTheDocument()
+	expect(within(row).getByText(dueLabel(dueDate))).toBeInTheDocument()
 	expect(screen.getByText('Task added.')).toBeInTheDocument()
 	expect(screen.queryByRole('button', { name: 'View' })).not.toBeInTheDocument()
 })
@@ -434,8 +439,8 @@ test('adds a task for the contact at the chosen time and shows the time on its r
 	await userEvent.type(screen.getByLabelText('Time'), '16:45')
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 
-	await waitFor(() => expect(created).toHaveLength(1))
-	expect(created[0]).toMatchObject({
+	await waitFor(() => expect(createdTaskInputs).toHaveLength(1))
+	expect(createdTaskInputs[0]).toMatchObject({
 		title: 'Send the invoice',
 		contact_id: contactID,
 		due_on: today,
@@ -453,8 +458,8 @@ test('adds a task for the contact with no time while the Time field stays empty'
 	await userEvent.type(screen.getByRole('textbox', { name: 'Task title' }), 'Send the invoice')
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 
-	await waitFor(() => expect(created).toHaveLength(1))
-	expect(created[0]).not.toHaveProperty('due_time')
+	await waitFor(() => expect(createdTaskInputs).toHaveLength(1))
+	expect(createdTaskInputs[0]).not.toHaveProperty('due_time')
 })
 
 test(
@@ -496,13 +501,13 @@ test('lets the contact task form fill its column as one row', async () => {
 test('gives the contact task title the widest share of the form row', async () => {
 	renderAt(`/contacts/${contactID}`)
 	await screen.findByRole('list', { name: 'Contact tasks' })
-	const title = screen.getByRole('textbox', { name: 'Task title' })
-	const row = title.closest('.godmin-form__row') as Element
+	const titleField = screen.getByRole('textbox', { name: 'Task title' })
+	const formRow = titleField.closest('.godmin-form__row') as Element
 
-	expect(row.querySelectorAll('.godmin-form__grow')).toHaveLength(1)
-	const grown = title.closest('.godmin-form__grow')
-	expect(grown).not.toBeNull()
-	expect(grown?.parentElement).toBe(row)
+	expect(formRow.querySelectorAll('.godmin-form__grow')).toHaveLength(1)
+	const titleGrowCell = titleField.closest('.godmin-form__grow')
+	expect(titleGrowCell).not.toBeNull()
+	expect(titleGrowCell?.parentElement).toBe(formRow)
 	expect(screen.getByLabelText('Due date').closest('.godmin-form__grow')).toBeNull()
 	expect(screen.getByLabelText('Time').closest('.godmin-form__grow')).toBeNull()
 })
@@ -521,14 +526,14 @@ test('starts the next task on today at normal priority after an add', async () =
 	await screen.findByRole('list', { name: 'Contact tasks' })
 
 	await userEvent.type(screen.getByRole('textbox', { name: 'Task title' }), 'Send the invoice')
-	const due = screen.getByLabelText('Due date')
-	await userEvent.clear(due)
-	await userEvent.type(due, localDate(3))
+	const dueDateField = screen.getByLabelText('Due date')
+	await userEvent.clear(dueDateField)
+	await userEvent.type(dueDateField, localDate(3))
 	await userEvent.click(screen.getByLabelText('Priority'))
 	await userEvent.click(await screen.findByRole('option', { name: 'High' }))
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 
-	await waitFor(() => expect(created).toHaveLength(1))
+	await waitFor(() => expect(createdTaskInputs).toHaveLength(1))
 	await waitFor(() => expect(screen.getByLabelText('Due date')).toHaveValue(today))
 	expect(screen.getByLabelText('Priority')).toHaveTextContent('Normal')
 	expect(screen.getByRole('textbox', { name: 'Task title' })).toHaveValue('')
@@ -564,10 +569,10 @@ test('loads more contact tasks through the cursor', async () => {
 })
 
 test('keeps the contact and an unsaved name when a later page of tasks fails, then reads it again', async () => {
-	let failing = true
+	let isLaterPageFailing = true
 	server.use(
 		graphql.query('ContactDetail', ({ variables }) => {
-			if (variables.after && failing) {
+			if (variables.after && isLaterPageFailing) {
 				return HttpResponse.json({ data: null, errors: [{ message: 'internal error' }] })
 			}
 			return HttpResponse.json({
@@ -590,7 +595,7 @@ test('keeps the contact and an unsaved name when a later page of tasks fails, th
 	expect(screen.getByText('Call her back')).toBeInTheDocument()
 	expect(screen.getByLabelText('Name (Required)')).toHaveValue('Maria Perez Ltd')
 
-	failing = false
+	isLaterPageFailing = false
 	await userEvent.click(screen.getByRole('button', { name: 'Load more tasks' }))
 
 	expect(await screen.findByText('Send the quote')).toBeInTheDocument()
@@ -663,26 +668,26 @@ test('shows under Task title what the server says, with the focus there, until t
 		graphql.mutation('CreateTask', () =>
 			HttpResponse.json({
 				data: null,
-				errors: [{ message: emptyTitle, extensions: { code: 'VALIDATION', reason: 'task_title_required' } }],
+				errors: [{ message: emptyTitleMessage, extensions: { code: 'VALIDATION', reason: 'task_title_required' } }],
 			}),
 		),
 	)
 	renderAt(`/contacts/${contactID}`)
 	await screen.findByRole('list', { name: 'Contact tasks' })
-	const title = screen.getByRole('textbox', { name: 'Task title' })
+	const titleField = screen.getByRole('textbox', { name: 'Task title' })
 
-	await userEvent.type(title, 'X')
+	await userEvent.type(titleField, 'X')
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 
-	await screen.findByText(emptyTitle)
-	expect(title).toHaveAccessibleDescription(emptyTitle)
-	expect(title).toHaveFocus()
+	await screen.findByText(emptyTitleMessage)
+	expect(titleField).toHaveAccessibleDescription(emptyTitleMessage)
+	expect(titleField).toHaveFocus()
 	expect(document.querySelector('.godmin-toast')).toBeNull()
 
-	await userEvent.type(title, 'Y')
+	await userEvent.type(titleField, 'Y')
 
-	await waitFor(() => expect(screen.queryByText(emptyTitle)).not.toBeInTheDocument())
-	expect(title).toBeValid()
+	await waitFor(() => expect(screen.queryByText(emptyTitleMessage)).not.toBeInTheDocument())
+	expect(titleField).toBeValid()
 })
 
 test('disables the row control while its update is in flight', async () => {
@@ -702,12 +707,12 @@ test('disables the row control while its update is in flight', async () => {
 	)
 	renderAt(`/contacts/${contactID}`)
 	await screen.findByRole('list', { name: 'Contact tasks' })
-	const row = screen.getByRole('listitem', { name: 'Call her back' })
+	const callRow = screen.getByRole('listitem', { name: 'Call her back' })
 
-	await userEvent.click(within(row).getByRole('checkbox', { name: 'Complete' }))
+	await userEvent.click(within(callRow).getByRole('checkbox', { name: 'Complete' }))
 
 	await waitFor(() =>
-		expect(within(row).getByRole('checkbox', { name: 'Complete' })).toHaveAttribute(
+		expect(within(callRow).getByRole('checkbox', { name: 'Complete' })).toHaveAttribute(
 			'aria-disabled',
 			'true',
 		),
@@ -723,14 +728,14 @@ test('says in a toast that the task could not be added when the failure is about
 	)
 	renderAt(`/contacts/${contactID}`)
 	await screen.findByRole('list', { name: 'Contact tasks' })
-	const title = screen.getByRole('textbox', { name: 'Task title' })
+	const titleField = screen.getByRole('textbox', { name: 'Task title' })
 
-	await userEvent.type(title, 'X')
+	await userEvent.type(titleField, 'X')
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 
 	expect(await screen.findByText('Could not add the task.', { selector: '.godmin-toast' })).toBeInTheDocument()
 	expect(screen.queryByText('Task added.')).not.toBeInTheDocument()
-	expect(title).toHaveValue('X')
+	expect(titleField).toHaveValue('X')
 })
 
 test('says in a toast that a contact task could not be updated', async () => {
