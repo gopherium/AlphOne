@@ -104,6 +104,14 @@ test('gives the time and the title one lead group that takes the row share, the 
 	expect(declarations('.alphone-tasks__title', phone)).toEqual({})
 })
 
+test('draws each day arrow square with no side padding, as WordPress draws an icon button', () => {
+	expect(declarations('.alphone-tasks__day-navigation-link')).toEqual({
+		'aspect-ratio': '1',
+		'min-width': 'unset',
+		'padding-inline': '0',
+	})
+})
+
 test('keeps the person icon its full size beside a name cut short', () => {
 	expect(declarations('.alphone-tasks__contact-icon')).toEqual({
 		flex: 'none',

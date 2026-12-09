@@ -11,7 +11,7 @@ import { sessionQueryKey } from '@gopherium/react-auth'
 import { startAppLocale } from '../i18n/start'
 import { createAppRouter } from '../router'
 import { gate } from './gate'
-import { buttonClasses, compactClasses, renderAt, renderRoutedAt } from './render'
+import { buttonClasses, buttonLinkClasses, compactClasses, renderAt, renderRoutedAt } from './render'
 import { accountOf, barred, colleague, rowOf, serveUsers, signedIn } from './usersScreen'
 import type { account } from './usersScreen'
 
@@ -142,9 +142,9 @@ test('leaves API tokens out of the header, now that it is a tab', async () => {
 test('draws Add User as a compact button, as a WordPress page header does', async () => {
 	renderAt('/users')
 
-	const add = await screen.findByRole('link', { name: 'Add User' })
-	expect(add).toHaveAttribute('href', '/users/new')
-	expect(add).toHaveClass(...buttonClasses('solid', 'compact').slice(-3))
+	const addUserLink = await screen.findByRole('link', { name: 'Add User' })
+	expect(addUserLink).toHaveAttribute('href', '/users/new')
+	expect([...addUserLink.classList]).toEqual(buttonLinkClasses('solid', 'compact'))
 })
 
 test('names the list region Users', async () => {

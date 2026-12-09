@@ -331,7 +331,7 @@ test('pushes a task to the next day', async ({ page }) => {
 
 	await expect(page.getByRole('listitem', { name: title })).toBeHidden()
 
-	await page.getByRole('button', { name: 'Next day' }).click()
+	await page.getByRole('link', { name: 'Next day' }).click()
 
 	await expect(page.getByRole('listitem', { name: title })).toBeVisible()
 })
@@ -340,10 +340,10 @@ test('carries work left over from an earlier day into today', async ({ page }) =
 	const title = `Chase the invoice ${Date.now()}`
 
 	await page.goto('/')
-	await page.getByRole('button', { name: 'Previous day' }).click()
+	await page.getByRole('link', { name: 'Previous day' }).click()
 	await quickAdd(page, title)
 
-	await page.getByRole('button', { name: 'Today' }).click()
+	await page.getByRole('link', { name: 'Today' }).click()
 
 	const overdue = page.getByRole('list', { name: 'Overdue tasks' })
 	await expect(overdue.getByRole('link', { name: title })).toBeVisible()
@@ -355,9 +355,29 @@ test('carries work left over from an earlier day into today', async ({ page }) =
 
 	await expect(page.getByRole('listitem', { name: title })).toBeHidden()
 
-	await page.getByRole('button', { name: 'Next day' }).click()
+	await page.getByRole('link', { name: 'Next day' }).click()
 
 	await expect(page.getByRole('listitem', { name: title })).toBeVisible()
+})
+
+test('draws each day arrow as a square as tall as New task, on a desktop and on a phone', async ({ page }) => {
+	for (const size of [
+		{ width: 1280, height: 800 },
+		{ width: 390, height: 844 },
+	]) {
+		await page.setViewportSize(size)
+		await page.goto('/tasks')
+		const newTaskHeight = await page
+			.getByRole('link', { name: 'New task', exact: true })
+			.evaluate((element) => element.getBoundingClientRect().height)
+		for (const name of ['Previous day', 'Next day']) {
+			const arrowSize = await page.getByRole('link', { name, exact: true }).evaluate((element) => {
+				const rect = element.getBoundingClientRect()
+				return { width: rect.width, height: rect.height }
+			})
+			expect(arrowSize, `${name} at ${size.width} pixels`).toEqual({ width: newTaskHeight, height: newTaskHeight })
+		}
+	}
 })
 
 test('adds a task with a due date and a priority from the tasks screen', async ({ page }) => {

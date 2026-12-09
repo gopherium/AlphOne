@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
-	Button,
+	ButtonLink,
 	ErrorNotice,
 	ListEmpty,
 	ListNoResults,
@@ -47,7 +47,11 @@ function ContactsEmpty({ narrowed }: { narrowed: boolean }) {
 		<ListEmpty
 			icon={people}
 			title={__('No contacts yet', 'alphone')}
-			actions={<Button render={<Link to="/contacts/new" />}>{__('Add Contact', 'alphone')}</Button>}
+			actions={
+				<ButtonLink variant="solid" render={<Link to="/contacts/new" />}>
+					{__('Add Contact', 'alphone')}
+				</ButtonLink>
+			}
 		/>
 	)
 }
@@ -162,9 +166,9 @@ export function ContactsScreen() {
 			headingLevel={2}
 			subtitle={__('Manage the people you work with and how to reach them.', 'alphone')}
 			actions={
-				<Button variant="solid" size="compact" render={<Link to="/contacts/new" />}>
+				<ButtonLink variant="solid" size="compact" render={<Link to="/contacts/new" />}>
 					{__('Add Contact', 'alphone')}
-				</Button>
+				</ButtonLink>
 			}
 			list
 			listLabel={__('Contacts', 'alphone')}

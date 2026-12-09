@@ -24,7 +24,7 @@ import {
 } from '@tanstack/react-router'
 import type { AnyRouter } from '@tanstack/react-router'
 import { act, render } from '@testing-library/react'
-import { Badge, Button, Text } from '@wordpress/ui'
+import { Badge, Button, ButtonLink, Text } from '@wordpress/ui'
 import { graphql as mswGraphql } from 'msw/graphql'
 import type { ComponentProps, ReactElement } from 'react'
 import { Client, fetchExchange, subscriptionExchange } from 'urql'
@@ -186,6 +186,25 @@ export function buttonClasses(
 		<Button variant={variant} size={size} tone={tone}>
 			probe
 		</Button>,
+	)
+}
+
+/**
+ * Returns the classes a ButtonLink renders at the given variant, size and tone.
+ * @param variant - The button variant to sample.
+ * @param size - The button size, the default one when absent.
+ * @param tone - The button tone, the brand one when absent.
+ * @returns The class names, in order.
+ */
+export function buttonLinkClasses(
+	variant: ComponentProps<typeof ButtonLink>['variant'],
+	size?: ComponentProps<typeof ButtonLink>['size'],
+	tone?: ComponentProps<typeof ButtonLink>['tone'],
+): string[] {
+	return classesOf(
+		<ButtonLink href="#" variant={variant} size={size} tone={tone}>
+			probe
+		</ButtonLink>,
 	)
 }
 

@@ -14,7 +14,15 @@ import { configureAppErrorText } from '../i18n/errors'
 import { startAppLocale } from '../i18n/start'
 import { createAppRouter } from '../router'
 import { gate } from './gate'
-import { badgeClasses, busyClasses, buttonClasses, renderAt, renderLimitedAt, signalsOf } from './render'
+import {
+	badgeClasses,
+	busyClasses,
+	buttonClasses,
+	buttonLinkClasses,
+	renderAt,
+	renderLimitedAt,
+	signalsOf,
+} from './render'
 
 /** identity is one way a contact is reached, as the contact page answers it. */
 interface identity {
@@ -322,9 +330,9 @@ test('says what the contacts list is for in Spanish', async () => {
 test('draws Add Contact as a compact button, as a WordPress page header does', async () => {
 	renderAt('/contacts')
 
-	const add = await screen.findByRole('link', { name: 'Add Contact' })
-	expect([...add.classList]).toEqual(buttonClasses('solid', 'compact'))
-	expect(add).toHaveAttribute('href', '/contacts/new')
+	const addContactLink = await screen.findByRole('link', { name: 'Add Contact' })
+	expect([...addContactLink.classList]).toEqual(buttonLinkClasses('solid', 'compact'))
+	expect(addContactLink).toHaveAttribute('href', '/contacts/new')
 })
 
 test('lines the list up with the title, out to the canvas edges', async () => {
@@ -345,11 +353,11 @@ test('shows an empty state with a solid add button when no contacts exist', asyn
 	serving([])
 	renderAt('/contacts')
 
-	const empty = await emptyTitled('No contacts yet')
-	const add = within(empty).getByRole('link', { name: 'Add Contact' })
-	expect([...add.classList]).toEqual(buttonClasses('solid'))
-	expect(add).toHaveAttribute('href', '/contacts/new')
-	expect(empty.querySelector('svg path')?.getAttribute('d')).toBe(drawingOf(people))
+	const emptyState = await emptyTitled('No contacts yet')
+	const addContactLink = within(emptyState).getByRole('link', { name: 'Add Contact' })
+	expect([...addContactLink.classList]).toEqual(buttonLinkClasses('solid'))
+	expect(addContactLink).toHaveAttribute('href', '/contacts/new')
+	expect(emptyState.querySelector('svg path')?.getAttribute('d')).toBe(drawingOf(people))
 })
 
 test('says nothing matched, under the search icon and with no button, when a search finds no contact', async () => {

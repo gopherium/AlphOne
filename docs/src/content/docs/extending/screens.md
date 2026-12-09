@@ -117,7 +117,7 @@ title is the page's only second level heading. `PageScreen` with
 page moves one level down with it.
 
 ```tsx
-import { Button, PageScreen } from '@alphone/frontend-sdk'
+import { ButtonLink, PageScreen } from '@alphone/frontend-sdk'
 import { Link } from '@tanstack/react-router'
 
 export function InvoicesScreen() {
@@ -127,13 +127,13 @@ export function InvoicesScreen() {
 			headingLevel={2}
 			subtitle="Everything billed this month"
 			actions={
-				<Button
+				<ButtonLink
 					variant="solid"
 					size="compact"
 					render={<Link to="/invoices/new" />}
 				>
 					New invoice
-				</Button>
+				</ButtonLink>
 			}
 		>
 			<InvoiceRows />
@@ -141,6 +141,13 @@ export function InvoicesScreen() {
 	)
 }
 ```
+
+Pick the control by what it does. A control that opens another page is
+a link. The SDK's `Link` is the default for that. A `ButtonLink` is a
+link drawn as a button, for when the link needs a button's weight, such
+as a page action, as here. Both take the router's `Link` in `render`. A
+`Button` acts on the page, such as saving a form or opening a file
+picker, and renders a `<button>`.
 
 `subtitle` and `actions` are optional. The page spans the full canvas
 width, so a screen with one action and a screen with four still line up.
