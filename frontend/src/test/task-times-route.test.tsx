@@ -26,14 +26,14 @@ import {
 import type { TaskRow } from './tasksScreen'
 
 let tasks: TaskRow[] = []
-let overdue: TaskRow[] = []
-const { created, patched, serveDay, servePerDay, serveRanked } = taskServer(
+let overdueTasks: TaskRow[] = []
+const { createdTaskInputs, serveDay, servePerDay, serveRanked, taskChanges } = taskServer(
 	() => tasks,
-	() => overdue,
+	() => overdueTasks,
 )
 
 beforeEach(() => {
-	overdue = []
+	overdueTasks = []
 	tasks = dayTasks()
 	serveDay()
 })
@@ -132,33 +132,33 @@ test('shows the time before the title on done work too', async () => {
 })
 
 test('shows the time before the title on overdue work and keeps its due date after it', async () => {
-	overdue = [{ ...taskRow(oldID, 'Chase the invoice'), due_on: yesterday, due_time: '11:00' }]
+	overdueTasks = [{ ...taskRow(oldID, 'Chase the invoice'), due_on: yesterday, due_time: '11:00' }]
 
 	renderAt('/tasks')
 
 	const row = await screen.findByRole('listitem', { name: 'Chase the invoice' })
-	const time = within(row).getByText('11:00')
-	const title = row.querySelector('.alphone-tasks__title') as Element
-	const due = within(row).getByText(dueLabel(yesterday))
-	expect(time.nextElementSibling).toBe(title)
-	expect(title.compareDocumentPosition(due) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-	expect(due).toHaveClass('alphone-tasks__due')
+	const timeText = within(row).getByText('11:00')
+	const titleText = row.querySelector('.alphone-tasks__title') as Element
+	const dueDateText = within(row).getByText(dueLabel(yesterday))
+	expect(timeText.nextElementSibling).toBe(titleText)
+	expect(titleText.compareDocumentPosition(dueDateText) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+	expect(dueDateText).toHaveClass('alphone-tasks__due')
 })
 
 test('keeps the time of a postponed task, sending the new day alone', async () => {
 	servePerDay()
 	tasks = [{ ...taskRow(callID, 'Call the supplier'), due_time: '09:30' }]
 	renderAt('/tasks')
-	const row = await screen.findByRole('listitem', { name: 'Call the supplier' })
+	const todayRow = await screen.findByRole('listitem', { name: 'Call the supplier' })
 
-	await userEvent.click(within(row).getByRole('button', { name: 'Postpone' }))
+	await userEvent.click(within(todayRow).getByRole('button', { name: 'Postpone' }))
 
-	await waitFor(() => expect(patched).toHaveLength(1))
-	expect(patched[0]).toEqual({ id: callID, body: { due_on: tomorrow } })
+	await waitFor(() => expect(taskChanges).toHaveLength(1))
+	expect(taskChanges[0]).toEqual({ id: callID, body: { due_on: tomorrow } })
 	await screen.findByText(movedToast(tomorrow))
 	await userEvent.click(screen.getByRole('link', { name: 'Next day' }))
-	const nextDayRow = await screen.findByRole('listitem', { name: 'Call the supplier' })
-	expect(within(nextDayRow).getByText('09:30')).toHaveClass('alphone-tasks__time')
+	const tomorrowRow = await screen.findByRole('listitem', { name: 'Call the supplier' })
+	expect(within(tomorrowRow).getByText('09:30')).toHaveClass('alphone-tasks__time')
 })
 
 test('starts the quick add with no time', async () => {
@@ -177,8 +177,8 @@ test('adds a task at the chosen time from the quick add field and shows the time
 	await pickTime('09:30')
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 
-	await waitFor(() => expect(created).toHaveLength(1))
-	expect(created[0]).toEqual({ title: 'Order more boxes', dueOn: today, dueTime: '09:30', priority: 0 })
+	await waitFor(() => expect(createdTaskInputs).toHaveLength(1))
+	expect(createdTaskInputs[0]).toEqual({ title: 'Order more boxes', dueOn: today, dueTime: '09:30', priority: 0 })
 	const row = await screen.findByRole('listitem', { name: 'Order more boxes' })
 	expect(within(row).getByText('09:30')).toHaveClass('alphone-tasks__time')
 	expect(screen.getByText('Task added.')).toBeInTheDocument()
@@ -192,7 +192,7 @@ test('starts the next quick add with no time after an add', async () => {
 	await pickTime('09:30')
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 
-	await waitFor(() => expect(created).toHaveLength(1))
+	await waitFor(() => expect(createdTaskInputs).toHaveLength(1))
 	await waitFor(() => expect(screen.getByLabelText('Time')).toHaveValue(''))
 })
 
@@ -205,8 +205,8 @@ test('adds a task with no time once the reader empties the quick add time', asyn
 	await userEvent.clear(screen.getByLabelText('Time'))
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 
-	await waitFor(() => expect(created).toHaveLength(1))
-	expect(created[0]).toEqual({ title: 'Order more boxes', dueOn: today, priority: 0 })
+	await waitFor(() => expect(createdTaskInputs).toHaveLength(1))
+	expect(createdTaskInputs[0]).toEqual({ title: 'Order more boxes', dueOn: today, priority: 0 })
 })
 
 test('keeps the day in the order the server lists it, each row with its time', async () => {

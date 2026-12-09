@@ -516,12 +516,12 @@ test('drops the session when creation is unauthorized', async () => {
 			}),
 		),
 	)
-	const client = renderAt('/tasks/new')
+	const queryClient = renderAt('/tasks/new')
 
 	await userEvent.type(await screen.findByLabelText('Title (Required)'), 'X')
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
 
-	await waitFor(() => expect(client.getQueryData(sessionQueryKey)).toBeNull())
+	await waitFor(() => expect(queryClient.getQueryData(sessionQueryKey)).toBeNull())
 })
 
 test('drops the session when the contact search is unauthorized', async () => {
@@ -533,9 +533,9 @@ test('drops the session when the contact search is unauthorized', async () => {
 			}),
 		),
 	)
-	const client = renderAt('/tasks/new')
+	const queryClient = renderAt('/tasks/new')
 
 	await userEvent.type(await screen.findByLabelText('Link a contact'), 'maria')
 
-	await waitFor(() => expect(client.getQueryData(sessionQueryKey)).toBeNull())
+	await waitFor(() => expect(queryClient.getQueryData(sessionQueryKey)).toBeNull())
 })

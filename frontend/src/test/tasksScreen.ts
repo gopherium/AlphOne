@@ -110,75 +110,77 @@ export function dayTasks() {
 	]
 }
 
-/** TaskDay reads the rows a test file holds and keeps what the mocked server was asked. */
-interface TaskDay {
+/** TaskServerState reads the rows a test file holds and keeps what the mocked server was asked. */
+interface TaskServerState {
 	tasks: () => TaskRow[]
-	overdue: () => TaskRow[]
+	overdueTasks: () => TaskRow[]
 	listedDates: string[]
 	overdueBefore: string[]
-	patched: { id: string; body: Record<string, unknown> }[]
-	created: Record<string, unknown>[]
+	taskChanges: { id: string; body: Record<string, unknown> }[]
+	createdTaskInputs: Record<string, unknown>[]
 }
 
 /** Serves the open and done lists of the day from the rows of each status, keeping the day asked. */
-function dayHandler(day: TaskDay) {
+function dayHandler(serverState: TaskServerState) {
 	return graphql.query('DayTasks', ({ variables }) => {
-		day.listedDates.push(String(variables.date))
+		serverState.listedDates.push(String(variables.date))
 		const status = String(variables.status)
 		return HttpResponse.json({
-			data: { tasks: taskPage(day.tasks().filter((row) => row.status === status)) },
+			data: { tasks: taskPage(serverState.tasks().filter((row) => row.status === status)) },
 		})
 	})
 }
 
 /** Serves the overdue list from the rows due before the day asked, keeping that day. */
-function overdueHandler(day: TaskDay) {
+function overdueHandler(serverState: TaskServerState) {
 	return graphql.query('OverdueTasks', ({ variables }) => {
 		const dueBefore = String(variables.dueBefore)
-		day.overdueBefore.push(dueBefore)
-		return HttpResponse.json({ data: { tasks: taskPage(day.overdue().filter((row) => row.due_on < dueBefore)) } })
+		serverState.overdueBefore.push(dueBefore)
+		return HttpResponse.json({
+			data: { tasks: taskPage(serverState.overdueTasks().filter((row) => row.due_on < dueBefore)) },
+		})
 	})
 }
 
 /** Puts the updated row in the place of the row holding its id. */
-function replaceRow(rows: TaskRow[], updated: TaskRow) {
-	rows.splice(0, rows.length, ...rows.map((row) => (row.id === updated.id ? updated : row)))
+function replaceRow(rows: TaskRow[], updatedRow: TaskRow) {
+	rows.splice(0, rows.length, ...rows.map((row) => (row.id === updatedRow.id ? updatedRow : row)))
 }
 
 /** Answers an update from the stored row, keeping the body it was sent. */
-function updateHandler(day: TaskDay) {
+function updateHandler(serverState: TaskServerState) {
 	return graphql.mutation('UpdateTask', ({ variables }) => {
 		const input = variables.input as { status?: string; dueOn?: string; dueTime?: string | null }
 		const id = String(variables.id)
-		const timed = 'dueTime' in input ? { due_time: input.dueTime } : {}
-		day.patched.push({ id, body: { status: input.status, due_on: input.dueOn, ...timed } })
-		const stored = [...day.tasks(), ...day.overdue()].find((row) => row.id === id)
-		if (stored === undefined) {
+		const dueTimeChange = 'dueTime' in input ? { due_time: input.dueTime } : {}
+		serverState.taskChanges.push({ id, body: { status: input.status, due_on: input.dueOn, ...dueTimeChange } })
+		const storedRow = [...serverState.tasks(), ...serverState.overdueTasks()].find((row) => row.id === id)
+		if (storedRow === undefined) {
 			return HttpResponse.json({ data: null, errors: [{ message: 'task: not found' }] })
 		}
-		const updated = {
-			...stored,
-			status: input.status ?? stored.status,
-			due_on: input.dueOn ?? stored.due_on,
-			due_time: input.dueTime === undefined ? stored.due_time : input.dueTime,
+		const updatedRow = {
+			...storedRow,
+			status: input.status ?? storedRow.status,
+			due_on: input.dueOn ?? storedRow.due_on,
+			due_time: input.dueTime === undefined ? storedRow.due_time : input.dueTime,
 		}
-		replaceRow(day.tasks(), updated)
-		replaceRow(day.overdue(), updated)
-		return HttpResponse.json({ data: { updateTask: taskNode(updated) } })
+		replaceRow(serverState.tasks(), updatedRow)
+		replaceRow(serverState.overdueTasks(), updatedRow)
+		return HttpResponse.json({ data: { updateTask: taskNode(updatedRow) } })
 	})
 }
 
 /** Answers a create with a new open row on the day, keeping the input it was sent. */
-function createHandler(day: TaskDay) {
+function createHandler(serverState: TaskServerState) {
 	return graphql.mutation('CreateTask', ({ variables }) => {
 		const input = variables.input as { title: string; dueOn: string; dueTime?: string; priority?: number }
-		day.created.push({ ...input })
+		serverState.createdTaskInputs.push({ ...input })
 		const row = {
 			...taskRow(addedID, input.title, 'open', input.priority ?? 0),
 			due_on: input.dueOn,
 			due_time: input.dueTime ?? null,
 		}
-		day.tasks().push(row)
+		serverState.tasks().push(row)
 		return HttpResponse.json({
 			data: { createTask: { __typename: 'CreateTaskPayload', task: taskNode(row), replay: false } },
 		})
@@ -222,18 +224,35 @@ function rankedHandler(tasks: () => TaskRow[]) {
 }
 
 /** Binds the mocked task server to the open and overdue rows a test file holds and to what it was asked. */
-export function taskServer(tasks: () => TaskRow[], overdue: () => TaskRow[]) {
-	const day: TaskDay = { tasks, overdue, listedDates: [], overdueBefore: [], patched: [], created: [] }
+export function taskServer(tasks: () => TaskRow[], overdueTasks: () => TaskRow[]) {
+	const serverState: TaskServerState = {
+		tasks,
+		overdueTasks,
+		listedDates: [],
+		overdueBefore: [],
+		taskChanges: [],
+		createdTaskInputs: [],
+	}
 	return {
-		listedDates: day.listedDates,
-		overdueBefore: day.overdueBefore,
-		patched: day.patched,
-		created: day.created,
+		listedDates: serverState.listedDates,
+		overdueBefore: serverState.overdueBefore,
+		taskChanges: serverState.taskChanges,
+		createdTaskInputs: serverState.createdTaskInputs,
 		serveDay: () => {
-			for (const asked of [day.listedDates, day.overdueBefore, day.patched, day.created]) {
-				asked.length = 0
+			for (const requestLog of [
+				serverState.listedDates,
+				serverState.overdueBefore,
+				serverState.taskChanges,
+				serverState.createdTaskInputs,
+			]) {
+				requestLog.length = 0
 			}
-			server.use(dayHandler(day), overdueHandler(day), updateHandler(day), createHandler(day))
+			server.use(
+				dayHandler(serverState),
+				overdueHandler(serverState),
+				updateHandler(serverState),
+				createHandler(serverState),
+			)
 		},
 		servePerDay: () => server.use(perDayHandler(tasks)),
 		serveRanked: () => server.use(rankedHandler(tasks)),
@@ -241,10 +260,10 @@ export function taskServer(tasks: () => TaskRow[], overdue: () => TaskRow[]) {
 }
 
 /** Picks a day in the quick add due date field. */
-export async function pickDue(day: string) {
-	const due = screen.getByLabelText('Due date')
-	await userEvent.clear(due)
-	await userEvent.type(due, day)
+export async function pickDue(dueDate: string) {
+	const dueDateField = screen.getByLabelText('Due date')
+	await userEvent.clear(dueDateField)
+	await userEvent.type(dueDateField, dueDate)
 }
 
 /** Types a time in the quick add time field. */

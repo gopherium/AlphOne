@@ -632,7 +632,7 @@ test('drops the session when the task detail is unauthorized', async () => {
 		),
 	)
 
-	const client = renderAt(`/tasks/${taskID}`)
+	const queryClient = renderAt(`/tasks/${taskID}`)
 
-	await waitFor(() => expect(client.getQueryData(sessionQueryKey)).toBeNull())
+	await waitFor(() => expect(queryClient.getQueryData(sessionQueryKey)).toBeNull())
 })
