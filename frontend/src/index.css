@@ -371,7 +371,7 @@
 }
 
 .alphone-tasks__done-toggle {
-	margin-inline-start: calc(-1 * (var(--wpds-dimension-padding-sm) + var(--wpds-border-width-xs)));
+	margin-inline-start: calc(-1 * (var(--wpds-dimension-padding-md) + var(--wpds-border-width-xs)));
 }
 
 .alphone-tasks__done-chevron {
