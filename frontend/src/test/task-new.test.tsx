@@ -8,30 +8,31 @@ import { beforeEach, expect, test } from 'vitest'
 
 import { sessionQueryKey } from '@gopherium/react-auth'
 import { createAppRouter } from '../router'
+import { gate } from './gate'
 import { compactClasses, renderAt, renderRoutedAt } from './render'
 
 const createdID = '0198c000-0000-7000-8000-000000000301'
 const contactID = '0198c000-0000-7000-8000-000000000302'
 
 /** The words the server answers a task with no title with. */
-const emptyTitle = 'task: empty title'
+const emptyTitleMessage = 'task: empty title'
 
 /** The answer the server gives a task with no title. */
 const emptyTitleAnswer = {
 	data: null,
-	errors: [{ message: emptyTitle, extensions: { code: 'VALIDATION', reason: 'task_title_required' } }],
+	errors: [{ message: emptyTitleMessage, extensions: { code: 'VALIDATION', reason: 'task_title_required' } }],
 }
 
 // today is computed independently of the screen's own date helper.
 const today = new Date().toLocaleDateString('en-CA')
 
-let created: Record<string, unknown>[] = []
+let createdTaskInputs: Record<string, unknown>[] = []
 let searches: string[] = []
 
-function searchPage(named: [string, string][]) {
+function contactSearchPage(contactRows: [string, string][]) {
 	return {
 		__typename: 'ContactConnection',
-		edges: named.map(([id, name]) => ({
+		edges: contactRows.map(([id, name]) => ({
 			__typename: 'ContactEdge',
 			node: { __typename: 'Contact', id, name, createdAt: '2026-07-06T10:00:00Z' },
 			cursor: id,
@@ -41,12 +42,12 @@ function searchPage(named: [string, string][]) {
 }
 
 beforeEach(() => {
-	created = []
+	createdTaskInputs = []
 	searches = []
 	server.use(
 		graphql.mutation('CreateTask', ({ variables }) => {
 			const input = variables.input as Record<string, unknown>
-			created.push({
+			createdTaskInputs.push({
 				title: input.title,
 				due_on: input.dueOn,
 				priority: input.priority,
@@ -77,7 +78,7 @@ beforeEach(() => {
 					task: {
 						__typename: 'Task',
 						id: createdID,
-						title: String(created.at(-1)?.title ?? 'Order more boxes'),
+						title: String(createdTaskInputs.at(-1)?.title ?? 'Order more boxes'),
 						status: 'open',
 						priority: 0,
 						dueOn: today,
@@ -89,13 +90,13 @@ beforeEach(() => {
 			}),
 		),
 		graphql.query('Contacts', ({ variables }) => {
-			const query = (variables.q as string | null) ?? ''
-			searches.push(query)
-			if (query === '') {
-				return HttpResponse.json({ data: { contacts: searchPage([]) } })
+			const searchText = (variables.q as string | null) ?? ''
+			searches.push(searchText)
+			if (searchText === '') {
+				return HttpResponse.json({ data: { contacts: contactSearchPage([]) } })
 			}
 			return HttpResponse.json({
-				data: { contacts: searchPage([[contactID, 'Maria Perez']]) },
+				data: { contacts: contactSearchPage([[contactID, 'Maria Perez']]) },
 			})
 		}),
 	)
@@ -156,8 +157,8 @@ test('creates a task and opens its detail', async () => {
 
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
 
-	await waitFor(() => expect(created).toHaveLength(1))
-	expect(created[0]).toMatchObject({ title: 'Order more boxes', due_on: today, priority: 0 })
+	await waitFor(() => expect(createdTaskInputs).toHaveLength(1))
+	expect(createdTaskInputs[0]).toMatchObject({ title: 'Order more boxes', due_on: today, priority: 0 })
 	expect(
 		await screen.findByRole('heading', { name: 'Order more boxes' }),
 	).toBeInTheDocument()
@@ -168,25 +169,27 @@ test('creates a task on a day chosen in the form', async () => {
 	renderAt('/tasks/new')
 	await userEvent.type(await screen.findByLabelText('Title (Required)'), 'Order more boxes')
 
-	const due = screen.getByLabelText('Due date (Required)')
-	await userEvent.clear(due)
-	await userEvent.type(due, '2026-09-01')
+	const dueDateField = screen.getByLabelText('Due date (Required)')
+	await userEvent.clear(dueDateField)
+	await userEvent.type(dueDateField, '2026-09-01')
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
 
-	await waitFor(() => expect(created).toHaveLength(1))
-	expect(created[0]).toMatchObject({ due_on: '2026-09-01' })
+	await waitFor(() => expect(createdTaskInputs).toHaveLength(1))
+	expect(createdTaskInputs[0]).toMatchObject({ due_on: '2026-09-01' })
 })
 
 test('starts the Time field empty, next to the due date', async () => {
 	renderAt('/tasks/new')
 
-	const time = await screen.findByLabelText('Time')
-	expect(time).toHaveValue('')
-	expect(time).toHaveAttribute('type', 'time')
+	const timeField = await screen.findByLabelText('Time')
+	expect(timeField).toHaveValue('')
+	expect(timeField).toHaveAttribute('type', 'time')
 	expect(
-		screen.getByLabelText('Due date (Required)').compareDocumentPosition(time) & Node.DOCUMENT_POSITION_FOLLOWING,
+		screen.getByLabelText('Due date (Required)').compareDocumentPosition(timeField) & Node.DOCUMENT_POSITION_FOLLOWING,
 	).toBeTruthy()
-	expect(time.compareDocumentPosition(screen.getByLabelText('Priority')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+	expect(
+		timeField.compareDocumentPosition(screen.getByLabelText('Priority')) & Node.DOCUMENT_POSITION_FOLLOWING,
+	).toBeTruthy()
 })
 
 test('creates a task at the time chosen in the form', async () => {
@@ -196,8 +199,8 @@ test('creates a task at the time chosen in the form', async () => {
 	await userEvent.type(screen.getByLabelText('Time'), '09:30')
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
 
-	await waitFor(() => expect(created).toHaveLength(1))
-	expect(created[0]).toMatchObject({ title: 'Order more boxes', due_on: today, due_time: '09:30' })
+	await waitFor(() => expect(createdTaskInputs).toHaveLength(1))
+	expect(createdTaskInputs[0]).toMatchObject({ title: 'Order more boxes', due_on: today, due_time: '09:30' })
 })
 
 test('creates a task with no time when the Time field stays empty', async () => {
@@ -206,21 +209,21 @@ test('creates a task with no time when the Time field stays empty', async () => 
 
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
 
-	await waitFor(() => expect(created).toHaveLength(1))
-	expect(created[0]).not.toHaveProperty('due_time')
+	await waitFor(() => expect(createdTaskInputs).toHaveLength(1))
+	expect(createdTaskInputs[0]).not.toHaveProperty('due_time')
 })
 
 test('creates a task with no time once the reader empties the Time field', async () => {
 	renderAt('/tasks/new')
 	await userEvent.type(await screen.findByLabelText('Title (Required)'), 'Order more boxes')
-	const time = screen.getByLabelText('Time')
-	await userEvent.type(time, '09:30')
+	const timeField = screen.getByLabelText('Time')
+	await userEvent.type(timeField, '09:30')
 
-	await userEvent.clear(time)
+	await userEvent.clear(timeField)
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
 
-	await waitFor(() => expect(created).toHaveLength(1))
-	expect(created[0]).not.toHaveProperty('due_time')
+	await waitFor(() => expect(createdTaskInputs).toHaveLength(1))
+	expect(createdTaskInputs[0]).not.toHaveProperty('due_time')
 })
 
 test('creates a task with a raised priority', async () => {
@@ -231,8 +234,8 @@ test('creates a task with a raised priority', async () => {
 	await userEvent.click(await screen.findByRole('option', { name: 'High' }))
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
 
-	await waitFor(() => expect(created).toHaveLength(1))
-	expect(created[0]).toMatchObject({ priority: 1 })
+	await waitFor(() => expect(createdTaskInputs).toHaveLength(1))
+	expect(createdTaskInputs[0]).toMatchObject({ priority: 1 })
 })
 
 test('links the new task to a contact found by search', async () => {
@@ -243,30 +246,30 @@ test('links the new task to a contact found by search', async () => {
 	await userEvent.click(await screen.findByRole('button', { name: 'Maria Perez' }))
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
 
-	await waitFor(() => expect(created).toHaveLength(1))
-	expect(created[0]).toMatchObject({ contact_id: contactID })
+	await waitFor(() => expect(createdTaskInputs).toHaveLength(1))
+	expect(createdTaskInputs[0]).toMatchObject({ contact_id: contactID })
 })
 
 /**
  * Serves the contact the address names by its name.
- * @param answer - The contact the query answers, or null when none is found.
+ * @param contact - The contact the query answers, or null when none is found.
  * @returns The contacts the query was asked for.
  */
-function namingContact(answer: { id: string; name: string } | null) {
-	const asked: string[] = []
+function serveContactName(contact: { id: string; name: string } | null) {
+	const askedContactIds: string[] = []
 	server.use(
 		graphql.query('ContactName', ({ variables }) => {
-			asked.push(String(variables.id))
+			askedContactIds.push(String(variables.id))
 			return HttpResponse.json({
-				data: { contact: answer === null ? null : { __typename: 'Contact', ...answer } },
+				data: { contact: contact === null ? null : { __typename: 'Contact', ...contact } },
 			})
 		}),
 	)
-	return asked
+	return askedContactIds
 }
 
 test('links the new task to the contact the address names', async () => {
-	const asked = namingContact({ id: contactID, name: 'Maria Perez' })
+	const askedContactIds = serveContactName({ id: contactID, name: 'Maria Perez' })
 	renderAt(`/tasks/new?contactId=${contactID}`)
 	await userEvent.type(await screen.findByLabelText('Title (Required)'), 'Call her back')
 
@@ -274,9 +277,9 @@ test('links the new task to the contact the address names', async () => {
 	expect(screen.queryByLabelText('Link a contact')).not.toBeInTheDocument()
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
 
-	await waitFor(() => expect(created).toHaveLength(1))
-	expect(created[0]).toMatchObject({ contact_id: contactID })
-	expect(asked).toEqual([contactID])
+	await waitFor(() => expect(createdTaskInputs).toHaveLength(1))
+	expect(createdTaskInputs[0]).toMatchObject({ contact_id: contactID })
+	expect(askedContactIds).toEqual([contactID])
 })
 
 test('keeps Create task off until the contact the address names is found', async () => {
@@ -289,7 +292,7 @@ test('keeps Create task off until the contact the address names is found', async
 })
 
 test('lets the reader drop the contact the address names and pick another', async () => {
-	namingContact({ id: '0198c000-0000-7000-8000-000000000303', name: 'Ana Lopez' })
+	serveContactName({ id: '0198c000-0000-7000-8000-000000000303', name: 'Ana Lopez' })
 	renderAt('/tasks/new?contactId=0198c000-0000-7000-8000-000000000303')
 	await userEvent.type(await screen.findByLabelText('Title (Required)'), 'Call her back')
 
@@ -298,25 +301,25 @@ test('lets the reader drop the contact the address names and pick another', asyn
 	await userEvent.click(await screen.findByRole('button', { name: 'Maria Perez' }))
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
 
-	await waitFor(() => expect(created).toHaveLength(1))
-	expect(created[0]).toMatchObject({ contact_id: contactID })
+	await waitFor(() => expect(createdTaskInputs).toHaveLength(1))
+	expect(createdTaskInputs[0]).toMatchObject({ contact_id: contactID })
 })
 
 test('offers the contact search when the contact the address names is gone', async () => {
-	const asked = namingContact(null)
+	const askedContactIds = serveContactName(null)
 	renderAt(`/tasks/new?contactId=${contactID}`)
 
-	await waitFor(() => expect(asked).toEqual([contactID]))
+	await waitFor(() => expect(askedContactIds).toEqual([contactID]))
 	expect(await screen.findByLabelText('Link a contact')).toBeInTheDocument()
 	expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument()
 })
 
 test('asks for no contact when the address names none', async () => {
-	const asked = namingContact({ id: contactID, name: 'Maria Perez' })
+	const askedContactIds = serveContactName({ id: contactID, name: 'Maria Perez' })
 	renderAt('/tasks/new')
 
 	await screen.findByLabelText('Link a contact')
-	expect(asked).toEqual([])
+	expect(askedContactIds).toEqual([])
 })
 
 test('keeps in the new task address only a day and a contact written as text', () => {
@@ -342,8 +345,8 @@ test('drops a linked contact before creating', async () => {
 	await userEvent.click(screen.getByRole('button', { name: 'Remove Maria Perez' }))
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
 
-	await waitFor(() => expect(created).toHaveLength(1))
-	expect(created[0].contact_id).toBeUndefined()
+	await waitFor(() => expect(createdTaskInputs).toHaveLength(1))
+	expect(createdTaskInputs[0].contact_id).toBeUndefined()
 })
 
 test('waits for the contact search to settle', async () => {
@@ -360,7 +363,7 @@ test('waits for the contact search to settle', async () => {
 test('says when a contact search finds nobody', async () => {
 	server.use(
 		graphql.query('Contacts', () =>
-			HttpResponse.json({ data: { contacts: searchPage([]) } }),
+			HttpResponse.json({ data: { contacts: contactSearchPage([]) } }),
 		),
 	)
 	renderAt('/tasks/new')
@@ -393,7 +396,7 @@ test('shows the words under an empty Title once Create task is pressed, and send
 	await waitFor(() => expect(titleField).toHaveAccessibleDescription('A task needs a title.'))
 	expect(titleField).toHaveFocus()
 	expect(screen.getByLabelText('Due date (Required)')).toHaveAccessibleDescription('')
-	expect(created).toEqual([])
+	expect(createdTaskInputs).toEqual([])
 })
 
 test('shows the words under an empty Due date once Create task is pressed, and sends nothing', async () => {
@@ -406,39 +409,39 @@ test('shows the words under an empty Due date once Create task is pressed, and s
 
 	await waitFor(() => expect(dueDateField).toHaveAccessibleDescription('A task needs a due date.'))
 	expect(dueDateField).toHaveFocus()
-	expect(created).toEqual([])
+	expect(createdTaskInputs).toEqual([])
 })
 
 test('shows under Title what the server says about it, with the focus there, until the reader edits it', async () => {
 	server.use(graphql.mutation('CreateTask', () => HttpResponse.json(emptyTitleAnswer)))
 	renderAt('/tasks/new')
-	const title = await screen.findByLabelText('Title (Required)')
+	const titleField = await screen.findByLabelText('Title (Required)')
 
-	await userEvent.type(title, 'X')
+	await userEvent.type(titleField, 'X')
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
 
-	await screen.findByText(emptyTitle)
-	expect(title).toHaveAccessibleDescription(emptyTitle)
-	expect(title).toHaveFocus()
+	await screen.findByText(emptyTitleMessage)
+	expect(titleField).toHaveAccessibleDescription(emptyTitleMessage)
+	expect(titleField).toHaveFocus()
 	expect(document.querySelector('.godmin-toast')).toBeNull()
 
-	await userEvent.type(title, 'Y')
+	await userEvent.type(titleField, 'Y')
 
-	await waitFor(() => expect(screen.queryByText(emptyTitle)).not.toBeInTheDocument())
-	expect(title).toBeValid()
+	await waitFor(() => expect(screen.queryByText(emptyTitleMessage)).not.toBeInTheDocument())
+	expect(titleField).toBeValid()
 })
 
 test('says aloud what the server said about the title as the focus moves there', async () => {
 	server.use(graphql.mutation('CreateTask', () => HttpResponse.json(emptyTitleAnswer)))
 	renderAt('/tasks/new')
-	const title = await screen.findByLabelText('Title (Required)')
+	const titleField = await screen.findByLabelText('Title (Required)')
 
-	await userEvent.type(title, 'X')
+	await userEvent.type(titleField, 'X')
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
 
-	await screen.findByText(emptyTitle)
-	expect(title).toHaveFocus()
-	await waitFor(() => expect(getAnnouncement('assertive')).toContain(emptyTitle))
+	await screen.findByText(emptyTitleMessage)
+	expect(titleField).toHaveFocus()
+	await waitFor(() => expect(getAnnouncement('assertive')).toContain(emptyTitleMessage))
 })
 
 test('says in a toast that the task could not be created when the failure is about no field', async () => {
@@ -448,14 +451,14 @@ test('says in a toast that the task could not be created when the failure is abo
 		),
 	)
 	renderAt('/tasks/new')
-	const title = await screen.findByLabelText('Title (Required)')
+	const titleField = await screen.findByLabelText('Title (Required)')
 
-	await userEvent.type(title, 'X')
+	await userEvent.type(titleField, 'X')
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
 
 	expect(await screen.findByText('Could not create the task.', { selector: '.godmin-toast' })).toBeInTheDocument()
 	expect(screen.queryByText('Task added.')).not.toBeInTheDocument()
-	expect(title).toHaveValue('X')
+	expect(titleField).toHaveValue('X')
 	expect(screen.getByRole('button', { name: 'Create task' })).not.toHaveAttribute('aria-disabled', 'true')
 })
 
@@ -471,40 +474,37 @@ test('says in a toast what the server says about anything but the title', async 
 		),
 	)
 	renderAt('/tasks/new')
-	const title = await screen.findByLabelText('Title (Required)')
+	const titleField = await screen.findByLabelText('Title (Required)')
 
-	await userEvent.type(title, 'X')
+	await userEvent.type(titleField, 'X')
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
 
 	expect(
 		await screen.findByText('Could not create the task. task: invalid priority', { selector: '.godmin-toast' }),
 	).toBeInTheDocument()
-	expect(title).toBeValid()
+	expect(titleField).toBeValid()
 })
 
 test('says in a toast what the server said about a title the reader has changed since', async () => {
-	let release: (() => void) | undefined
-	const held = new Promise<void>((resolve) => {
-		release = resolve
-	})
+	const createAnswerGate = gate()
 	server.use(
 		graphql.mutation('CreateTask', async () => {
-			await held
+			await createAnswerGate.held
 			return HttpResponse.json(emptyTitleAnswer)
 		}),
 	)
 	renderAt('/tasks/new')
-	const title = await screen.findByLabelText('Title (Required)')
-	await userEvent.type(title, 'X')
+	const titleField = await screen.findByLabelText('Title (Required)')
+	await userEvent.type(titleField, 'X')
 	await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
 
-	await userEvent.type(title, 'Y')
-	release?.()
+	await userEvent.type(titleField, 'Y')
+	createAnswerGate.release()
 
 	expect(
-		await screen.findByText(`Could not create the task. ${emptyTitle}`, { selector: '.godmin-toast' }),
+		await screen.findByText(`Could not create the task. ${emptyTitleMessage}`, { selector: '.godmin-toast' }),
 	).toBeInTheDocument()
-	expect(title).toBeValid()
+	expect(titleField).toBeValid()
 })
 
 test('drops the session when creation is unauthorized', async () => {

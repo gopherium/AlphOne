@@ -575,12 +575,12 @@ test('holds a half typed time back from a save and from the quick add, sending n
 	request,
 }) => {
 	const stamp = Date.now()
-	const saved = `Pack the samples ${stamp}`
-	const added = `Label the samples ${stamp}`
-	const created = await createTask(request, { title: saved, dueOn: halfDay, dueTime: '09:30' })
+	const detailTitle = `Pack the samples ${stamp}`
+	const quickAddTitle = `Label the samples ${stamp}`
+	const task = await createTask(request, { title: detailTitle, dueOn: halfDay, dueTime: '09:30' })
 	const writes = taskWrites(page)
 
-	await page.goto(`/tasks/${created.id}`)
+	await page.goto(`/tasks/${task.id}`)
 	await expect(page.getByLabel('Time', { exact: true })).toHaveValue('09:30')
 	await halfTypeTime(page, '09:30')
 	await page.getByRole('button', { name: 'Save changes', exact: true }).click()
@@ -590,13 +590,13 @@ test('holds a half typed time back from a save and from the quick add, sending n
 	expect(writes.map((body) => JSON.parse(body).variables.input.dueTime)).toEqual(['09:45'])
 
 	await page.goto(`/tasks?date=${halfDay}`)
-	await page.getByRole('textbox', { name: 'Task title', exact: true }).fill(added)
+	await page.getByRole('textbox', { name: 'Task title', exact: true }).fill(quickAddTitle)
 	await halfTypeTime(page, '')
 	await page.getByRole('button', { name: 'Add task', exact: true }).click()
 	await page.getByRole('textbox', { name: 'Task title', exact: true }).press('Enter')
 	await page.getByLabel('Time', { exact: true }).fill('14:30')
 	await page.getByRole('button', { name: 'Add task', exact: true }).click()
-	await expect(page.getByRole('listitem', { name: added, exact: true }).locator('time')).toHaveText('14:30')
+	await expect(page.getByRole('listitem', { name: quickAddTitle, exact: true }).locator('time')).toHaveText('14:30')
 	expect(writes.map((body) => JSON.parse(body).variables.input.dueTime)).toEqual(['09:45', '14:30'])
 })
 
@@ -808,15 +808,15 @@ test('creates a task from the new task page with Enter in the Title field', asyn
 
 test('adds a task from a contact and links it back', async ({ page }) => {
 	const stamp = Date.now()
-	const contact = `Customer ${stamp}`
-	const title = `Call ${contact}`
+	const contactName = `Customer ${stamp}`
+	const title = `Call ${contactName}`
 
 	await page.goto('/')
 	await page.getByRole('link', { name: 'Contacts' }).click()
 	await page.getByRole('link', { name: 'Add Contact' }).first().click()
-	await page.getByLabel('Name').fill(contact)
+	await page.getByLabel('Name').fill(contactName)
 	await page.getByRole('button', { name: 'Create contact' }).click()
-	await expect(page.getByRole('heading', { name: contact })).toBeVisible()
+	await expect(page.getByRole('heading', { name: contactName })).toBeVisible()
 
 	await page.getByRole('textbox', { name: 'Task title' }).fill(title)
 	await page.getByRole('button', { name: 'Add task' }).click()
@@ -827,36 +827,36 @@ test('adds a task from a contact and links it back', async ({ page }) => {
 	await contactTasks.getByRole('link', { name: title }).click()
 
 	await expect(page.getByRole('heading', { name: title })).toBeVisible()
-	await expect(page.getByRole('link', { name: contact })).toBeVisible()
+	await expect(page.getByRole('link', { name: contactName })).toBeVisible()
 })
 
 test('adds a task from a contact on a chosen day', async ({ page }) => {
 	const stamp = Date.now()
-	const contact = `Customer ${stamp}`
-	const title = `Follow up with ${contact}`
-	const chosen = new Date()
-	chosen.setDate(chosen.getDate() + 3)
-	const due = chosen.toLocaleDateString('en-CA')
-	const label = `Due ${due.split('-').reverse().join('/')}`
+	const contactName = `Customer ${stamp}`
+	const title = `Follow up with ${contactName}`
+	const dueDay = new Date()
+	dueDay.setDate(dueDay.getDate() + 3)
+	const dueOn = dueDay.toLocaleDateString('en-CA')
+	const dueLabelText = `Due ${dueOn.split('-').reverse().join('/')}`
 
 	await page.goto('/')
 	await page.getByRole('link', { name: 'Contacts' }).click()
 	await page.getByRole('link', { name: 'Add Contact' }).first().click()
-	await page.getByLabel('Name').fill(contact)
+	await page.getByLabel('Name').fill(contactName)
 	await page.getByRole('button', { name: 'Create contact' }).click()
-	await expect(page.getByRole('heading', { name: contact })).toBeVisible()
+	await expect(page.getByRole('heading', { name: contactName })).toBeVisible()
 
 	await page.getByRole('textbox', { name: 'Task title' }).fill(title)
-	await page.getByLabel('Due date', { exact: true }).fill(due)
+	await page.getByLabel('Due date', { exact: true }).fill(dueOn)
 	await page.getByRole('button', { name: 'Add task' }).click()
 
 	const row = page.getByRole('list', { name: 'Contact tasks' }).getByRole('listitem', { name: title })
-	await expect(row).toContainText(label)
+	await expect(row).toContainText(dueLabelText)
 	const browserToday = await page.evaluate(() => new Date().toLocaleDateString('en-CA'))
 	await expect(page.getByLabel('Due date', { exact: true })).toHaveValue(browserToday)
 
 	await row.getByRole('link', { name: title }).click()
 
 	await expect(page.getByRole('heading', { name: title })).toBeVisible()
-	await expect(page.getByLabel('Due date (Required)', { exact: true })).toHaveValue(due)
+	await expect(page.getByLabel('Due date (Required)', { exact: true })).toHaveValue(dueOn)
 })

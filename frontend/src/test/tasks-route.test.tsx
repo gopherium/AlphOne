@@ -38,12 +38,12 @@ import {
 import type { TaskRow } from './tasksScreen'
 
 /** The words the server answers a task with no title with. */
-const emptyTitle = 'task: empty title'
+const emptyTitleMessage = 'task: empty title'
 
 /** The answer the server gives a task with no title. */
 const emptyTitleAnswer = {
 	data: null,
-	errors: [{ message: emptyTitle, extensions: { code: 'VALIDATION', reason: 'task_title_required' } }],
+	errors: [{ message: emptyTitleMessage, extensions: { code: 'VALIDATION', reason: 'task_title_required' } }],
 }
 
 /** tooltipWait is how long a wait lasts for a tooltip to open. */
@@ -63,8 +63,8 @@ beforeEach(() => {
 })
 
 test('shows the add button busy and still refuses a second submit', async () => {
-	const busy = busyClasses()
-	expect(busy.length).toBeGreaterThan(0)
+	const busyClassNames = busyClasses()
+	expect(busyClassNames.length).toBeGreaterThan(0)
 	server.use(graphql.mutation('CreateTask', () => new Promise(() => {})))
 	renderAt('/tasks')
 	await screen.findByRole('heading', { level: 2, name: 'Tasks' })
@@ -72,13 +72,13 @@ test('shows the add button busy and still refuses a second submit', async () => 
 
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 
-	const add = screen.getByRole('button', { name: 'Add task' })
+	const addTaskButton = screen.getByRole('button', { name: 'Add task' })
 	await waitFor(() => {
-		for (const token of busy) {
-			expect([...add.classList]).toContain(token)
+		for (const token of busyClassNames) {
+			expect([...addTaskButton.classList]).toContain(token)
 		}
 	})
-	expect(add).toHaveAttribute('aria-disabled', 'true')
+	expect(addTaskButton).toHaveAttribute('aria-disabled', 'true')
 })
 
 test('shows a spinner while the day of tasks arrives', async () => {
@@ -151,9 +151,9 @@ test('navigates to the tasks screen from the main menu', async () => {
 test('keeps done tasks out of the open list until the group is opened', async () => {
 	renderAt('/tasks')
 	await screen.findByText('Call the supplier')
-	const open = screen.getByRole('list', { name: 'Open tasks' })
+	const openList = screen.getByRole('list', { name: 'Open tasks' })
 
-	expect(within(open).queryByText('Book the courier')).not.toBeInTheDocument()
+	expect(within(openList).queryByText('Book the courier')).not.toBeInTheDocument()
 
 	await userEvent.click(screen.getByRole('button', { name: 'Done (1)' }))
 
@@ -170,8 +170,8 @@ test('completes a task and moves it into the done group', async () => {
 	await waitFor(() =>
 		expect(screen.getByRole('button', { name: 'Done (2)' })).toBeInTheDocument(),
 	)
-	const open = screen.getByRole('list', { name: 'Open tasks' })
-	expect(within(open).queryByText('Call the supplier')).not.toBeInTheDocument()
+	const openList = screen.getByRole('list', { name: 'Open tasks' })
+	expect(within(openList).queryByText('Call the supplier')).not.toBeInTheDocument()
 	expect(screen.getByText('Task completed.')).toBeInTheDocument()
 })
 
@@ -187,8 +187,8 @@ test('undoes a completion from its toast', async () => {
 	await waitFor(() => expect(patched).toHaveLength(2))
 	expect(patched[1]).toEqual({ id: callID, body: { status: 'open', due_on: undefined } })
 	await waitFor(() => {
-		const open = screen.getByRole('list', { name: 'Open tasks' })
-		expect(within(open).getByText('Call the supplier')).toBeInTheDocument()
+		const openList = screen.getByRole('list', { name: 'Open tasks' })
+		expect(within(openList).getByText('Call the supplier')).toBeInTheDocument()
 	})
 })
 
@@ -201,8 +201,8 @@ test('reopens a done task', async () => {
 	await userEvent.click(within(row).getByRole('checkbox', { name: 'Reopen' }))
 
 	await waitFor(() => {
-		const open = screen.getByRole('list', { name: 'Open tasks' })
-		expect(within(open).getByText('Book the courier')).toBeInTheDocument()
+		const openList = screen.getByRole('list', { name: 'Open tasks' })
+		expect(within(openList).getByText('Book the courier')).toBeInTheDocument()
 	})
 	expect(screen.getByText('Task reopened.')).toBeInTheDocument()
 })
@@ -428,8 +428,8 @@ test('names the day a task was added for, keeps it out of the day shown and open
 
 	expect(await screen.findByText(addedToast(tomorrow))).toBeInTheDocument()
 	expect(screen.queryByText('Task added.')).not.toBeInTheDocument()
-	const openTasksList = screen.getByRole('list', { name: 'Open tasks' })
-	expect(within(openTasksList).queryByText('Order more boxes')).not.toBeInTheDocument()
+	const openList = screen.getByRole('list', { name: 'Open tasks' })
+	expect(within(openList).queryByText('Order more boxes')).not.toBeInTheDocument()
 
 	await userEvent.click(screen.getByRole('button', { name: 'View' }))
 
@@ -440,23 +440,20 @@ test('names the day a task was added for, keeps it out of the day shown and open
 test('returns focus to the task title after an add', async () => {
 	renderAt('/tasks')
 	await screen.findByText('Call the supplier')
-	const title = screen.getByRole('textbox', { name: 'Task title' })
+	const titleField = screen.getByRole('textbox', { name: 'Task title' })
 
-	await userEvent.type(title, 'Order more boxes')
+	await userEvent.type(titleField, 'Order more boxes')
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 
 	await waitFor(() => expect(created).toHaveLength(1))
-	await waitFor(() => expect(title).toHaveFocus())
+	await waitFor(() => expect(titleField).toHaveFocus())
 })
 
 test('confirms an add that lands after the screen was left', async () => {
-	let release: (() => void) | undefined
-	const held = new Promise<void>((resolve) => {
-		release = resolve
-	})
+	const addAnswerGate = gate()
 	server.use(
 		graphql.mutation('CreateTask', async ({ variables }) => {
-			await held
+			await addAnswerGate.held
 			const input = variables.input as { title: string; dueOn: string }
 			const row = { ...taskRow(addedID, input.title), due_on: input.dueOn }
 			return HttpResponse.json({
@@ -471,17 +468,17 @@ test('confirms an add that lands after the screen was left', async () => {
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 	await userEvent.click(screen.getByRole('link', { name: 'New task' }))
 	await screen.findByRole('heading', { level: 2, name: 'New task' })
-	release?.()
+	addAnswerGate.release()
 
 	expect(await screen.findByText('Task added.')).toBeInTheDocument()
 })
 
 test('names the day of an add that lands after the day shown changed', async () => {
 	servePerDay()
-	const createTaskGate = gate()
+	const addAnswerGate = gate()
 	server.use(
 		graphql.mutation('CreateTask', async ({ variables }) => {
-			await createTaskGate.held
+			await addAnswerGate.held
 			const input = variables.input as { title: string; dueOn: string }
 			const row = { ...taskRow(addedID, input.title), due_on: input.dueOn }
 			return HttpResponse.json({
@@ -496,7 +493,7 @@ test('names the day of an add that lands after the day shown changed', async () 
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 	await userEvent.click(screen.getByRole('link', { name: 'Next day' }))
 	await screen.findByText('Nothing due today')
-	createTaskGate.release()
+	addAnswerGate.release()
 
 	expect(await screen.findByText(addedToast(today))).toBeInTheDocument()
 	expect(screen.queryByText('Task added.')).not.toBeInTheDocument()
@@ -611,13 +608,13 @@ test('lets the quick add form fill its column as one row', async () => {
 test('gives the task title the widest share of the form row', async () => {
 	renderAt('/tasks')
 	await screen.findByText('Call the supplier')
-	const title = screen.getByRole('textbox', { name: 'Task title' })
-	const row = title.closest('.godmin-form__row') as Element
+	const titleField = screen.getByRole('textbox', { name: 'Task title' })
+	const formRow = titleField.closest('.godmin-form__row') as Element
 
-	expect(row.querySelectorAll('.godmin-form__grow')).toHaveLength(1)
-	const grown = title.closest('.godmin-form__grow')
-	expect(grown).not.toBeNull()
-	expect(grown?.parentElement).toBe(row)
+	expect(formRow.querySelectorAll('.godmin-form__grow')).toHaveLength(1)
+	const titleGrowCell = titleField.closest('.godmin-form__grow')
+	expect(titleGrowCell).not.toBeNull()
+	expect(titleGrowCell?.parentElement).toBe(formRow)
 })
 
 test('names the task title with a visible label and no placeholder', async () => {
@@ -684,9 +681,9 @@ test('shows a high task added after loading more at the top of the day', async (
 	await pickHigh()
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 
-	const open = screen.getByRole('list', { name: 'Open tasks' })
-	await waitFor(() => expect(within(open).getAllByRole('listitem')).toHaveLength(52))
-	expect(within(open).getAllByRole('listitem')[0]).toHaveAttribute('aria-label', 'Approve the pricing')
+	const openList = screen.getByRole('list', { name: 'Open tasks' })
+	await waitFor(() => expect(within(openList).getAllByRole('listitem')).toHaveLength(52))
+	expect(within(openList).getAllByRole('listitem')[0]).toHaveAttribute('aria-label', 'Approve the pricing')
 })
 
 test('shows open work even when finished tasks fill the first page, counting them in the format locale', async () => {
@@ -783,34 +780,34 @@ test('shows under Task title what the server says, with the focus there, until t
 	server.use(graphql.mutation('CreateTask', () => HttpResponse.json(emptyTitleAnswer)))
 	renderAt('/tasks')
 	await screen.findByText('Call the supplier')
-	const title = screen.getByRole('textbox', { name: 'Task title' })
+	const titleField = screen.getByRole('textbox', { name: 'Task title' })
 
-	await userEvent.type(title, 'X')
+	await userEvent.type(titleField, 'X')
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 
-	await screen.findByText(emptyTitle)
-	expect(title).toHaveAccessibleDescription(emptyTitle)
-	expect(title).toHaveFocus()
+	await screen.findByText(emptyTitleMessage)
+	expect(titleField).toHaveAccessibleDescription(emptyTitleMessage)
+	expect(titleField).toHaveFocus()
 	expect(document.querySelector('.godmin-toast')).toBeNull()
 
-	await userEvent.type(title, 'Y')
+	await userEvent.type(titleField, 'Y')
 
-	await waitFor(() => expect(screen.queryByText(emptyTitle)).not.toBeInTheDocument())
-	expect(title).toBeValid()
+	await waitFor(() => expect(screen.queryByText(emptyTitleMessage)).not.toBeInTheDocument())
+	expect(titleField).toBeValid()
 })
 
 test('says aloud what the server said about the title as the focus moves there', async () => {
 	server.use(graphql.mutation('CreateTask', () => HttpResponse.json(emptyTitleAnswer)))
 	renderAt('/tasks')
 	await screen.findByText('Call the supplier')
-	const title = screen.getByRole('textbox', { name: 'Task title' })
+	const titleField = screen.getByRole('textbox', { name: 'Task title' })
 
-	await userEvent.type(title, 'X')
+	await userEvent.type(titleField, 'X')
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 
-	await screen.findByText(emptyTitle)
-	expect(title).toHaveFocus()
-	await waitFor(() => expect(getAnnouncement('assertive')).toContain(emptyTitle))
+	await screen.findByText(emptyTitleMessage)
+	expect(titleField).toHaveFocus()
+	await waitFor(() => expect(getAnnouncement('assertive')).toContain(emptyTitleMessage))
 })
 
 test('shows nothing when a title the server turned down before an add is typed again', async () => {
@@ -821,46 +818,43 @@ test('shows nothing when a title the server turned down before an add is typed a
 	)
 	renderAt('/tasks')
 	await screen.findByText('Call the supplier')
-	const title = screen.getByRole('textbox', { name: 'Task title' })
-	await userEvent.type(title, 'X')
+	const titleField = screen.getByRole('textbox', { name: 'Task title' })
+	await userEvent.type(titleField, 'X')
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
-	await screen.findByText(emptyTitle)
-	await userEvent.clear(title)
-	await userEvent.type(title, 'Call Maria Perez')
+	await screen.findByText(emptyTitleMessage)
+	await userEvent.clear(titleField)
+	await userEvent.type(titleField, 'Call Maria Perez')
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 	await screen.findByText('Task added.')
 
-	await userEvent.type(title, 'X')
+	await userEvent.type(titleField, 'X')
 
-	expect(title).toHaveValue('X')
-	expect(title).toBeValid()
-	expect(screen.queryByText(emptyTitle)).not.toBeInTheDocument()
+	expect(titleField).toHaveValue('X')
+	expect(titleField).toBeValid()
+	expect(screen.queryByText(emptyTitleMessage)).not.toBeInTheDocument()
 })
 
 test('says in a toast what the server said about a title the reader has changed since', async () => {
-	let release: (() => void) | undefined
-	const held = new Promise<void>((resolve) => {
-		release = resolve
-	})
+	const addAnswerGate = gate()
 	server.use(
 		graphql.mutation('CreateTask', async () => {
-			await held
+			await addAnswerGate.held
 			return HttpResponse.json(emptyTitleAnswer)
 		}),
 	)
 	renderAt('/tasks')
 	await screen.findByText('Call the supplier')
-	const title = screen.getByRole('textbox', { name: 'Task title' })
-	await userEvent.type(title, 'X')
+	const titleField = screen.getByRole('textbox', { name: 'Task title' })
+	await userEvent.type(titleField, 'X')
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 
-	await userEvent.type(title, 'Y')
-	release?.()
+	await userEvent.type(titleField, 'Y')
+	addAnswerGate.release()
 
 	expect(
-		await screen.findByText(`Could not add the task. ${emptyTitle}`, { selector: '.godmin-toast' }),
+		await screen.findByText(`Could not add the task. ${emptyTitleMessage}`, { selector: '.godmin-toast' }),
 	).toBeInTheDocument()
-	expect(title).toBeValid()
+	expect(titleField).toBeValid()
 })
 
 test('says in a toast that the task could not be added when the failure is about no field', async () => {
@@ -871,14 +865,14 @@ test('says in a toast that the task could not be added when the failure is about
 	)
 	renderAt('/tasks')
 	await screen.findByText('Call the supplier')
-	const title = screen.getByRole('textbox', { name: 'Task title' })
+	const titleField = screen.getByRole('textbox', { name: 'Task title' })
 
-	await userEvent.type(title, 'X')
+	await userEvent.type(titleField, 'X')
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 
 	expect(await screen.findByText('Could not add the task.', { selector: '.godmin-toast' })).toBeInTheDocument()
 	expect(screen.queryByText('Task added.')).not.toBeInTheDocument()
-	expect(title).toHaveValue('X')
+	expect(titleField).toHaveValue('X')
 	expect(screen.getByRole('button', { name: 'Add task' })).not.toHaveAttribute('aria-disabled', 'true')
 })
 
@@ -944,38 +938,35 @@ test('says in a toast what the server says when an update is rejected', async ()
 
 
 test('disables the row control while its update is in flight', async () => {
-	let release: (() => void) | undefined
-	const held = new Promise<void>((resolve) => {
-		release = resolve
-	})
+	const updateAnswerGate = gate()
 	server.use(
 		graphql.mutation('UpdateTask', async ({ variables }) => {
-			await held
+			await updateAnswerGate.held
 			const id = String(variables.id)
-			const stored = tasks.find((row) => row.id === id) ?? taskRow(id, 'Call the supplier')
+			const storedRow = tasks.find((row) => row.id === id) ?? taskRow(id, 'Call the supplier')
 			return HttpResponse.json({
-				data: { updateTask: taskNode({ ...stored, status: 'done' }) },
+				data: { updateTask: taskNode({ ...storedRow, status: 'done' }) },
 			})
 		}),
 	)
 	renderAt('/tasks')
 	await screen.findByText('Call the supplier')
-	const row = screen.getByRole('listitem', { name: 'Call the supplier' })
+	const callRow = screen.getByRole('listitem', { name: 'Call the supplier' })
 
-	await userEvent.click(within(row).getByRole('checkbox', { name: 'Complete' }))
+	await userEvent.click(within(callRow).getByRole('checkbox', { name: 'Complete' }))
 
 	await waitFor(() =>
-		expect(within(row).getByRole('checkbox', { name: 'Complete' })).toHaveAttribute(
+		expect(within(callRow).getByRole('checkbox', { name: 'Complete' })).toHaveAttribute(
 			'aria-disabled',
 			'true',
 		),
 	)
-	const other = screen.getByRole('listitem', { name: 'Send the quote' })
-	expect(within(other).getByRole('checkbox', { name: 'Complete' })).not.toHaveAttribute(
+	const quoteRow = screen.getByRole('listitem', { name: 'Send the quote' })
+	expect(within(quoteRow).getByRole('checkbox', { name: 'Complete' })).not.toHaveAttribute(
 		'aria-disabled',
 		'true',
 	)
-	release?.()
+	updateAnswerGate.release()
 })
 
 test('lists the day named by the date search param', async () => {
