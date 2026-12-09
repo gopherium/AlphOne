@@ -118,7 +118,7 @@ function AddUserPage({ actions, children }: { actions?: ReactNode; children: Rea
  * @param props - What runs when the mail went out, and what runs with the link when no mail server delivered it.
  * @returns The page.
  */
-function InvitationForm({
+function InvitationFormPage({
 	onDelivered,
 	onUndelivered,
 }: {
@@ -135,7 +135,8 @@ function InvitationForm({
 	const [role, setRole] = useState(() => startingRole(grantableRoles))
 	const rejectedFields = { email: useRejectedField(email), name: useRejectedField(name) }
 	const inviteMutation = useMutation({
-		mutationFn: (input: NewInvite) => invite({ ...input, email: input.email.trim(), name: input.name.trim() }),
+		mutationFn: (sentInvite: NewInvite) =>
+			invite({ ...sentInvite, email: sentInvite.email.trim(), name: sentInvite.name.trim() }),
 		onError: (error, sentInvite) => {
 			const fieldName = rejectedFieldName(error)
 			const inviteValidationError = inviteFailure(error)
@@ -238,17 +239,17 @@ function ActivationLink({
 /**
  * Renders the invitation form, reporting the handled invitation upward or
  * showing the activation link when no mail server delivered it.
- * @param onCreated - Called once the invitation is handled.
+ * @param onDone - Called once the invitation is handled.
  * @returns The new user screen.
  */
-function NewUserScreen({ onCreated }: { onCreated: () => void | Promise<void> }) {
+function NewUserScreen({ onDone }: { onDone: () => void | Promise<void> }) {
 	const [activationLink, setActivationLink] = useState<string | null>(null)
 
 	return activationLink === null ? (
-		<InvitationForm onDelivered={onCreated} onUndelivered={setActivationLink} />
+		<InvitationFormPage onDelivered={onDone} onUndelivered={setActivationLink} />
 	) : (
 		<AddUserPage>
-			<ActivationLink link={activationLink} onDone={onCreated} />
+			<ActivationLink link={activationLink} onDone={onDone} />
 		</AddUserPage>
 	)
 }
@@ -259,5 +260,5 @@ function NewUserScreen({ onCreated }: { onCreated: () => void | Promise<void> })
  */
 export function NewUserRoute() {
 	const navigate = useNavigate()
-	return <NewUserScreen onCreated={() => navigate({ to: '/users' })} />
+	return <NewUserScreen onDone={() => navigate({ to: '/users' })} />
 }
