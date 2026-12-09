@@ -25,6 +25,7 @@ import {
 	sprintf,
 	graphExtensions,
 	rejectionMessage,
+	serverFailureMessage,
 	trash,
 	useConnection,
 	useGraph,
@@ -35,9 +36,10 @@ import {
 } from '@alphone/frontend-sdk'
 import type { ConnectionResult, DialogAnswer, GraphFailure, RejectedField } from '@alphone/frontend-sdk'
 import { getRouteApi } from '@tanstack/react-router'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
+import { SaveFailedNotice } from '../SaveFailedNotice'
 import { ContactTasks } from '../tasks/ContactTasks'
 import type { ListedTask } from '../tasks/TaskList'
 import { ContactBreadcrumbs } from './ContactBreadcrumbs'
@@ -133,7 +135,8 @@ function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: Conn
 	const identitiesHeadingId = useId()
 	const addIdentityFormId = useId()
 	const nameFormId = useId()
-	const { name, setDraft, rejectedName, isNameChanged, isNameBlank, isSaving, submitRename } =
+	const saveButtonRef = useRef<HTMLButtonElement>(null)
+	const { name, setDraft, rejectedName, isNameChanged, isNameBlank, isSaving, saveFailureMessage, submitRename } =
 		useContactNameDraft(contact)
 
 	return (
@@ -143,6 +146,7 @@ function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: Conn
 			breadcrumbs={<ContactBreadcrumbs />}
 			actions={
 				<Button
+					ref={saveButtonRef}
 					type="submit"
 					form={nameFormId}
 					size="compact"
@@ -172,6 +176,7 @@ function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: Conn
 			}
 			asideLabel={__('Contact details', 'alphone')}
 		>
+			<SaveFailedNotice failureMessage={saveFailureMessage} saveButtonRef={saveButtonRef} />
 			<ContactTasks contactId={contact.id} tasks={tasks} />
 			<ContactPanels contactId={contact.id} panels={contactPanels} />
 			<UnsavedChangesDialog
@@ -188,18 +193,23 @@ function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: Conn
 /**
  * Returns the draft of a contact's name and its save, keeping a name typed while the rename runs.
  * @param contact - The contact whose name the page edits.
- * @returns The name, the draft setter, the name's rejection, whether it changed, is blank or saves, and the rename.
+ * @returns The name, the draft setter, the name's rejection, whether it changed, is blank or saves, the server's
+ * words about a failed save, and the rename.
  */
 function useContactNameDraft(contact: ContactDetail) {
 	const refreshContact = useContactRefresh()
 	const toaster = useToaster()
 	const [draft, setDraft] = useState<string | null>(null)
 	const [isSaving, setIsSaving] = useState(false)
+	const [saveFailureMessage, setSaveFailureMessage] = useState<string>()
 	const [, runRename] = useGraphMutation(renameContactMutation)
 	const name = draft ?? contact.name
 	const rejectedName = useRejectedField(name)
 	const isNameChanged = draft !== null && draft !== contact.name
 	const isNameBlank = name.trim() === ''
+	if (saveFailureMessage !== undefined && !isNameChanged) {
+		setSaveFailureMessage(undefined)
+	}
 	const submitRename = async () => {
 		if (!isNameChanged || isSaving) {
 			return
@@ -207,6 +217,7 @@ function useContactNameDraft(contact: ContactDetail) {
 		const sentName = name
 		const storedName = contact.name
 		setIsSaving(true)
+		setSaveFailureMessage(undefined)
 		const result = await runRename({ id: contact.id, name: sentName })
 		setIsSaving(false)
 		if (result.data) {
@@ -217,11 +228,11 @@ function useContactNameDraft(contact: ContactDetail) {
 			toaster.show(__('Name updated.', 'alphone'))
 			refreshContact()
 		} else if (!rejectedName.reject(rejectionMessage(result.error), sentName)) {
-			toaster.show(writeFailure(__('Could not save the contact.', 'alphone'), result.error))
+			setSaveFailureMessage(serverFailureMessage(result.error))
 		}
 	}
 
-	return { name, setDraft, rejectedName, isNameChanged, isNameBlank, isSaving, submitRename }
+	return { name, setDraft, rejectedName, isNameChanged, isNameBlank, isSaving, saveFailureMessage, submitRename }
 }
 
 /**

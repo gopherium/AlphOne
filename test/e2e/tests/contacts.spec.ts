@@ -98,6 +98,37 @@ test('sends one rename for Enter, none for a clean or blank name and none more w
 	expect(renames).toBe(1)
 })
 
+test('leaves the focus in the name field when Try again is pressed on a blank name', async ({ page }) => {
+	const stamp = Date.now()
+	const name = `Client ${stamp}`
+	let renameCount = 0
+
+	await page.goto('/contacts/new')
+	await page.getByLabel('Name').fill(name)
+	await page.getByRole('button', { name: 'Create contact' }).click()
+	await expect(page.getByRole('heading', { name })).toBeVisible()
+	await page.route('**/api/graphql', async (route) => {
+		if (route.request().postData()?.includes('RenameContact')) {
+			renameCount += 1
+			await route.fulfill({ json: { data: null, errors: [{ message: 'bad gateway' }] } })
+			return
+		}
+		await route.continue()
+	})
+
+	const nameField = page.getByLabel('Name (Required)', { exact: true })
+	await nameField.fill(`${name} renamed`)
+	await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+	const tryAgainButton = page.getByRole('button', { name: 'Try again', exact: true })
+	await expect(tryAgainButton).toBeVisible()
+	await nameField.fill('')
+	await tryAgainButton.click()
+
+	await expect(nameField).toBeFocused()
+	await expect(nameField).toHaveAccessibleDescription('A contact needs a name.')
+	expect(renameCount).toBe(1)
+})
+
 test('warns before a reload throws away an unsaved name', async ({ page }) => {
 	const stamp = Date.now()
 	const name = `Client ${stamp}`

@@ -581,11 +581,12 @@ test('keeps the contact and an unsaved name when a later page of tasks fails, th
 	)
 	renderAt(`/contacts/${contactID}`)
 	await screen.findByText('Call her back')
+	const contactTasksBlock = screen.getByRole('heading', { level: 3, name: 'Tasks' }).parentElement as HTMLElement
 	await userEvent.type(screen.getByLabelText('Name (Required)'), ' Ltd')
 
 	await userEvent.click(screen.getByRole('button', { name: 'Load more tasks' }))
 
-	expect(await screen.findByRole('alert')).toHaveTextContent('Tasks could not be loaded.')
+	expect(await within(contactTasksBlock).findByRole('alert')).toHaveTextContent('Tasks could not be loaded.')
 	expect(screen.getByText('Call her back')).toBeInTheDocument()
 	expect(screen.getByLabelText('Name (Required)')).toHaveValue('Maria Perez Ltd')
 
@@ -593,7 +594,7 @@ test('keeps the contact and an unsaved name when a later page of tasks fails, th
 	await userEvent.click(screen.getByRole('button', { name: 'Load more tasks' }))
 
 	expect(await screen.findByText('Send the quote')).toBeInTheDocument()
-	expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+	expect(within(contactTasksBlock).queryByRole('alert')).not.toBeInTheDocument()
 })
 
 test('draws Load more tasks as the quiet compact button of a long list', async () => {

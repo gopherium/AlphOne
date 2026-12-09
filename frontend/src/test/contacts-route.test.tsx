@@ -78,6 +78,20 @@ const refusedRename = {
 	errors: [{ message: 'invalid contact details', extensions: { code: 'VALIDATION' } }],
 }
 
+/** The answer of a rename that fails for a reason about no field. */
+const badGatewayAnswer = { data: null, errors: [{ message: 'bad gateway' }] }
+
+/** The title of the failed save notice. */
+const failureTitle = 'Your changes couldn’t be saved.'
+
+/**
+ * Returns the title of the failed save notice on the page, leaving out the copy its live regions speak.
+ * @returns The title, or null while no notice shows.
+ */
+function failureNoticeTitle() {
+	return screen.queryByText(failureTitle, { ignore: '[role="status"] *, [role="alert"] *' })
+}
+
 /**
  * Opens the contact, edits its name and presses Save changes.
  * @returns The name field.
@@ -657,7 +671,7 @@ test('sends no rename when Enter is pressed on a name that reads as saved', asyn
 	expect(receivedNames).toEqual(['Ana García Ltd'])
 })
 
-test('says the server words in a toast when the name is rejected after the reader typed on', async () => {
+test('shows the server words in the failure notice when the name changed while the rejected rename ran', async () => {
 	const renameAnswerGate = gate()
 	server.use(
 		graphql.mutation('RenameContact', async () => {
@@ -669,11 +683,11 @@ test('says the server words in a toast when the name is rejected after the reade
 	await userEvent.type(nameField, ' Inc')
 	renameAnswerGate.release()
 
-	expect(
-		await screen.findByText('Could not save the contact. invalid contact details', { selector: '.godmin-toast' }),
-	).toBeInTheDocument()
+	await screen.findByRole('button', { name: 'Try again' })
+	expect(failureNoticeTitle()?.parentElement).toHaveTextContent('invalid contact details')
 	expect(nameField).toHaveValue('Ana García Ltd Inc')
 	expect(nameField).toBeValid()
+	expect(document.querySelector('.godmin-toast')).toBeNull()
 })
 
 test('keeps the focus in the name field while Enter saves it', async () => {
@@ -909,21 +923,22 @@ test('shows nothing when a refused name is typed again after another one saved',
 	expect(screen.queryByText('invalid contact details')).not.toBeInTheDocument()
 })
 
-test('says in a toast that the contact could not be saved when the failure is about no field', async () => {
-	let renames = 0
+test('shows a notice with Try again above the tasks when the rename fails for a reason about no field', async () => {
+	let renameCount = 0
 	server.use(
 		graphql.mutation('RenameContact', () => {
-			renames += 1
-			return HttpResponse.json({ data: null, errors: [{ message: 'bad gateway' }] })
+			renameCount += 1
+			return HttpResponse.json(badGatewayAnswer)
 		}),
 	)
-	renderAt(`/contacts/${anaID}`)
-	const nameField = await screen.findByLabelText('Name (Required)')
+	const nameField = await saveEditedName()
 
-	await userEvent.type(nameField, ' Ltd')
-	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
-
-	expect(await screen.findByText('Could not save the contact.', { selector: '.godmin-toast' })).toBeInTheDocument()
+	const tryAgainButton = await screen.findByRole('button', { name: 'Try again' })
+	const tasksHeading = screen.getByRole('heading', { level: 3, name: 'Tasks' })
+	const noticeList = tasksHeading.closest('.godmin-page__main')?.firstElementChild
+	expect(noticeList).toContainElement(failureNoticeTitle())
+	expect(noticeList).toContainElement(tryAgainButton)
+	expect(tryAgainButton.compareDocumentPosition(tasksHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 	expect(screen.queryByText('Name updated.')).not.toBeInTheDocument()
 	expect(nameField).toHaveValue('Ana García Ltd')
 	expect(nameField).toBeEnabled()
@@ -931,7 +946,120 @@ test('says in a toast that the contact could not be saved when the failure is ab
 
 	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
-	await waitFor(() => expect(renames).toBe(2))
+	await waitFor(() => expect(renameCount).toBe(2))
+})
+
+test('shows no toast when the rename fails', async () => {
+	server.use(graphql.mutation('RenameContact', () => HttpResponse.json(badGatewayAnswer)))
+
+	await saveEditedName()
+
+	await screen.findByRole('button', { name: 'Try again' })
+	expect(document.querySelector('.godmin-toast')).toBeNull()
+})
+
+test('keeps the message under the name and shows no notice when the server rejects the name on screen', async () => {
+	server.use(graphql.mutation('RenameContact', () => HttpResponse.json(refusedRename)))
+
+	const nameField = await saveEditedName()
+
+	await waitFor(() => expect(nameField).toHaveAccessibleDescription('invalid contact details'))
+	expect(failureNoticeTitle()).toBeNull()
+	expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+})
+
+test('sends the rename again when Try again is pressed', async () => {
+	const receivedNames: string[] = []
+	server.use(
+		graphql.mutation('RenameContact', ({ variables }) => {
+			receivedNames.push(String(variables.name))
+			return HttpResponse.json(badGatewayAnswer)
+		}),
+	)
+	await saveEditedName()
+
+	await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+
+	await waitFor(() => expect(receivedNames).toEqual(['Ana García Ltd', 'Ana García Ltd']))
+})
+
+test('moves the focus to Save changes when Try again is pressed and the checks pass', async () => {
+	server.use(graphql.mutation('RenameContact', () => HttpResponse.json(badGatewayAnswer)))
+	await saveEditedName()
+
+	await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+
+	expect(screen.getByRole('button', { name: 'Save changes' })).toHaveFocus()
+})
+
+test('leaves the focus in the name field when Try again is pressed on a blank name', async () => {
+	const receivedNames: string[] = []
+	server.use(
+		graphql.mutation('RenameContact', ({ variables }) => {
+			receivedNames.push(String(variables.name))
+			return HttpResponse.json(badGatewayAnswer)
+		}),
+	)
+	const nameField = await saveEditedName()
+	const tryAgainButton = await screen.findByRole('button', { name: 'Try again' })
+	await userEvent.clear(nameField)
+
+	await userEvent.click(tryAgainButton)
+
+	expect(nameField).toHaveFocus()
+	await waitFor(() => expect(nameField).toHaveAccessibleDescription('A contact needs a name.'))
+	expect(receivedNames).toEqual(['Ana García Ltd'])
+})
+
+test('takes the failure notice away when the next save starts', async () => {
+	server.use(graphql.mutation('RenameContact', () => HttpResponse.json(badGatewayAnswer)))
+	await saveEditedName()
+	await screen.findByRole('button', { name: 'Try again' })
+	server.use(graphql.mutation('RenameContact', () => new Promise(() => {})))
+	const saveButton = screen.getByRole('button', { name: 'Save changes' })
+
+	await userEvent.click(saveButton)
+
+	expect([...saveButton.classList]).toEqual(expect.arrayContaining(busyClasses()))
+	expect(failureNoticeTitle()).toBeNull()
+	expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+})
+
+test('takes the failure notice away once the name reads as stored again', async () => {
+	server.use(graphql.mutation('RenameContact', () => HttpResponse.json(badGatewayAnswer)))
+	const nameField = await saveEditedName()
+	await screen.findByRole('button', { name: 'Try again' })
+
+	await userEvent.type(nameField, '{Backspace}{Backspace}{Backspace}{Backspace}')
+
+	expect(failureNoticeTitle()).toBeNull()
+	expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+	expect(screen.getByRole('button', { name: 'Save changes' })).toHaveAttribute('aria-disabled', 'true')
+
+	await userEvent.type(nameField, ' Inc')
+
+	expect(failureNoticeTitle()).toBeNull()
+})
+
+test('shows no failure notice when a rename fails after the name was typed back to the stored name', async () => {
+	const renameAnswerGate = gate()
+	server.use(
+		graphql.mutation('RenameContact', async () => {
+			await renameAnswerGate.held
+			return HttpResponse.json(badGatewayAnswer)
+		}),
+	)
+	const busyClassNames = busyClasses()
+	const nameField = await saveEditedName()
+	const saveButton = screen.getByRole('button', { name: 'Save changes' })
+	await userEvent.type(nameField, '{Backspace}{Backspace}{Backspace}{Backspace}')
+
+	renameAnswerGate.release()
+
+	await waitFor(() => expect([...saveButton.classList]).not.toEqual(expect.arrayContaining(busyClassNames)))
+	expect(failureNoticeTitle()).toBeNull()
+	expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+	expect(nameField).toHaveValue('Ana García')
 })
 
 test('drops the session when the rename is unauthorized', async () => {
