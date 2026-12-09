@@ -9,6 +9,7 @@ import { beforeEach, expect, test } from 'vitest'
 
 import { sessionQueryKey } from '@gopherium/react-auth'
 import { configureAppErrorText } from '../i18n/errors'
+import { gate } from './gate'
 import { busyClasses, buttonClasses, buttonLinkClasses, compactClasses, liveStream, renderAt } from './render'
 import {
 	addedID,
@@ -44,6 +45,9 @@ const emptyTitleAnswer = {
 	data: null,
 	errors: [{ message: emptyTitle, extensions: { code: 'VALIDATION', reason: 'task_title_required' } }],
 }
+
+/** tooltipWait is how long a wait lasts for a tooltip to open. */
+const tooltipWait = { timeout: 3000 }
 
 let tasks: TaskRow[] = []
 let overdue: TaskRow[] = []
@@ -94,34 +98,33 @@ test('serves the tasks screen at /tasks', async () => {
 	expect(screen.getByText('Send the quote')).toBeInTheDocument()
 })
 
-test('draws every header button compact, as a WordPress page header does', async () => {
+test('draws every header control compact, as a WordPress page header does', async () => {
 	renderAt(`/tasks?date=${tomorrow}`)
 
-	const add = await screen.findByRole('link', { name: 'New task' })
-	expect([...add.classList]).toEqual(buttonLinkClasses('solid', 'compact'))
+	const newTaskLink = await screen.findByRole('link', { name: 'New task' })
+	expect([...newTaskLink.classList]).toEqual(buttonLinkClasses('solid', 'compact'))
 	for (const name of ['Previous day', 'Today', 'Next day']) {
-		const link = screen.getByRole('link', { name })
-		expect([...link.classList]).toEqual(expect.arrayContaining(compactClasses()))
-		if (name !== 'Today') {
-			expect(link).toHaveClass('alphone-tasks__day-navigation-link')
-		}
+		expect([...screen.getByRole('link', { name }).classList]).toEqual(expect.arrayContaining(compactClasses()))
+	}
+	for (const name of ['Previous day', 'Next day']) {
+		expect(screen.getByRole('link', { name })).toHaveClass('alphone-tasks__day-navigation-link')
 	}
 })
 
-test('shows the day-navigation labels on hover', async () => {
+test('names each day arrow in a tooltip while the pointer rests on it', async () => {
 	renderAt(`/tasks?date=${tomorrow}`)
 
-	const previous = await screen.findByRole('link', { name: 'Previous day' })
-	await userEvent.hover(previous)
-	expect(await screen.findByText('Previous day')).toBeVisible()
+	const previousDayLink = await screen.findByRole('link', { name: 'Previous day' })
+	await userEvent.hover(previousDayLink)
+	expect(await screen.findByText('Previous day', {}, tooltipWait)).toBeVisible()
 
-	const next = screen.getByRole('link', { name: 'Next day' })
-	await userEvent.unhover(previous)
-	await userEvent.hover(next)
-	expect(await screen.findByText('Next day')).toBeVisible()
+	const nextDayLink = screen.getByRole('link', { name: 'Next day' })
+	await userEvent.unhover(previousDayLink)
+	await userEvent.hover(nextDayLink)
+	expect(await screen.findByText('Next day', {}, tooltipWait)).toBeVisible()
 })
 
-test('opens the day navigation as links, since each one opens another address', async () => {
+test('links each day arrow to the day before or after the day shown', async () => {
 	renderAt(`/tasks?date=${tomorrow}`)
 
 	await screen.findByRole('heading', { name: 'Tasks' })
@@ -425,8 +428,8 @@ test('names the day a task was added for, keeps it out of the day shown and open
 
 	expect(await screen.findByText(addedToast(tomorrow))).toBeInTheDocument()
 	expect(screen.queryByText('Task added.')).not.toBeInTheDocument()
-	const open = screen.getByRole('list', { name: 'Open tasks' })
-	expect(within(open).queryByText('Order more boxes')).not.toBeInTheDocument()
+	const openTasksList = screen.getByRole('list', { name: 'Open tasks' })
+	expect(within(openTasksList).queryByText('Order more boxes')).not.toBeInTheDocument()
 
 	await userEvent.click(screen.getByRole('button', { name: 'View' }))
 
@@ -475,13 +478,10 @@ test('confirms an add that lands after the screen was left', async () => {
 
 test('names the day of an add that lands after the day shown changed', async () => {
 	servePerDay()
-	let release: (() => void) | undefined
-	const held = new Promise<void>((resolve) => {
-		release = resolve
-	})
+	const createTaskGate = gate()
 	server.use(
 		graphql.mutation('CreateTask', async ({ variables }) => {
-			await held
+			await createTaskGate.held
 			const input = variables.input as { title: string; dueOn: string }
 			const row = { ...taskRow(addedID, input.title), due_on: input.dueOn }
 			return HttpResponse.json({
@@ -496,7 +496,7 @@ test('names the day of an add that lands after the day shown changed', async () 
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 	await userEvent.click(screen.getByRole('link', { name: 'Next day' }))
 	await screen.findByText('Nothing due today')
-	release?.()
+	createTaskGate.release()
 
 	expect(await screen.findByText(addedToast(today))).toBeInTheDocument()
 	expect(screen.queryByText('Task added.')).not.toBeInTheDocument()
