@@ -37,10 +37,10 @@ export function QuickAddForm({
 	const toaster = useToaster()
 	const titleInputRef = useRef<HTMLInputElement>(null)
 	const [title, setTitle] = useState('')
-	const [dueOnChoice, setDueOnChoice] = useState<{ day: string; date: string } | null>(null)
+	const [dueOnChoice, setDueOnChoice] = useState<{ shownDay: string; dueOn: string } | null>(null)
 	const [dueTime, setDueTime] = useState('')
 	const [priority, setPriority] = useState(0)
-	const [{ fetching: isAdding }, runAdd] = useGraphMutation(createTaskMutation)
+	const [{ fetching: isAddingTask }, runAddTask] = useGraphMutation(createTaskMutation)
 	const rejectedTitle = useRejectedField(title)
 	const { ref: titleFieldRef, validity: titleValidity } = rejectedTitle
 	const attachTitleInput = useCallback((element: HTMLInputElement | null) => {
@@ -51,10 +51,10 @@ export function QuickAddForm({
 	useLayoutEffect(() => {
 		shownDayRef.current = day
 	})
-	const dueOn = dueOnChoice !== null && dueOnChoice.day === day ? dueOnChoice.date : day
+	const dueOn = dueOnChoice !== null && dueOnChoice.shownDay === day ? dueOnChoice.dueOn : day
 	const addTask = async () => {
-		const addResult = await runAdd({ input: { title, dueOn, ...timeInput(dueTime), priority, contactId } })
-		if (addResult.data) {
+		const addTaskResult = await runAddTask({ input: { title, dueOn, ...timeInput(dueTime), priority, contactId } })
+		if (addTaskResult.data) {
 			setTitle((typedTitle) => (typedTitle === title ? '' : typedTitle))
 			setDueOnChoice(null)
 			setDueTime('')
@@ -66,8 +66,8 @@ export function QuickAddForm({
 			}
 			graph.refetch(taskListReads)
 			titleInputRef.current?.focus()
-		} else if (!rejectedTitle.reject(titleRejectionMessage(addResult.error), title)) {
-			toaster.show(writeFailure(__('Could not add the task.', 'alphone'), addResult.error))
+		} else if (!rejectedTitle.reject(titleRejectionMessage(addTaskResult.error), title)) {
+			toaster.show(writeFailure(__('Could not add the task.', 'alphone'), addTaskResult.error))
 		}
 	}
 
@@ -93,7 +93,7 @@ export function QuickAddForm({
 					label={__('Due date', 'alphone')}
 					type="date"
 					value={dueOn}
-					onChange={(event) => setDueOnChoice({ day, date: event.target.value })}
+					onChange={(event) => setDueOnChoice({ shownDay: day, dueOn: event.target.value })}
 				/>
 				<InputControl
 					label={__('Time', 'alphone')}
@@ -105,8 +105,8 @@ export function QuickAddForm({
 			</div>
 			<Button
 				type="submit"
-				disabled={title.trim() === '' || !isValidDate(dueOn) || isAdding}
-				loading={isAdding}
+				disabled={title.trim() === '' || !isValidDate(dueOn) || isAddingTask}
+				loading={isAddingTask}
 			>
 				{__('Add task', 'alphone')}
 			</Button>
