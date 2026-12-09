@@ -77,6 +77,7 @@ export {
 	Stack,
 	Text,
 	TextareaControl,
+	Tooltip,
 	ValidatedInputControl,
 	VisuallyHidden,
 } from '@wordpress/ui'
