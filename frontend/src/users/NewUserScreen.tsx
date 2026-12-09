@@ -33,9 +33,9 @@ import { accountErrorMessages } from './errorMessages'
 import { roleLabels, startingRole } from './roles'
 
 /**
- * Returns the words a refused invitation reads as, the server's own only for a refused value it named no code for.
+ * Returns the words a rejected invitation reads as, the server's own only for a rejected value it named no code for.
  * @param error - The mutation error.
- * @returns The words, empty when the refusal has none worth showing.
+ * @returns The words, empty when the rejection has none worth showing.
  */
 function inviteErrorMessage(error: unknown): string {
 	const uncodedErrorMessage = error instanceof AccountValidationError && error.code === undefined ? error.message : ''
@@ -237,7 +237,7 @@ function ActivationLink({
 }
 
 /**
- * Renders the invitation form, reporting the handled invitation upward or
+ * Renders the Add User page with the invitation form, reporting the handled invitation upward or
  * showing the activation link when no mail server delivered it.
  * @param onDone - Called once the invitation is handled.
  * @returns The new user screen.

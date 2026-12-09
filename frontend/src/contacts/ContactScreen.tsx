@@ -126,8 +126,8 @@ function UnloadedContact({ children }: { children: ReactNode }) {
 }
 
 /**
- * Renders a loaded contact: its tasks and plugin panels as the main work, its name, identities and creation date as
- * the details, and the Save button of its name in the page header.
+ * Renders a loaded contact: the notice of a failed save, its tasks and plugin panels as the main work, its name,
+ * identities and creation date as the details, and the Save changes button of its name in the page header.
  * @param props - The contact and its tasks.
  * @returns The contact's page.
  */
@@ -487,7 +487,7 @@ function AddIdentityForm({ contact, formId }: { contact: ContactDetail; formId: 
 }
 
 /**
- * Renders the name field in the form the page's Save button submits.
+ * Renders the name field in the form the page's Save changes button submits.
  * @param props - The form's id, the name shown, the hook result and the two callbacks.
  * @returns The name form.
  */

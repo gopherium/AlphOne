@@ -97,7 +97,7 @@ function ContactLink({ contact }: { contact: { id: string; name: string } }) {
 }
 
 /**
- * Renders a loaded task as its page, its fields in a form and Complete or Reopen then Save in the page header.
+ * Renders a loaded task as its page, its fields in a form and Complete or Reopen then Save changes in the page header.
  * @param props - The task.
  * @returns The task's page.
  */
