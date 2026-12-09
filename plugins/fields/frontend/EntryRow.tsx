@@ -31,12 +31,12 @@ import type { EntryHandlers, RowState } from './useEntryActions'
 export function EntryRow({
 	entry,
 	subFields,
-	row,
+	rowState,
 	entryHandlers,
 }: {
 	entry: StoredEntry
 	subFields: SubFieldRow[]
-	row: RowState
+	rowState: RowState
 	entryHandlers: EntryHandlers
 }) {
 	const parts = entryParts(subFields, entry.cells)
@@ -44,20 +44,20 @@ export function EntryRow({
 	const editRef = useRef<HTMLButtonElement>(null)
 
 	useEffect(() => {
-		if (row.focus) {
+		if (rowState.focus) {
 			;(editRef.current as HTMLButtonElement).focus()
 		}
-	}, [row.focus])
+	}, [rowState.focus])
 
-	if (row.mode === 'edit') {
+	if (rowState.mode === 'edit') {
 		return (
 			<LogItem aria-label={name}>
 				<EntryEditor
 					subFields={subFields}
 					cells={entry.cells}
 					name={name}
-					isSaving={row.pending}
-					isLocked={row.locked}
+					isSaving={rowState.isWriting}
+					isLocked={rowState.isLocked}
 					onSave={(sentDraft, currentDraft) => void entryHandlers.save(entry.id, sentDraft, currentDraft)}
 					onCancel={() => entryHandlers.cancel(entry.id)}
 				/>
@@ -71,7 +71,7 @@ export function EntryRow({
 			actions={
 				<RowActions
 					name={name}
-					isLocked={row.locked}
+					isLocked={rowState.isLocked}
 					editRef={editRef}
 					onEdit={() => entryHandlers.edit(entry.id)}
 					onRemove={() => entryHandlers.remove(entry.id)}

@@ -1198,7 +1198,7 @@ test('a removal past its time limit stops its request, rejects with the reason a
 	expect(signals[0].aborted).toBe(true)
 	removeAnswerGate.release()
 	await act(() => expect(confirmResult).rejects.toBe(reason))
-	expect(actions().rowOf(ID1)).toMatchObject({ pending: false, locked: false })
+	expect(actions().rowStateOf(ID1)).toMatchObject({ isWriting: false, isLocked: false })
 	expect(screen.queryByText('Entry removed.')).not.toBeInTheDocument()
 })
 

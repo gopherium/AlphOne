@@ -22,8 +22,8 @@ type RowMode = 'show' | 'edit'
 /** RowState is how one row shows and what it answers to. */
 export interface RowState {
 	mode: RowMode
-	pending: boolean
-	locked: boolean
+	isWriting: boolean
+	isLocked: boolean
 	focus: RowFocus | undefined
 }
 
@@ -108,7 +108,7 @@ export function useEntryActions({
 		removalEntryId,
 		rowFocus?.id,
 	])
-	const [, runUpdate] = useGraphMutation(updateContactFieldEntryMutation)
+	const [, runUpdateEntry] = useGraphMutation(updateContactFieldEntryMutation)
 	const graph = useGraph()
 	const toaster = useToaster()
 
@@ -161,14 +161,14 @@ export function useEntryActions({
 		save: async (id, sentDraft, currentDraft) => {
 			const focusedElement = document.activeElement
 			setActiveWriteEntryId(id)
-			const updateResult = await runUpdate({
+			const updateEntryResult = await runUpdateEntry({
 				contactId,
 				field: field.name,
 				entryId: id,
 				entry: typedEntry(field.subFields, sentDraft),
 			})
 			setActiveWriteEntryId('')
-			const entryFailureMessage = settle(id, focusedElement, updateResult.error, {
+			const entryFailureMessage = settle(id, focusedElement, updateEntryResult.error, {
 				failureSummary: __('Could not save the entry.', 'alphone-fields'),
 				done: () => {
 					toaster.show(__('Entry saved.', 'alphone-fields'))
@@ -194,9 +194,9 @@ export function useEntryActions({
 			const focusedElement = focusedConfirm()
 			setActiveWriteEntryId(id)
 			const variables = { contactId, field: field.name, entryId: id }
-			const deleteRequest = dialogWrite(graph.client, deleteContactFieldEntryMutation, variables, signal)
-			const deleteResult = await deleteRequest.finally(() => setActiveWriteEntryId(''))
-			const entryFailureMessage = settle(id, focusedElement, deleteResult.error, {
+			const deleteEntryRequest = dialogWrite(graph.client, deleteContactFieldEntryMutation, variables, signal)
+			const deleteEntryResult = await deleteEntryRequest.finally(() => setActiveWriteEntryId(''))
+			const entryFailureMessage = settle(id, focusedElement, deleteEntryResult.error, {
 				failureSummary: __('Could not remove the entry.', 'alphone-fields'),
 				done: () => {
 					toaster.show(__('Entry removed.', 'alphone-fields'))
@@ -208,10 +208,10 @@ export function useEntryActions({
 		close: () => setRemovalEntryId(''),
 	}
 
-	const rowOf = (id: string): RowState => ({
+	const rowStateOf = (id: string): RowState => ({
 		mode: editedEntryId === id ? 'edit' : 'show',
-		pending: activeWriteEntryId === id,
-		locked: activeWriteEntryId !== '' || settlingEntryIds.includes(id),
+		isWriting: activeWriteEntryId === id,
+		isLocked: activeWriteEntryId !== '' || settlingEntryIds.includes(id),
 		focus: rowFocus?.id === id ? rowFocus : undefined,
 	})
 
@@ -219,7 +219,7 @@ export function useEntryActions({
 		addFormFocusCount,
 		focusAddFormAfterAdd,
 		entryHandlers,
-		rowOf,
+		rowStateOf,
 		drawnEntries,
 		loadMore,
 		removal: removalEntryId === '' ? undefined : removal,

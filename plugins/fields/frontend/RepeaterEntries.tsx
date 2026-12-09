@@ -82,7 +82,7 @@ export function RepeaterEntries({
 						contactId={contactId}
 						field={field}
 						focusCount={actions.addFormFocusCount}
-						onAdded={actions.focusAddFormAfterAdd}
+						onAddDone={actions.focusAddFormAfterAdd}
 						onGone={onGone}
 					/>
 					{entries.length === 0 && <Text role="status">{__('No entries yet.', 'alphone-fields')}</Text>}
@@ -93,7 +93,7 @@ export function RepeaterEntries({
 									key={entry.id}
 									entry={entry}
 									subFields={field.subFields}
-									row={actions.rowOf(entry.id)}
+									rowState={actions.rowStateOf(entry.id)}
 									entryHandlers={actions.entryHandlers}
 								/>
 							))}
@@ -135,23 +135,23 @@ function AddEntryForm({
 	contactId,
 	field,
 	focusCount,
-	onAdded,
+	onAddDone,
 	onGone,
 }: {
 	contactId: string
 	field: RepeaterRow
 	focusCount: number
-	onAdded: (focusedElement: Element | null) => void
+	onAddDone: (focusedElement: Element | null) => void
 	onGone: GoneHandler
 }) {
 	const [editedCells, setEditedCells] = useState<ReadonlyMap<string, string>>(() => new Map())
 	const editedCellsRef = useRef(editedCells)
-	const [{ fetching: isAdding }, runAdd] = useGraphMutation(addContactFieldEntryMutation)
+	const [{ fetching: isAddingEntry }, runAddEntry] = useGraphMutation(addContactFieldEntryMutation)
 	const graph = useGraph()
 	const toaster = useToaster()
 	const formRef = useRef<HTMLFormElement>(null)
 	const entryDraft = draftCells(field.subFields, editedCells, localDay(new Date()))
-	const label = sprintf(__('Add an entry to %(label)s', 'alphone-fields'), { label: field.label })
+	const addEntryLabel = sprintf(__('Add an entry to %(label)s', 'alphone-fields'), { label: field.label })
 	const addFailureSummary = __('Could not add the entry.', 'alphone-fields')
 
 	useEffect(() => {
@@ -167,19 +167,23 @@ function AddEntryForm({
 	const addEntry = async () => {
 		const focusedElement = document.activeElement
 		const sentCells = editedCells
-		const addResult = await runAdd({ contactId, field: field.name, entry: typedEntry(field.subFields, entryDraft) })
-		refetchAfter(graph, addResult.error)
-		const outcome = outcomeOf(addResult.error)
+		const addEntryResult = await runAddEntry({
+			contactId,
+			field: field.name,
+			entry: typedEntry(field.subFields, entryDraft),
+		})
+		refetchAfter(graph, addEntryResult.error)
+		const outcome = outcomeOf(addEntryResult.error)
 		if (outcome === 'done') {
 			setEditedCells((cells) => cellsEditedSince(cells, sentCells))
 			toaster.show(__('Entry added.', 'alphone-fields'))
 			if (cellsEditedSince(editedCellsRef.current, sentCells).size === 0) {
-				onAdded(focusedElement)
+				onAddDone(focusedElement)
 			}
 		} else if (outcome === 'field-gone') {
-			onGone(entryMessage(addResult.error as GraphFailure, addFailureSummary), focusedElement)
+			onGone(entryMessage(addEntryResult.error as GraphFailure, addFailureSummary), focusedElement)
 		} else {
-			toaster.show(entryFailure(addFailureSummary, addResult.error as GraphFailure))
+			toaster.show(entryFailure(addFailureSummary, addEntryResult.error as GraphFailure))
 		}
 	}
 
@@ -187,7 +191,7 @@ function AddEntryForm({
 		<form
 			ref={formRef}
 			className="godmin-form"
-			aria-label={label}
+			aria-label={addEntryLabel}
 			onSubmit={(event) => {
 				event.preventDefault()
 				void addEntry()
@@ -200,10 +204,10 @@ function AddEntryForm({
 			/>
 			<Button
 				type="submit"
-				disabled={!holdsInput(field.subFields, editedCells) || isAdding}
-				loading={isAdding}
+				disabled={!holdsInput(field.subFields, editedCells) || isAddingEntry}
+				loading={isAddingEntry}
 			>
-				{label}
+				{addEntryLabel}
 			</Button>
 		</form>
 	)
