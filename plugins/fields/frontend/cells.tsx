@@ -18,12 +18,12 @@ export function EntryCells({
 	draft: EntryText
 	onChange: (name: string, text: string) => void
 }) {
-	return subFields.map((column) => (
+	return subFields.map((subField) => (
 		<FieldInput
-			key={column.name}
-			field={column}
-			value={draft[column.name]}
-			onChange={(text) => onChange(column.name, text)}
+			key={subField.name}
+			field={subField}
+			value={draft[subField.name]}
+			onChange={(text) => onChange(subField.name, text)}
 		/>
 	))
 }

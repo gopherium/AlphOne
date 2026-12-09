@@ -190,12 +190,12 @@ function FieldList({
 	onChanged: () => void
 	readFailure: GraphFailure | undefined
 }) {
-	const order = useFieldOrder(fields, onChanged)
+	const fieldOrder = useFieldOrder(fields, onChanged)
 	const regionRef = useRef<HTMLDivElement>(null)
-	const archiveState = useArchive(order.rows, onChanged, readFailure, regionRef)
+	const archiveState = useArchive(fieldOrder.rows, onChanged, readFailure, regionRef)
 	const bodyRef = useRef<HTMLTableSectionElement>(null)
-	const onLeave = useFocusKept(regionRef, bodyRef, order.rows)
-	const isEmpty = order.rows.length === 0
+	const onLeave = useKeepListFocus(regionRef, bodyRef, fieldOrder.rows)
+	const isEmpty = fieldOrder.rows.length === 0
 
 	return (
 		<div
@@ -208,7 +208,13 @@ function FieldList({
 			{isEmpty ? (
 				<NoFields />
 			) : (
-				<FieldTable rows={order.rows} bodyRef={bodyRef} onMove={order.move} archiveState={archiveState} onLeave={onLeave} />
+				<FieldTable
+					rows={fieldOrder.rows}
+					bodyRef={bodyRef}
+					onMove={fieldOrder.move}
+					archiveState={archiveState}
+					onLeave={onLeave}
+				/>
 			)}
 		</div>
 	)
@@ -367,7 +373,7 @@ function FieldTable({
 	bodyRef: RefObject<HTMLTableSectionElement | null>
 	onMove: (index: number, offset: number) => void
 	archiveState: Archiving
-	onLeave: (mark: FocusMark) => void
+	onLeave: (leftFocus: FocusMark) => void
 }) {
 	return (
 		<table className="godmin-table">
@@ -379,13 +385,13 @@ function FieldTable({
 					<th scope="col" className="godmin-table__actions" />
 				</tr>
 			</thead>
-			<tbody ref={bodyRef} onKeyDown={ignoreHeldEnter}>
+			<tbody ref={bodyRef} onKeyDown={ignoreRepeatedEnterOnTrash}>
 				{rows.map((field, index) => (
 					<FieldTableRow
 						key={field.id}
 						field={field}
 						index={index}
-						count={rows.length}
+						fieldCount={rows.length}
 						isArchiveLocked={archiveState.locked}
 						trashFocus={archiveState.focus?.id === field.id ? archiveState.focus : undefined}
 						onArchive={() => archiveState.archive(field)}
@@ -400,62 +406,64 @@ function FieldTable({
 
 /**
  * Keeps focus in the list as its rows change, a trash giving it to the region, and returns a leaving row's report.
- * @param region - The region the list renders in.
- * @param body - The table body the rows render in, empty while no row is left.
+ * @param regionRef - The region the list renders in.
+ * @param bodyRef - The table body the rows render in, empty while no row is left.
  * @param rows - The rows in the order shown.
  * @returns The report of the control that held focus in a row as it went.
  */
-function useFocusKept(
-	region: RefObject<HTMLDivElement | null>,
-	body: RefObject<HTMLTableSectionElement | null>,
+function useKeepListFocus(
+	regionRef: RefObject<HTMLDivElement | null>,
+	bodyRef: RefObject<HTMLTableSectionElement | null>,
 	rows: readonly FieldRow[],
 ) {
-	const gone = useRef<FocusMark | null>(null)
-	const onLeave = useCallback((mark: FocusMark) => {
-		gone.current = mark
+	const leftFocusRef = useRef<FocusMark | null>(null)
+	const onLeave = useCallback((leftFocus: FocusMark) => {
+		leftFocusRef.current = leftFocus
 	}, [])
-	const shown = rows.map((row) => row.id).join(' ')
-	const count = rows.length
+	const shownRowIds = rows.map((row) => row.id).join(' ')
+	const rowCount = rows.length
 	useLayoutEffect(() => {
-		const lost = gone.current
-		gone.current = null
-		if (lost === null) {
-			keepFocusInView(body)
+		const leftFocus = leftFocusRef.current
+		leftFocusRef.current = null
+		if (leftFocus === null) {
+			keepFocusInView(bodyRef)
 			return
 		}
-		const row = lost.control === TRASH ? undefined : body.current?.rows[Math.min(lost.at, count - 1)]
-		const target = row?.querySelectorAll('button')[lost.control] ?? (region.current as HTMLDivElement)
-		target.focus()
-	}, [region, body, shown, count])
+		const focusTargetRow =
+			leftFocus.control === TRASH ? undefined : bodyRef.current?.rows[Math.min(leftFocus.at, rowCount - 1)]
+		const focusTarget =
+			focusTargetRow?.querySelectorAll('button')[leftFocus.control] ?? (regionRef.current as HTMLDivElement)
+		focusTarget.focus()
+	}, [regionRef, bodyRef, shownRowIds, rowCount])
 	return onLeave
 }
 
 /**
  * Scrolls the control holding focus in the table body into view.
- * @param body - The table body the rows render in, empty while no row is left.
+ * @param bodyRef - The table body the rows render in, empty while no row is left.
  */
-function keepFocusInView(body: RefObject<HTMLTableSectionElement | null>) {
-	const focused = document.activeElement as Element
-	if (body.current?.contains(focused)) {
-		focused.scrollIntoView({ block: 'nearest' })
+function keepFocusInView(bodyRef: RefObject<HTMLTableSectionElement | null>) {
+	const focusedElement = document.activeElement as Element
+	if (bodyRef.current?.contains(focusedElement)) {
+		focusedElement.scrollIntoView({ block: 'nearest' })
 	}
 }
 
 /**
  * Reports where focus sat in a row as the row goes.
- * @param row - The row element.
+ * @param rowRef - The row element.
  * @param onLeave - The report to make.
  */
-function useLeaveReported(row: RefObject<HTMLTableRowElement | null>, onLeave: (mark: FocusMark) => void) {
+function useReportFocusOnLeave(rowRef: RefObject<HTMLTableRowElement | null>, onLeave: (leftFocus: FocusMark) => void) {
 	useLayoutEffect(() => {
-		const element = row.current as HTMLTableRowElement
+		const rowElement = rowRef.current as HTMLTableRowElement
 		return () => {
-			const control = focusedControl(element)
-			if (control >= 0) {
-				onLeave({ at: element.sectionRowIndex, control })
+			const focusedButtonIndex = focusedButtonIndexOf(rowElement)
+			if (focusedButtonIndex >= 0) {
+				onLeave({ at: rowElement.sectionRowIndex, control: focusedButtonIndex })
 			}
 		}
-	}, [row, onLeave])
+	}, [rowRef, onLeave])
 }
 
 /**
@@ -463,7 +471,7 @@ function useLeaveReported(row: RefObject<HTMLTableRowElement | null>, onLeave: (
  * @param row - The row element.
  * @returns The place, or -1 when focus sits elsewhere.
  */
-function focusedControl(row: HTMLTableRowElement) {
+function focusedButtonIndexOf(row: HTMLTableRowElement) {
 	return [...row.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement)
 }
 
@@ -471,9 +479,9 @@ function focusedControl(row: HTMLTableRowElement) {
  * Keeps a held Enter on a trash from pressing it again.
  * @param event - The key press inside the table body.
  */
-function ignoreHeldEnter(event: KeyboardEvent<HTMLTableSectionElement>) {
-	const target = event.target as HTMLElement
-	if (heldEnter(event) && target === trashOf(target.closest('tr') as HTMLTableRowElement)) {
+function ignoreRepeatedEnterOnTrash(event: KeyboardEvent<HTMLTableSectionElement>) {
+	const keyTarget = event.target as HTMLElement
+	if (isRepeatedEnter(event) && keyTarget === trashButtonOf(keyTarget.closest('tr') as HTMLTableRowElement)) {
 		event.preventDefault()
 	}
 }
@@ -483,7 +491,7 @@ function ignoreHeldEnter(event: KeyboardEvent<HTMLTableSectionElement>) {
  * @param event - The key press.
  * @returns Whether it repeats Enter.
  */
-function heldEnter(event: KeyboardEvent<HTMLTableSectionElement>) {
+function isRepeatedEnter(event: KeyboardEvent<HTMLTableSectionElement>) {
 	return event.repeat && event.key === 'Enter'
 }
 
@@ -492,7 +500,7 @@ function heldEnter(event: KeyboardEvent<HTMLTableSectionElement>) {
  * @param row - The row element.
  * @returns The trash button.
  */
-function trashOf(row: HTMLTableRowElement) {
+function trashButtonOf(row: HTMLTableRowElement) {
 	return row.querySelectorAll('button')[TRASH]
 }
 
@@ -504,7 +512,7 @@ function trashOf(row: HTMLTableRowElement) {
 function FieldTableRow({
 	field,
 	index,
-	count,
+	fieldCount,
 	isArchiveLocked,
 	trashFocus,
 	onArchive,
@@ -513,19 +521,19 @@ function FieldTableRow({
 }: {
 	field: FieldRow
 	index: number
-	count: number
+	fieldCount: number
 	isArchiveLocked: boolean
 	trashFocus: TrashFocus | undefined
 	onArchive: () => void
 	onMove: (offset: number) => void
-	onLeave: (mark: FocusMark) => void
+	onLeave: (leftFocus: FocusMark) => void
 }) {
 	const rowRef = useRef<HTMLTableRowElement>(null)
-	useLeaveReported(rowRef, onLeave)
+	useReportFocusOnLeave(rowRef, onLeave)
 
 	useEffect(() => {
 		if (trashFocus) {
-			trashOf(rowRef.current as HTMLTableRowElement).focus()
+			trashButtonOf(rowRef.current as HTMLTableRowElement).focus()
 		}
 	}, [trashFocus])
 
@@ -546,7 +554,7 @@ function FieldTableRow({
 				<div className="godmin-table__cell">
 					<RowControls
 						at={index}
-						count={count}
+						count={fieldCount}
 						removable={!isArchiveLocked}
 						labels={{
 							moveUp: sprintf(__('Move %(label)s up', 'alphone-fields'), { label: field.label }),
@@ -593,7 +601,7 @@ function kindLabel(kind: string) {
  * @returns The joined labels.
  */
 function labelList(subFields: SubFieldRow[]) {
-	return formatList(subFields.map((column) => column.label))
+	return formatList(subFields.map((subField) => subField.label))
 }
 
 /**

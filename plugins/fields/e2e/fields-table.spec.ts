@@ -81,7 +81,7 @@ function fieldRow(page: Page, label: string) {
  * @param row - The field's row.
  * @returns The box of the label's first line.
  */
-function labelText(row: Locator): Promise<Box> {
+function labelTextBoxOf(row: Locator): Promise<Box> {
 	return row
 		.getByRole('cell')
 		.first()
@@ -99,7 +99,7 @@ function labelText(row: Locator): Promise<Box> {
  * @param label - The field's label.
  * @returns The trash button.
  */
-function trashOf(row: Locator, label: string) {
+function trashButtonOf(row: Locator, label: string) {
 	return row.getByRole('button', { name: `Archive ${label}`, exact: true })
 }
 
@@ -128,13 +128,13 @@ function middle(box: Box) {
  * @param page - The page showing the Fields screen.
  * @param label - The field's label.
  */
-async function expectLevel(page: Page, label: string) {
+async function expectLabelLevelWithTrash(page: Page, label: string) {
 	const row = fieldRow(page, label)
 	await expect(row).toBeVisible()
-	const text = await labelText(row)
-	const trash = await boxOf(trashOf(row, label))
-	const apart = Math.abs(middle(text) - middle(trash))
-	expect(apart, `the label of ${label} is level with its trash`).toBeLessThanOrEqual(1)
+	const labelTextBox = await labelTextBoxOf(row)
+	const trashBox = await boxOf(trashButtonOf(row, label))
+	const middleGap = Math.abs(middle(labelTextBox) - middle(trashBox))
+	expect(middleGap, `the label of ${label} is level with its trash`).toBeLessThanOrEqual(1)
 }
 
 test.describe('on a wide screen', () => {
@@ -144,25 +144,25 @@ test.describe('on a wide screen', () => {
 		page,
 		request,
 	}) => {
-		const seeded = await seedFields(request)
+		const seededFields = await seedFields(request)
 
 		await openFields(page)
 
-		await expectLevel(page, seeded.text)
-		await expectLevel(page, seeded.repeater)
+		await expectLabelLevelWithTrash(page, seededFields.text)
+		await expectLabelLevelWithTrash(page, seededFields.repeater)
 	})
 
 	test('the kind and the API name of a field row sit level with its buttons', async ({ page, request }) => {
-		const seeded = await seedFields(request)
+		const seededFields = await seedFields(request)
 
 		await openFields(page)
 
-		const row = fieldRow(page, seeded.repeater)
-		const trash = middle(await boxOf(trashOf(row, seeded.repeater)))
-		const kind = middle(await boxOf(row.getByText('Repeater', { exact: true })))
-		const name = middle(await boxOf(row.locator('code')))
-		expect(Math.abs(kind - trash), 'the Kind badge is level with the trash').toBeLessThanOrEqual(1)
-		expect(Math.abs(name - trash), 'the API name is level with the trash').toBeLessThanOrEqual(1)
+		const row = fieldRow(page, seededFields.repeater)
+		const trashMiddle = middle(await boxOf(trashButtonOf(row, seededFields.repeater)))
+		const kindBadgeMiddle = middle(await boxOf(row.getByText('Repeater', { exact: true })))
+		const apiNameMiddle = middle(await boxOf(row.locator('code')))
+		expect(Math.abs(kindBadgeMiddle - trashMiddle), 'the Kind badge is level with the trash').toBeLessThanOrEqual(1)
+		expect(Math.abs(apiNameMiddle - trashMiddle), 'the API name is level with the trash').toBeLessThanOrEqual(1)
 	})
 })
 
@@ -173,25 +173,29 @@ test.describe('on a phone', () => {
 		page,
 		request,
 	}) => {
-		const seeded = await seedFields(request)
+		const seededFields = await seedFields(request)
 
 		await openFields(page)
 
-		await expectLevel(page, seeded.text)
-		await expectLevel(page, seeded.repeater)
-		const row = fieldRow(page, seeded.text)
-		const trash = await boxOf(trashOf(row, seeded.text))
-		const kind = await boxOf(row.getByText('Text', { exact: true }))
-		const name = await boxOf(row.locator('code'))
-		expect(kind.y, 'the Kind badge sits under the first line').toBeGreaterThanOrEqual(trash.y + trash.height)
-		expect(name.y, 'the API name sits under the first line').toBeGreaterThanOrEqual(trash.y + trash.height)
+		await expectLabelLevelWithTrash(page, seededFields.text)
+		await expectLabelLevelWithTrash(page, seededFields.repeater)
+		const row = fieldRow(page, seededFields.text)
+		const trashBox = await boxOf(trashButtonOf(row, seededFields.text))
+		const kindBadgeBox = await boxOf(row.getByText('Text', { exact: true }))
+		const apiNameBox = await boxOf(row.locator('code'))
+		expect(kindBadgeBox.y, 'the Kind badge sits under the first line').toBeGreaterThanOrEqual(
+			trashBox.y + trashBox.height,
+		)
+		expect(apiNameBox.y, 'the API name sits under the first line').toBeGreaterThanOrEqual(trashBox.y + trashBox.height)
 		const region = fieldRegion(page)
-		const header = await region.locator('thead').evaluate((head) => {
-			const { width, height } = head.getBoundingClientRect()
+		const headerArea = await region.locator('thead').evaluate((tableHead) => {
+			const { width, height } = tableHead.getBoundingClientRect()
 			return width * height
 		})
-		expect(header, 'the column headers take no room on screen').toBeLessThanOrEqual(1)
-		const sideways = await region.evaluate((element) => element.scrollWidth - element.clientWidth)
-		expect(sideways, 'the Fields region does not scroll sideways').toBeLessThanOrEqual(0)
+		expect(headerArea, 'the column headers take no room on screen').toBeLessThanOrEqual(1)
+		const sidewaysOverflow = await region.evaluate(
+			(regionElement) => regionElement.scrollWidth - regionElement.clientWidth,
+		)
+		expect(sidewaysOverflow, 'the Fields region does not scroll sideways').toBeLessThanOrEqual(0)
 	})
 })

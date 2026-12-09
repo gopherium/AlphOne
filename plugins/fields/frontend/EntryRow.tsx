@@ -58,7 +58,7 @@ export function EntryRow({
 					name={name}
 					isSaving={row.pending}
 					isLocked={row.locked}
-					onSave={(draft, currentDraft) => void entryHandlers.save(entry.id, draft, currentDraft)}
+					onSave={(sentDraft, currentDraft) => void entryHandlers.save(entry.id, sentDraft, currentDraft)}
 					onCancel={() => entryHandlers.cancel(entry.id)}
 				/>
 			</LogItem>
@@ -71,7 +71,7 @@ export function EntryRow({
 			actions={
 				<RowActions
 					name={name}
-					locked={row.locked}
+					isLocked={row.locked}
 					editRef={editRef}
 					onEdit={() => entryHandlers.edit(entry.id)}
 					onRemove={() => entryHandlers.remove(entry.id)}
@@ -95,13 +95,13 @@ export function EntryRow({
  */
 function RowActions({
 	name,
-	locked,
+	isLocked,
 	editRef,
 	onEdit,
 	onRemove,
 }: {
 	name: string
-	locked: boolean
+	isLocked: boolean
 	editRef: RefObject<HTMLButtonElement | null>
 	onEdit: () => void
 	onRemove: () => void
@@ -114,7 +114,7 @@ function RowActions({
 				variant="minimal"
 				tone="neutral"
 				size="compact"
-				disabled={locked}
+				disabled={isLocked}
 				label={sprintf(__('Edit entry: %(name)s', 'alphone-fields'), { name })}
 				onClick={onEdit}
 			/>
@@ -123,7 +123,7 @@ function RowActions({
 				variant="minimal"
 				tone="neutral"
 				size="compact"
-				disabled={locked}
+				disabled={isLocked}
 				label={sprintf(__('Remove entry: %(name)s', 'alphone-fields'), { name })}
 				onClick={onRemove}
 			/>
@@ -150,7 +150,7 @@ function EntryEditor({
 	name: string
 	isSaving: boolean
 	isLocked: boolean
-	onSave: (draft: EntryText, currentDraft: () => EntryText) => void
+	onSave: (sentDraft: EntryText, currentDraft: () => EntryText) => void
 	onCancel: () => void
 }) {
 	const [draft, setDraft] = useState(() => entryText(subFields, cells))

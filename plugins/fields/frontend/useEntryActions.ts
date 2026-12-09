@@ -31,7 +31,7 @@ export interface RowState {
 export interface EntryHandlers {
 	edit: (id: string) => void
 	cancel: (id: string) => void
-	save: (id: string, draft: EntryText, currentDraft: () => EntryText) => Promise<void>
+	save: (id: string, sentDraft: EntryText, currentDraft: () => EntryText) => Promise<void>
 	remove: (id: string) => void
 }
 
@@ -158,21 +158,21 @@ export function useEntryActions({
 			setEditedEntryId('')
 			setRowFocus({ id })
 		},
-		save: async (id, draft, currentDraft) => {
+		save: async (id, sentDraft, currentDraft) => {
 			const focusedElement = document.activeElement
 			setActiveWriteEntryId(id)
-			const result = await runUpdate({
+			const updateResult = await runUpdate({
 				contactId,
 				field: field.name,
 				entryId: id,
-				entry: typedEntry(field.subFields, draft),
+				entry: typedEntry(field.subFields, sentDraft),
 			})
 			setActiveWriteEntryId('')
-			const entryFailureMessage = settle(id, focusedElement, result.error, {
+			const entryFailureMessage = settle(id, focusedElement, updateResult.error, {
 				failureSummary: __('Could not save the entry.', 'alphone-fields'),
 				done: () => {
 					toaster.show(__('Entry saved.', 'alphone-fields'))
-					if (isSameEntryText(currentDraft(), draft)) {
+					if (isSameEntryText(currentDraft(), sentDraft)) {
 						setEditedEntryId('')
 						whenFocusStayed(focusedElement, () => setRowFocus({ id }))
 					}
@@ -195,8 +195,8 @@ export function useEntryActions({
 			setActiveWriteEntryId(id)
 			const variables = { contactId, field: field.name, entryId: id }
 			const deleteRequest = dialogWrite(graph.client, deleteContactFieldEntryMutation, variables, signal)
-			const result = await deleteRequest.finally(() => setActiveWriteEntryId(''))
-			const entryFailureMessage = settle(id, focusedElement, result.error, {
+			const deleteResult = await deleteRequest.finally(() => setActiveWriteEntryId(''))
+			const entryFailureMessage = settle(id, focusedElement, deleteResult.error, {
 				failureSummary: __('Could not remove the entry.', 'alphone-fields'),
 				done: () => {
 					toaster.show(__('Entry removed.', 'alphone-fields'))
