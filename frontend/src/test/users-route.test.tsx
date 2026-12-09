@@ -614,10 +614,10 @@ test('says in a toast that the invitation could not be sent when the failure is 
 })
 
 test('says in a toast that the invitation failed once the reader left the form for the list', async () => {
-	const answer = gate()
+	const inviteAnswerGate = gate()
 	server.use(
 		graphql.mutation('Invite', async () => {
-			await answer.held
+			await inviteAnswerGate.held
 			return HttpResponse.json({
 				data: null,
 				errors: [{ message: 'name too long', extensions: { code: 'VALIDATION', reason: 'name_too_long' } }],
@@ -629,7 +629,7 @@ test('says in a toast that the invitation failed once the reader left the form f
 	await submitNewUser()
 	await userEvent.click(await usersBreadcrumb())
 	await screen.findByRole('heading', { level: 2, name: 'Users' })
-	answer.release()
+	inviteAnswerGate.release()
 
 	expect(
 		await screen.findByText('Could not send the invitation. This name is too long.', { selector: '.godmin-toast' }),
@@ -646,9 +646,9 @@ test('drops the session when the users request is unauthorized', async () => {
 		),
 	)
 
-	const client = renderAt('/users')
+	const queryClient = renderAt('/users')
 
-	await waitFor(() => expect(client.getQueryData(sessionQueryKey)).toBeNull())
+	await waitFor(() => expect(queryClient.getQueryData(sessionQueryKey)).toBeNull())
 })
 
 test('keeps the session when the users request fails for other reasons', async () => {
@@ -658,8 +658,8 @@ test('keeps the session when the users request fails for other reasons', async (
 		),
 	)
 
-	const client = renderAt('/users')
+	const queryClient = renderAt('/users')
 
 	expect(await screen.findByRole('alert')).toHaveTextContent('Users could not be loaded.')
-	expect(client.getQueryData(sessionQueryKey)).not.toBeNull()
+	expect(queryClient.getQueryData(sessionQueryKey)).not.toBeNull()
 })

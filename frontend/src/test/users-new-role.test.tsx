@@ -106,12 +106,12 @@ test('drops the session when the invitation is unauthorized', async () => {
 			}),
 		),
 	)
-	const client = renderAt('/users/new')
+	const queryClient = renderAt('/users/new')
 	await fillAccount()
 
 	await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
 
-	await waitFor(() => expect(client.getQueryData(sessionQueryKey)).toBeNull())
+	await waitFor(() => expect(queryClient.getQueryData(sessionQueryKey)).toBeNull())
 })
 
 test.each([
@@ -272,37 +272,37 @@ test('says under the Name box of a Spanish page what the reason is about, in the
 	invitationRefused('name too long', { code: 'VALIDATION', reason: 'name_too_long' })
 	renderAt('/users/new')
 	await userEvent.type(await screen.findByLabelText('Correo electrónico (Obligatorio)'), 'maria@example.com')
-	const name = screen.getByLabelText('Nombre (Obligatorio)')
-	await userEvent.type(name, 'Maria Perez')
+	const nameField = screen.getByLabelText('Nombre (Obligatorio)')
+	await userEvent.type(nameField, 'Maria Perez')
 
 	await userEvent.click(screen.getByRole('button', { name: 'Enviar invitación' }))
 
 	await screen.findByText('Este nombre es demasiado largo.')
-	expect(name).toHaveAccessibleDescription('Este nombre es demasiado largo.')
+	expect(nameField).toHaveAccessibleDescription('Este nombre es demasiado largo.')
 })
 
 test('puts the message under the box it is about when both boxes hold one value', async () => {
 	invitationRefused('name too long', { code: 'VALIDATION', reason: 'name_too_long' })
 	renderAt('/users/new')
-	const email = await screen.findByLabelText('Email (Required)')
-	const name = screen.getByLabelText('Name (Required)')
-	await userEvent.type(email, 'maria@example.com')
-	await userEvent.type(name, 'maria@example.com')
+	const emailField = await screen.findByLabelText('Email (Required)')
+	const nameField = screen.getByLabelText('Name (Required)')
+	await userEvent.type(emailField, 'maria@example.com')
+	await userEvent.type(nameField, 'maria@example.com')
 
 	await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
 
 	await screen.findByText('This name is too long.')
-	expect(name).toHaveAccessibleDescription('This name is too long.')
-	expect(name).toHaveFocus()
-	expect(email).not.toHaveAccessibleDescription('This name is too long.')
-	expect(email).toBeValid()
+	expect(nameField).toHaveAccessibleDescription('This name is too long.')
+	expect(nameField).toHaveFocus()
+	expect(emailField).not.toHaveAccessibleDescription('This name is too long.')
+	expect(emailField).toBeValid()
 })
 
 test('keeps the message under a name that went out without the space the box still holds', async () => {
-	const sent: unknown[] = []
+	const sentNames: unknown[] = []
 	server.use(
 		graphql.mutation('Invite', ({ variables }) => {
-			sent.push(variables.name)
+			sentNames.push(variables.name)
 			return HttpResponse.json({
 				data: null,
 				errors: [{ message: 'name too long', extensions: { code: 'VALIDATION', reason: 'name_too_long' } }],
@@ -311,21 +311,21 @@ test('keeps the message under a name that went out without the space the box sti
 	)
 	renderAt('/users/new')
 	await userEvent.type(await screen.findByLabelText('Email (Required)'), 'maria@example.com')
-	const name = screen.getByLabelText('Name (Required)')
-	await userEvent.type(name, 'Maria Perez ')
+	const nameField = screen.getByLabelText('Name (Required)')
+	await userEvent.type(nameField, 'Maria Perez ')
 
 	await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
 
 	await screen.findByText('This name is too long.')
-	expect(name).toHaveAccessibleDescription('This name is too long.')
-	expect(sent).toEqual(['Maria Perez'])
+	expect(nameField).toHaveAccessibleDescription('This name is too long.')
+	expect(sentNames).toEqual(['Maria Perez'])
 })
 
 test('says in a toast what the server said about a box changed while the invitation was on its way', async () => {
-	const answer = gate()
+	const inviteAnswerGate = gate()
 	server.use(
 		graphql.mutation('Invite', async () => {
-			await answer.held
+			await inviteAnswerGate.held
 			return HttpResponse.json({
 				data: null,
 				errors: [{ message: 'name too long', extensions: { code: 'VALIDATION', reason: 'name_too_long' } }],
@@ -336,15 +336,15 @@ test('says in a toast what the server said about a box changed while the invitat
 	await fillAccount()
 
 	await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
-	const name = screen.getByLabelText('Name (Required)')
-	await userEvent.type(name, 'x')
-	answer.release()
+	const nameField = screen.getByLabelText('Name (Required)')
+	await userEvent.type(nameField, 'x')
+	inviteAnswerGate.release()
 
 	expect(
 		await screen.findByText('Could not send the invitation. This name is too long.', { selector: '.godmin-toast' }),
 	).toBeInTheDocument()
-	expect(name).toBeValid()
-	expect(name).toHaveValue('Maria Perezx')
+	expect(nameField).toBeValid()
+	expect(nameField).toHaveValue('Maria Perezx')
 })
 
 test('says in a toast what the server said about a field the form does not have', async () => {
