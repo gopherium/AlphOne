@@ -268,8 +268,8 @@ github.com/gopherium/framework/postgresblob v0.1.0 h1:dly5yYO+JElLrjCJ2kOonEi9zk
 github.com/gopherium/framework/postgresblob v0.1.0/go.mod h1:Y+kEzlL9CQYLsiiJb/CLmdp/U8J6Z+vcQpedNqBx5u0=
 github.com/gopherium/gouncer v0.5.0 h1:rHiZfXmwhTgTaEgvFfq5csDmRyfbGtHIk8ySwS+Pyco=
 github.com/gopherium/gouncer v0.5.0/go.mod h1:iSBOmf12rLo9oIsXeDK4qvZ7qpO5MVMvOuHASl2gMdY=
-github.com/gopherium/gouncer/authkit v0.24.0 h1:J4L+v0rcNObf85YOi2jAp0MnqlnGb/i1h9dA8AsE8Q8=
-github.com/gopherium/gouncer/authkit v0.24.0/go.mod h1:3NMnX5Ffwf1C/ltPA4YDBkfc9xw4qBGuzNMterz3aVk=
+github.com/gopherium/gouncer/authkit v0.25.0 h1:eTsvvyJjDwkmZFUVaqE1sYptGZsbQeDMF19BxAUyzP8=
+github.com/gopherium/gouncer/authkit v0.25.0/go.mod h1:CNLDAGdjr0OgGvGeuK/AEYZnO/wPkmbfFNmVzhiTrZY=
 github.com/gopherium/gouncer/authkit/postgres v0.15.1 h1:fPibOPDprOS539YBlO3fxFas26P3sWoCZ2YlPWvdZgY=
 github.com/gopherium/gouncer/authkit/postgres v0.15.1/go.mod h1:ZOON42HS/wulU5iu/9WDO6w1MmmGW7P0LN5oAFB9mkM=
 github.com/gopherium/gouncer/authkit/ratelimit v0.3.1 h1:l+YGVBqG1FDxIl/G1WaoIPS/jbsUicQRg0p1NYWxk9s=
