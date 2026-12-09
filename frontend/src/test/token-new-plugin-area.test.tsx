@@ -8,10 +8,10 @@ import { expect, test, vi } from 'vitest'
 import { renderAt } from './render'
 
 vi.mock('../plugins', async (importOriginal) => {
-	const wired = await importOriginal<typeof import('../plugins')>()
+	const pluginsModule = await importOriginal<typeof import('../plugins')>()
 	return {
 		plugins: [
-			...wired.plugins,
+			...pluginsModule.plugins,
 			{
 				id: 'probe',
 				routes: () => [],
@@ -36,11 +36,11 @@ test("ties an area's write description to its Write box only", async () => {
 })
 
 test('asks for no plugin area left unticked, even one named like an object property', async () => {
-	const seen: { scopes?: unknown } = {}
+	const sentVariables: { scopes?: unknown } = {}
 	server.use(
 		graphql.query('ApiTokens', () => HttpResponse.json({ data: { apiTokens: [] } })),
 		graphql.mutation('ApiTokenCreate', ({ variables }) => {
-			seen.scopes = variables.scopes
+			sentVariables.scopes = variables.scopes
 			return HttpResponse.json({ data: null, errors: [{ message: 'stop here' }] })
 		}),
 	)
@@ -51,5 +51,5 @@ test('asks for no plugin area left unticked, even one named like an object prope
 	await userEvent.click(screen.getByRole('checkbox', { name: 'Read tasks' }))
 	await userEvent.click(screen.getByRole('button', { name: 'Create token' }))
 
-	await vi.waitFor(() => expect(seen.scopes).toEqual(['tasks:read']))
+	await vi.waitFor(() => expect(sentVariables.scopes).toEqual(['tasks:read']))
 })

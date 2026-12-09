@@ -98,16 +98,16 @@ async function readInSpanish() {
  * Notes the page title shown as the first toast appears.
  * @returns The titles noted, none until a toast appears.
  */
-function titleAtFirstToast(): string[] {
-	const noted: string[] = []
-	const watch = new MutationObserver(() => {
-		if (noted.length === 0 && document.querySelector('.godmin-toast') !== null) {
-			noted.push(document.querySelector('.godmin-page h2')?.textContent ?? '')
+function pageTitlesAtFirstToast(): string[] {
+	const pageTitles: string[] = []
+	const toastObserver = new MutationObserver(() => {
+		if (pageTitles.length === 0 && document.querySelector('.godmin-toast') !== null) {
+			pageTitles.push(document.querySelector('.godmin-page h2')?.textContent ?? '')
 		}
 	})
-	watch.observe(document.body, { childList: true, subtree: true })
-	onTestFinished(() => watch.disconnect())
-	return noted
+	toastObserver.observe(document.body, { childList: true, subtree: true })
+	onTestFinished(() => toastObserver.disconnect())
+	return pageTitles
 }
 
 /** Fills the address and the name of the invited account, whatever mark their labels carry. */
@@ -251,12 +251,12 @@ test('shows Send invitation loading while the invitation is on its way', async (
 	server.use(graphql.mutation('Invite', () => new Promise(() => {})))
 	renderAt('/users/new')
 	await fillAccount()
-	const send = screen.getByRole('button', { name: 'Send invitation' })
+	const sendButton = screen.getByRole('button', { name: 'Send invitation' })
 
-	await userEvent.click(send)
+	await userEvent.click(sendButton)
 
-	await waitFor(() => expect(send).toHaveAttribute('aria-disabled', 'true'))
-	expect([...send.classList]).toEqual(expect.arrayContaining(busyClasses()))
+	await waitFor(() => expect(sendButton).toHaveAttribute('aria-disabled', 'true'))
+	expect([...sendButton.classList]).toEqual(expect.arrayContaining(busyClasses()))
 })
 
 test('puts the focus on the activation link once it replaces the form', async () => {
@@ -320,13 +320,13 @@ test('says in a toast that the invitation limit is reached, never in the server 
 test('moves to the list first, then says in a toast that the invitation went out', async () => {
 	deliveredInvites()
 	renderAt('/users/new')
-	const noted = titleAtFirstToast()
+	const pageTitlesAtToast = pageTitlesAtFirstToast()
 	await fillAccount()
 
 	await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
 
 	expect(await screen.findByText('Invitation sent.', { selector: '.godmin-toast' })).toBeInTheDocument()
-	expect(noted).toEqual(['Users'])
+	expect(pageTitlesAtToast).toEqual(['Users'])
 })
 
 test('still moves to the list once the invitation went out when React strict mode remounts the form', async () => {
