@@ -8,10 +8,10 @@
     "schema:diff": "graphql-inspector diff"
   },
   "devDependencies": {
-    "@graphql-inspector/cli": "^7.0.10",
+    "@graphql-inspector/cli": "^7.0.11",
     "@types/node": "^26.6.11",
     "@types/smtp-server": "^3.5.13",
     "graphql": "^17.1.0",
-    "smtp-server": "^3.21.7"
+    "smtp-server": "^3.21.9"
   }
 }
