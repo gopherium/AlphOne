@@ -136,7 +136,7 @@ function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: Conn
 	const addIdentityFormId = useId()
 	const nameFormId = useId()
 	const saveButtonRef = useRef<HTMLButtonElement>(null)
-	const { name, setDraft, rejectedName, isNameChanged, isNameBlank, isSaving, saveFailureMessage, submitRename } =
+	const { name, setNameDraft, rejectedName, isNameChanged, isNameBlank, isSaving, saveFailureMessage, saveName } =
 		useContactNameDraft(contact)
 
 	return (
@@ -160,11 +160,11 @@ function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: Conn
 			aside={
 				<>
 					<NameForm
-						id={nameFormId}
+						formId={nameFormId}
 						name={name}
 						rejectedName={rejectedName}
-						onEdit={(editedName) => setDraft(editedName === contact.name ? null : editedName)}
-						onSubmit={() => void submitRename()}
+						onEdit={(editedName) => setNameDraft(editedName === contact.name ? null : editedName)}
+						onSubmit={() => void saveName()}
 					/>
 					<SectionTitle id={identitiesHeadingId}>{__('Identities', 'alphone')}</SectionTitle>
 					<IdentityList contact={contact} labelledBy={identitiesHeadingId} addFormId={addIdentityFormId} />
@@ -199,18 +199,18 @@ function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: Conn
 function useContactNameDraft(contact: ContactDetail) {
 	const refreshContact = useContactRefresh()
 	const toaster = useToaster()
-	const [draft, setDraft] = useState<string | null>(null)
+	const [nameDraft, setNameDraft] = useState<string | null>(null)
 	const [isSaving, setIsSaving] = useState(false)
 	const [saveFailureMessage, setSaveFailureMessage] = useState<string>()
 	const [, runRename] = useGraphMutation(renameContactMutation)
-	const name = draft ?? contact.name
+	const name = nameDraft ?? contact.name
 	const rejectedName = useRejectedField(name)
-	const isNameChanged = draft !== null && draft !== contact.name
+	const isNameChanged = nameDraft !== null && nameDraft !== contact.name
 	const isNameBlank = name.trim() === ''
 	if (saveFailureMessage !== undefined && !isNameChanged) {
 		setSaveFailureMessage(undefined)
 	}
-	const submitRename = async () => {
+	const saveName = async () => {
 		if (!isNameChanged || isSaving) {
 			return
 		}
@@ -218,21 +218,21 @@ function useContactNameDraft(contact: ContactDetail) {
 		const storedName = contact.name
 		setIsSaving(true)
 		setSaveFailureMessage(undefined)
-		const result = await runRename({ id: contact.id, name: sentName })
+		const renameResult = await runRename({ id: contact.id, name: sentName })
 		setIsSaving(false)
-		if (result.data) {
-			setDraft((draftName) => {
-				const typedName = draftName ?? storedName
+		if (renameResult.data) {
+			setNameDraft((currentNameDraft) => {
+				const typedName = currentNameDraft ?? storedName
 				return typedName === sentName ? null : typedName
 			})
 			toaster.show(__('Name updated.', 'alphone'))
 			refreshContact()
-		} else if (!rejectedName.reject(rejectionMessage(result.error), sentName)) {
-			setSaveFailureMessage(serverFailureMessage(result.error))
+		} else if (!rejectedName.reject(rejectionMessage(renameResult.error), sentName)) {
+			setSaveFailureMessage(serverFailureMessage(renameResult.error))
 		}
 	}
 
-	return { name, setDraft, rejectedName, isNameChanged, isNameBlank, isSaving, saveFailureMessage, submitRename }
+	return { name, setNameDraft, rejectedName, isNameChanged, isNameBlank, isSaving, saveFailureMessage, saveName }
 }
 
 /**
@@ -422,25 +422,25 @@ function AddIdentityForm({ contact, formId }: { contact: ContactDetail; formId: 
 	const [channel, setChannel] = useState('email')
 	const [identifier, setIdentifier] = useState('')
 	const [label, setLabel] = useState('')
-	const [{ fetching: isAdding }, runAdd] = useGraphMutation(addContactIdentityMutation)
+	const [{ fetching: isAddingIdentity }, runAddIdentity] = useGraphMutation(addContactIdentityMutation)
 	const identityKey = `${channel}:${identifier}`
 	const rejectedIdentifier = useRejectedField(identityKey)
 	const { ref: identifierFieldRef, validity: identifierValidity } = rejectedIdentifier
 	const channels = channelItems()
 	const addIdentity = async () => {
-		const addResult = await runAdd({
+		const addIdentityResult = await runAddIdentity({
 			contactId: contact.id,
 			identity: { channel, identifier, displayName: label },
 		})
-		if (addResult.data) {
+		if (addIdentityResult.data) {
 			setIdentifier((typedIdentifier) => (typedIdentifier === identifier ? '' : typedIdentifier))
 			setLabel((typedLabel) => (typedLabel === label ? '' : typedLabel))
 			toaster.show(__('Identity added.', 'alphone'))
 			refreshContact()
 			return
 		}
-		const identityFailure = identityError(addResult.error)
-		const isChannelReason = channelReasons.includes(graphExtensions(addResult.error).reason)
+		const identityFailure = identityError(addIdentityResult.error)
+		const isChannelReason = channelReasons.includes(graphExtensions(addIdentityResult.error).reason)
 		if (isChannelReason || !rejectedIdentifier.reject(rejectionMessage(identityFailure), identityKey)) {
 			toaster.show(writeFailure(__('Could not add the identity.', 'alphone'), identityFailure))
 		}
@@ -477,8 +477,8 @@ function AddIdentityForm({ contact, formId }: { contact: ContactDetail; formId: 
 			</div>
 			<Button
 				type="submit"
-				disabled={identifier.trim() === '' || isAdding}
-				loading={isAdding}
+				disabled={identifier.trim() === '' || isAddingIdentity}
+				loading={isAddingIdentity}
 			>
 				{__('Add identity', 'alphone')}
 			</Button>
@@ -492,13 +492,13 @@ function AddIdentityForm({ contact, formId }: { contact: ContactDetail; formId: 
  * @returns The name form.
  */
 function NameForm({
-	id,
+	formId,
 	name,
 	rejectedName,
 	onEdit,
 	onSubmit,
 }: {
-	id: string
+	formId: string
 	name: string
 	rejectedName: RejectedField
 	onEdit: (name: string) => void
@@ -506,7 +506,7 @@ function NameForm({
 }) {
 	return (
 		<form
-			id={id}
+			id={formId}
 			className="godmin-form"
 			onSubmit={(event) => {
 				event.preventDefault()
