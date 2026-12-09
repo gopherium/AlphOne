@@ -43,7 +43,7 @@ async function signInInSpanish(browser: Browser): Promise<SignedIn> {
 	await page.getByRole('combobox', { name: 'Language' }).click()
 	await page.getByRole('option', { name: 'es-ES' }).click()
 	await page.getByRole('button', { name: 'Save' }).click()
-	await expect(page.getByRole('status')).toBeVisible()
+	await expect(page.getByText('The language changes when the page next loads.')).toBeVisible()
 
 	const state = await context.storageState()
 	await context.close()

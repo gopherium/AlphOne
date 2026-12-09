@@ -10,6 +10,15 @@ import { beforeEach, expect, test } from 'vitest'
 import { gate } from './gate'
 import { busyClasses, compactClasses, renderAt } from './render'
 
+/** failureTitle is the title of the failed save notice. */
+const failureTitle = 'Your changes couldn’t be saved.'
+
+/** unservedLocaleMessage is the words the server rejects the picked language with. */
+const unservedLocaleMessage = 'that locale is not served'
+
+/** localeRejectionAnswer is the answer of a server that rejects the picked language. */
+const localeRejectionAnswer = { errors: [{ message: unservedLocaleMessage, extensions: { code: 'VALIDATION' } }] }
+
 beforeEach(() => {
 	server.use(
 		graphql.query('SupportedLocales', () =>
@@ -108,7 +117,7 @@ test('stores the chosen locale and confirms the change', async () => {
 	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
 	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
-	expect(await screen.findByRole('status')).toHaveTextContent('The language changes when the page next loads.')
+	expect(await screen.findByText('The language changes when the page next loads.')).toHaveAttribute('role', 'status')
 	expect(receivedLocale).toBe('es-ES')
 })
 
@@ -224,25 +233,145 @@ test('keeps a language picked while the save runs as an unsaved change once the 
 	expect(screen.queryByText('The language changes when the page next loads.')).not.toBeInTheDocument()
 })
 
-test('says in a toast that a refused choice was not saved, in the words of the server', async () => {
-	server.use(
-		graphql.mutation('SetLocale', () =>
-			HttpResponse.json({ errors: [{ message: 'that locale is not served', extensions: { code: 'VALIDATION' } }] })),
-	)
+test(
+	'shows a notice with Try again above the form when the language save fails, in the words of the server',
+	async () => {
+		server.use(graphql.mutation('SetLocale', () => HttpResponse.json(localeRejectionAnswer)))
+		renderAt('/language')
+		const languageField = await screen.findByRole('combobox', { name: 'Language' })
+
+		await userEvent.click(languageField)
+		await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
+		await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+
+		const noticeTitle = await screen.findByText(failureTitle)
+		expect(screen.getByText(unservedLocaleMessage)).toBeVisible()
+		const tryAgainButton = screen.getByRole('button', { name: 'Try again' })
+		const card = document.getElementsByClassName(cardClasses(Card.Root).join(' ')).item(0) as HTMLElement
+		expect(card).not.toContainElement(noticeTitle)
+		expect(card).not.toContainElement(tryAgainButton)
+		expect(noticeTitle.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+		const failureAnnouncement = `${failureTitle} ${unservedLocaleMessage}`
+		await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(failureAnnouncement))
+		expect(languageField).toHaveTextContent('es-ES')
+		await waitFor(() =>
+			expect(screen.getByRole('button', { name: 'Save changes' })).not.toHaveAttribute('aria-disabled', 'true'),
+		)
+	},
+)
+
+test('shows no toast when the language save fails', async () => {
+	server.use(graphql.mutation('SetLocale', () => HttpResponse.json(localeRejectionAnswer)))
 	renderAt('/language')
 
 	await userEvent.click(await screen.findByRole('combobox', { name: 'Language' }))
 	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
 	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
-	expect(
-		await screen.findByText('Could not save the language. that locale is not served', { selector: '.godmin-toast' }),
-	).toBeInTheDocument()
-	expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-	expect(screen.getByRole('combobox', { name: 'Language' })).toHaveTextContent('es-ES')
-	await waitFor(() =>
-		expect(screen.getByRole('button', { name: 'Save changes' })).not.toHaveAttribute('aria-disabled', 'true'),
+	await screen.findByText(failureTitle)
+	expect(document.querySelector('.godmin-toast')).toBeNull()
+	expect(screen.queryByText(/Could not save the language/)).not.toBeInTheDocument()
+})
+
+test('sends the save again when Try again is pressed', async () => {
+	const receivedLocales: string[] = []
+	server.use(
+		graphql.mutation('SetLocale', ({ variables }) => {
+			receivedLocales.push(variables.locale as string)
+			return HttpResponse.json(
+				receivedLocales.length === 1 ? localeRejectionAnswer : { data: { setLocale: variables.locale } },
+			)
+		}),
 	)
+	renderAt('/language')
+
+	await userEvent.click(await screen.findByRole('combobox', { name: 'Language' }))
+	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+	await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+
+	await screen.findByText('The language changes when the page next loads.')
+	expect(receivedLocales).toEqual(['es-ES', 'es-ES'])
+	expect(screen.getByRole('button', { name: 'Save changes' })).toHaveFocus()
+	expect(screen.queryByText(failureTitle)).not.toBeInTheDocument()
+})
+
+test('takes the failure notice away when the next save starts', async () => {
+	const receivedLocales: string[] = []
+	const saveAnswerGate = gate()
+	server.use(
+		graphql.mutation('SetLocale', async ({ variables }) => {
+			receivedLocales.push(variables.locale as string)
+			if (receivedLocales.length === 1) {
+				return HttpResponse.json(localeRejectionAnswer)
+			}
+			await saveAnswerGate.held
+			return HttpResponse.json({ data: { setLocale: variables.locale } })
+		}),
+	)
+	renderAt('/language')
+
+	await userEvent.click(await screen.findByRole('combobox', { name: 'Language' }))
+	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+	await screen.findByText(failureTitle)
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+
+	await waitFor(() => expect(receivedLocales).toEqual(['es-ES', 'es-ES']))
+	expect(screen.queryByText(failureTitle)).not.toBeInTheDocument()
+	saveAnswerGate.release()
+	await screen.findByText('The language changes when the page next loads.')
+})
+
+test('takes the failure notice away once the saved language is picked again', async () => {
+	server.use(
+		graphql.query('SupportedLocales', () =>
+			HttpResponse.json({ data: { supportedLocales: ['en-US', 'es-ES', 'fr-FR'] } })),
+		graphql.mutation('SetLocale', () => HttpResponse.json(localeRejectionAnswer)),
+	)
+	renderAt('/language')
+	const languageField = await screen.findByRole('combobox', { name: 'Language' })
+
+	await userEvent.click(languageField)
+	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+	await screen.findByText(failureTitle)
+	await userEvent.click(languageField)
+	await userEvent.click(await screen.findByRole('option', { name: 'fr-FR' }))
+	expect(screen.getByText(failureTitle)).toBeInTheDocument()
+	await userEvent.click(languageField)
+	await userEvent.click(await screen.findByRole('option', { name: 'en-US' }))
+
+	expect(screen.queryByText(failureTitle)).not.toBeInTheDocument()
+	expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+})
+
+test('shows no failure notice when the saved language is picked again while the failed save runs', async () => {
+	const busyClassNames = busyClasses()
+	const saveAnswerGate = gate()
+	server.use(
+		graphql.mutation('SetLocale', async () => {
+			await saveAnswerGate.held
+			return HttpResponse.json(localeRejectionAnswer)
+		}),
+	)
+	renderAt('/language')
+	const languageField = await screen.findByRole('combobox', { name: 'Language' })
+
+	await userEvent.click(languageField)
+	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
+	const saveButton = screen.getByRole('button', { name: 'Save changes' })
+	await userEvent.click(saveButton)
+	await userEvent.click(languageField)
+	await userEvent.click(await screen.findByRole('option', { name: 'en-US' }))
+	saveAnswerGate.release()
+	await waitFor(() => expect([...saveButton.classList]).not.toEqual(expect.arrayContaining(busyClassNames)))
+	await userEvent.click(languageField)
+	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
+
+	expect(saveButton).not.toHaveAttribute('aria-disabled', 'true')
+	expect(screen.queryByText(failureTitle)).not.toBeInTheDocument()
+	expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
 })
 
 test('reports an unreadable language list inside the page shell', async () => {
@@ -256,7 +385,7 @@ test('reports an unreadable language list inside the page shell', async () => {
 	expect(screen.getByRole('heading', { level: 2, name: 'Language' })).toBeInTheDocument()
 })
 
-test('says in a toast that a save that answered nothing at all was not saved', async () => {
+test('shows the title alone in the failure notice when the save answered nothing at all', async () => {
 	server.use(graphql.mutation('SetLocale', () => HttpResponse.json({ data: null })))
 	renderAt('/language')
 
@@ -264,8 +393,8 @@ test('says in a toast that a save that answered nothing at all was not saved', a
 	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
 	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
-	expect(await screen.findByText('Could not save the language.', { selector: '.godmin-toast' })).toBeInTheDocument()
-	expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+	const noticeTitle = await screen.findByText(failureTitle, { ignore: '[role="status"] *, [role="alert"] *' })
+	expect(noticeTitle.nextElementSibling).toBe(screen.getByRole('button', { name: 'Try again' }).parentElement)
 })
 
 test('takes the line about the next load away once another language is picked', async () => {

@@ -37,7 +37,7 @@ test('reads the interface in the language the reader chose', async ({ page, brow
 	await theirs.getByRole('combobox', { name: 'Language' }).click()
 	await theirs.getByRole('option', { name: 'es-ES' }).click()
 	await theirs.getByRole('button', { name: 'Save changes' }).click()
-	await expect(theirs.getByRole('status')).toBeVisible()
+	await expect(theirs.getByText('The language changes when the page next loads.')).toBeVisible()
 
 	await theirs.reload()
 
