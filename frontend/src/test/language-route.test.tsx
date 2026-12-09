@@ -1,17 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Card } from '@alphone/frontend-sdk'
-import { HttpResponse, getAnnouncement, graphql, server } from '@alphone/frontend-sdk/testing'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { HttpResponse, cardClasses, getAnnouncement, graphql, server } from '@alphone/frontend-sdk/testing'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ComponentType } from 'react'
 import { beforeEach, expect, test } from 'vitest'
 
 import { gate } from './gate'
 import { busyClasses, compactClasses, renderAt } from './render'
-
-/** failureTitle is the title of the failed save notice. */
-const failureTitle = 'Your changes couldn’t be saved.'
+import { failureTitle } from './saveFailedNotice'
 
 /** unservedLocaleMessage is the words the server rejects the picked language with. */
 const unservedLocaleMessage = 'that locale is not served'
@@ -49,18 +46,6 @@ test('sets Save last in the page header, compact, naming the form of the Languag
 	expect(saveButton).toHaveAttribute('type', 'submit')
 	expect(saveButton).toHaveAttribute('form', languageForm.id)
 })
-
-/**
- * Returns the classes the given part of a card renders with.
- * @param CardPart - The card part to sample.
- * @returns The class names, in order.
- */
-function cardClasses(CardPart: ComponentType) {
-	const { container, unmount } = render(<CardPart />)
-	const classes = [...(container.firstElementChild as Element).classList]
-	unmount()
-	return classes
-}
 
 test('draws the Language field inside a card', async () => {
 	server.use(

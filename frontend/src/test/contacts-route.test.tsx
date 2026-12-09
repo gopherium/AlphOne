@@ -20,6 +20,7 @@ import {
 } from './contactScreen'
 import { gate } from './gate'
 import { busyClasses, compactClasses, renderAt, renderRoutedAt } from './render'
+import { failureNoticeTitle } from './saveFailedNotice'
 
 /**
  * Waits for the question the page asks before it leaves an unsaved name.
@@ -80,17 +81,6 @@ const refusedRename = {
 
 /** The answer of a rename that fails for a reason about no field. */
 const badGatewayAnswer = { data: null, errors: [{ message: 'bad gateway' }] }
-
-/** The title of the failed save notice. */
-const failureTitle = 'Your changes couldn’t be saved.'
-
-/**
- * Returns the title of the failed save notice on the page, leaving out the copy its live regions speak.
- * @returns The title, or null while no notice shows.
- */
-function failureNoticeTitle() {
-	return screen.queryByText(failureTitle, { ignore: '[role="status"] *, [role="alert"] *' })
-}
 
 /**
  * Opens the contact, edits its name and presses Save changes.

@@ -7,9 +7,7 @@ import { useId, useRef, useState } from 'react'
 import { expect, test } from 'vitest'
 
 import { SaveFailedNotice } from '../SaveFailedNotice'
-
-/** failureTitle is the title of the failed save notice. */
-const failureTitle = 'Your changes couldn’t be saved.'
+import { failureTitle } from './saveFailedNotice'
 
 /** lockedContactMessage is the words the server sends with a failed save. */
 const lockedContactMessage = 'The contact is locked.'
