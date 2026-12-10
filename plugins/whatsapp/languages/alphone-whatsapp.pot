@@ -173,3 +173,7 @@ msgstr ""
 msgctxt "contact channel"
 msgid "WhatsApp"
 msgstr ""
+
+msgctxt "conversation status"
+msgid "Open"
+msgstr ""

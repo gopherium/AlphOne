@@ -1,10 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { comment } from '@alphone/frontend-sdk'
-import { HttpResponse, adminSession, graphql, renderPluginAt, server, setViewport } from '@alphone/frontend-sdk/testing'
+import {
+	HttpResponse,
+	adminSession,
+	graphql,
+	renderPluginAt,
+	resetLocaleData,
+	server,
+	setLocaleData,
+	setViewport,
+} from '@alphone/frontend-sdk/testing'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, onTestFinished, test } from 'vitest'
 
 import { handlers, twoNumbers } from '../handlers'
 import { plugin } from '../index'
@@ -87,6 +96,88 @@ test('shows each conversation preview and last activity', async () => {
 	expect(
 		quietRow?.querySelector('.alphone-conversation__preview')?.textContent,
 	).toBe('')
+})
+
+test('labels each conversation status with its translated word, not the stored value', async () => {
+	renderPluginAt(plugin, '/whatsapp', { session: adminSession })
+
+	await screen.findByText('John Doe')
+
+	expect(screen.getAllByText('Open')).toHaveLength(3)
+	expect(screen.queryByText('open')).toBeNull()
+})
+
+test('shows translated Spanish conversation status badges', async () => {
+	setLocaleData(await plugin.locale?.load('es-ES'), 'alphone-whatsapp')
+	onTestFinished(() => resetLocaleData(undefined, 'alphone-whatsapp'))
+	renderPluginAt(plugin, '/whatsapp', { session: adminSession })
+
+	await screen.findByText('John Doe')
+
+	expect(screen.getAllByText('Abierta')).toHaveLength(3)
+	expect(screen.queryByText('Open')).toBeNull()
+})
+
+test('shows a status the frontend does not translate as the server stored it', async () => {
+	server.use(
+		graphql.query('WhatsAppConversations', () =>
+			HttpResponse.json({
+				data: {
+					whatsAppConversations: [
+						{
+							__typename: 'WhatsAppConversation',
+							id: '019f4a00-0000-7000-8000-000000000001',
+							status: 'archived',
+							lastActivityAt: '2026-07-06T10:05:00Z',
+							lastMessagePreview: 'hello',
+							number: null,
+							contact: {
+								__typename: 'Contact',
+								id: '019f4a00-0000-7000-8000-0000000000a1',
+								name: 'John Doe',
+							},
+						},
+					],
+				},
+			}),
+		),
+	)
+	renderPluginAt(plugin, '/whatsapp', { session: adminSession })
+
+	await screen.findByText('John Doe')
+
+	expect(screen.getByText('archived')).toBeInTheDocument()
+})
+
+test('shows an inherited property name as the stored status, not a function', async () => {
+	server.use(
+		graphql.query('WhatsAppConversations', () =>
+			HttpResponse.json({
+				data: {
+					whatsAppConversations: [
+						{
+							__typename: 'WhatsAppConversation',
+							id: '019f4a00-0000-7000-8000-000000000001',
+							status: 'toString',
+							lastActivityAt: '2026-07-06T10:05:00Z',
+							lastMessagePreview: 'hello',
+							number: null,
+							contact: {
+								__typename: 'Contact',
+								id: '019f4a00-0000-7000-8000-0000000000a1',
+								name: 'John Doe',
+							},
+						},
+					],
+				},
+			}),
+		),
+	)
+	renderPluginAt(plugin, '/whatsapp', { session: adminSession })
+
+	await screen.findByText('John Doe')
+
+	expect(screen.getByText('toString')).toBeInTheDocument()
 })
 
 test('shows an empty state when no conversations exist', async () => {

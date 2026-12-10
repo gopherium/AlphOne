@@ -9,6 +9,7 @@ import {
 	Text,
 	VisuallyHidden,
 	__,
+	_x,
 	comment,
 	useGraphQuery,
 } from '@alphone/frontend-sdk'
@@ -47,6 +48,16 @@ function useChosenNumber(offered: readonly ConnectedNumber[]) {
 			}
 			sessionStorage.setItem(chosenNumberKey, next)
 		},
+	}
+}
+
+/**
+ * statusLabels maps each status the server stores to its translated label, read fresh so the loaded catalogue answers.
+ * @returns The label per stored status.
+ */
+function statusLabels(): Record<string, string> {
+	return {
+		open: _x('Open', 'conversation status', 'alphone-whatsapp'),
 	}
 }
 
@@ -119,7 +130,11 @@ function ConversationSummary({
 				<VisuallyHidden render={<span />}>
 					{__('status', 'alphone-whatsapp')}
 				</VisuallyHidden>
-				<Badge>{conversation.status}</Badge>
+				<Badge>
+					{Object.prototype.hasOwnProperty.call(statusLabels(), conversation.status)
+						? statusLabels()[conversation.status]
+						: conversation.status}
+				</Badge>
 			</span>
 		</span>
 	)
