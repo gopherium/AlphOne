@@ -130,7 +130,7 @@ function ConversationSummary({
 				<VisuallyHidden render={<span />}>
 					{__('status', 'alphone-whatsapp')}
 				</VisuallyHidden>
-				<Badge>{statusLabels()[conversation.status] ?? conversation.status}</Badge>
+				<Badge>{Object.prototype.hasOwnProperty.call(statusLabels(), conversation.status) ? statusLabels()[conversation.status] : conversation.status}</Badge>
 			</span>
 		</span>
 	)
