@@ -149,6 +149,37 @@ test('shows a status the frontend does not translate as the server stored it', a
 	expect(screen.getByText('archived')).toBeInTheDocument()
 })
 
+test('shows an inherited property name as the stored status, not a function', async () => {
+	server.use(
+		graphql.query('WhatsAppConversations', () =>
+			HttpResponse.json({
+				data: {
+					whatsAppConversations: [
+						{
+							__typename: 'WhatsAppConversation',
+							id: '019f4a00-0000-7000-8000-000000000001',
+							status: 'toString',
+							lastActivityAt: '2026-07-06T10:05:00Z',
+							lastMessagePreview: 'hello',
+							number: null,
+							contact: {
+								__typename: 'Contact',
+								id: '019f4a00-0000-7000-8000-0000000000a1',
+								name: 'John Doe',
+							},
+						},
+					],
+				},
+			}),
+		),
+	)
+	renderPluginAt(plugin, '/whatsapp', { session: adminSession })
+
+	await screen.findByText('John Doe')
+
+	expect(screen.getByText('toString')).toBeInTheDocument()
+})
+
 test('shows an empty state when no conversations exist', async () => {
 	server.use(
 		graphql.query('WhatsAppConversations', () =>
