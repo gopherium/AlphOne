@@ -81,7 +81,7 @@ func listenedPublisher(logged *strings.Builder) (pluginPublisher, chan event.Nam
 	logger := slog.New(slog.NewTextHandler(logged, nil))
 	hub := event.NewHub()
 	listener := hub.Subscribe(uuid.Must(uuid.NewV7()), sdk.DefaultTenantID)
-	return pluginPublisher{publisher: nudgingPublisher{
+	return pluginPublisher{plugin: "relay", publisher: nudgingPublisher{
 		dispatcher: webhook.NewDispatcher(emptyQueue{}, logger),
 		worker:     webhook.NewWorker(emptyQueue{}, logger, webhook.AddressGuard{}, webhook.DefaultPayloadAge),
 		hub:        hub,
@@ -91,9 +91,14 @@ func listenedPublisher(logged *strings.Builder) (pluginPublisher, chan event.Nam
 func TestAPluginPublishingANameNoPluginDeclaredIsDropped(t *testing.T) {
 	t.Parallel()
 
+	if err := event.Declare("other", "other.message.sent"); err != nil {
+		t.Fatalf("Declare() error = %v, want nil", err)
+	}
+
 	for kind, name := range map[string]string{
 		"a name nobody declared": "never.declared.event",
 		"a core name":            string(event.TaskCreated),
+		"another plugin's name":  "other.message.sent",
 	} {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
@@ -108,6 +113,9 @@ func TestAPluginPublishingANameNoPluginDeclaredIsDropped(t *testing.T) {
 			}
 			if !strings.Contains(logged.String(), name) {
 				t.Errorf("logged %q, want %s named", logged.String(), name)
+			}
+			if !strings.Contains(logged.String(), "plugin=relay") {
+				t.Errorf("logged %q, want plugin=relay", logged.String())
 			}
 		})
 	}

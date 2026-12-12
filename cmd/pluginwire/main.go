@@ -29,6 +29,7 @@ var config = wire.Config{
 	Roots:        roots,
 	Reserved:     append(gonsole.BaseCommands(), "account", "token", role.Source),
 
+	RegistrationList:  true,
 	GoRegistryPath:    "internal/graphroot/registry_gen.go",
 	GoRegistryPackage: "graphroot",
 	PackageJSONPath:   "frontend/package.json",
