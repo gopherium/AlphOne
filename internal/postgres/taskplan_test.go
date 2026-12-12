@@ -93,6 +93,14 @@ func newTracedPool(t *testing.T, tracer pgx.QueryTracer) *pgxpool.Pool {
 // planOf returns the plan Postgres picks for the sent statement with sequential and bitmap scans turned off.
 func planOf(t *testing.T, pool *pgxpool.Pool, sent sentQuery) planNode {
 	t.Helper()
+	return listingPlan(t, pool, sent, false)
+}
+
+// listingPlan returns the plan Postgres picks for the sent statement with sequential and bitmap scans turned off.
+// When generic is true, it prepares the statement under force_generic_plan and explains an EXECUTE with NULL
+// arguments, which suffice because a forced generic plan ignores parameter values.
+func listingPlan(t *testing.T, pool *pgxpool.Pool, sent sentQuery, generic bool) planNode {
+	t.Helper()
 	tx, err := pool.Begin(t.Context())
 	if err != nil {
 		t.Fatalf("starting the explain transaction: %v", err)
@@ -102,6 +110,16 @@ func planOf(t *testing.T, pool *pgxpool.Pool, sent sentQuery) planNode {
 		if _, err := tx.Exec(t.Context(), setting); err != nil {
 			t.Fatalf("%s: %v", setting, err)
 		}
+	}
+	if generic {
+		if _, err := tx.Exec(t.Context(), "SET LOCAL plan_cache_mode = force_generic_plan"); err != nil {
+			t.Fatalf("SET LOCAL plan_cache_mode = force_generic_plan: %v", err)
+		}
+		if _, err := tx.Prepare(t.Context(), "day_listing", sent.sql); err != nil {
+			t.Fatalf("preparing the listing: %v", err)
+		}
+		defer func() { _ = tx.Conn().Deallocate(context.WithoutCancel(t.Context()), "day_listing") }()
+		sent = sentQuery{sql: "EXECUTE day_listing(" + strings.Repeat("NULL, ", len(sent.args)-1) + "NULL)"}
 	}
 	var raw []byte
 	if err := tx.QueryRow(t.Context(), "EXPLAIN (FORMAT JSON)\n"+sent.sql, sent.args...).Scan(&raw); err != nil {
@@ -192,7 +210,14 @@ func TestOpenAndDoneTaskListingsSkipTheSortInTheCustomPlan(t *testing.T) {
 			if err := listed.read(status, page); err != nil {
 				t.Fatalf("%s %s: listing error = %v, want nil", list, name, err)
 			}
-			t.Run(list+" "+name, func(t *testing.T) { wantIndexOrder(t, planOf(t, pool, capture.last()), listed.index) })
+			sent := capture.last()
+			t.Run(list+" "+name, func(t *testing.T) { wantIndexOrder(t, planOf(t, pool, sent), listed.index) })
+			if list == "day" {
+				t.Run(list+" "+name+" generic plan", func(t *testing.T) {
+					wantIndexOrder(t, listingPlan(t, pool, sent, true), listed.index)
+				})
+			}
 		}
 	}
+
 }
