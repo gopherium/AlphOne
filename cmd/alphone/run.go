@@ -36,6 +36,18 @@ import (
 	"github.com/gopherium/alphone/sdk"
 )
 
+// registerPlugins registers every compiled plugin, answering the ones that registered and an error naming each failure.
+func registerPlugins(deps sdk.Deps) ([]sdk.Plugin, error) {
+	return graphroot.Register(pluginRegistrations, func(id string) sdk.Deps {
+		pluginDeps := deps
+		if pub, ok := deps.Events.(pluginPublisher); ok {
+			pub.plugin = id
+			pluginDeps.Events = pub
+		}
+		return pluginDeps
+	})
+}
+
 // run starts the server and serves until ctx is cancelled or serving fails.
 func run(
 	ctx context.Context,

@@ -5,44 +5,44 @@
 package graphroot
 
 import (
-	"errors"
-	"fmt"
-
 	email "github.com/gopherium/alphone/plugins/email"
 	fields "github.com/gopherium/alphone/plugins/fields"
 	importer "github.com/gopherium/alphone/plugins/importer"
 	whatsapp "github.com/gopherium/alphone/plugins/whatsapp"
 
+	pluginKit "github.com/gopherium/framework/pluginkit"
+
 	sdk "github.com/gopherium/alphone/sdk"
 )
 
-// All registers every plugin, answering the ones that registered and an error naming each failure.
-func All(deps sdk.Deps) ([]sdk.Plugin, error) {
-	plugins := make([]sdk.Plugin, 0, 4)
-	var failed []error
-	emailPlugin, err := email.Register(deps)
-	if err != nil {
-		failed = append(failed, fmt.Errorf("plugin email: %w", err))
-	} else {
-		plugins = append(plugins, emailPlugin)
-	}
-	fieldsPlugin, err := fields.Register(deps)
-	if err != nil {
-		failed = append(failed, fmt.Errorf("plugin fields: %w", err))
-	} else {
-		plugins = append(plugins, fieldsPlugin)
-	}
-	importerPlugin, err := importer.Register(deps)
-	if err != nil {
-		failed = append(failed, fmt.Errorf("plugin importer: %w", err))
-	} else {
-		plugins = append(plugins, importerPlugin)
-	}
-	whatsappPlugin, err := whatsapp.Register(deps)
-	if err != nil {
-		failed = append(failed, fmt.Errorf("plugin whatsapp: %w", err))
-	} else {
-		plugins = append(plugins, whatsappPlugin)
-	}
-	return plugins, errors.Join(failed...)
+// Registrations lists every compiled backend plugin's manifest id and Register function, in wiring order.
+var Registrations = []pluginKit.Registration[sdk.Deps, sdk.Plugin]{
+	{ID: "email", Register: func(deps sdk.Deps) (sdk.Plugin, error) {
+		plugin, err := email.Register(deps)
+		if err != nil {
+			return nil, err
+		}
+		return plugin, nil
+	}},
+	{ID: "fields", Register: func(deps sdk.Deps) (sdk.Plugin, error) {
+		plugin, err := fields.Register(deps)
+		if err != nil {
+			return nil, err
+		}
+		return plugin, nil
+	}},
+	{ID: "importer", Register: func(deps sdk.Deps) (sdk.Plugin, error) {
+		plugin, err := importer.Register(deps)
+		if err != nil {
+			return nil, err
+		}
+		return plugin, nil
+	}},
+	{ID: "whatsapp", Register: func(deps sdk.Deps) (sdk.Plugin, error) {
+		plugin, err := whatsapp.Register(deps)
+		if err != nil {
+			return nil, err
+		}
+		return plugin, nil
+	}},
 }
