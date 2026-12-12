@@ -113,7 +113,7 @@ func (s *TaskStore) Update(ctx context.Context, t task.Task) (task.Task, error) 
 func (s *TaskStore) ListForDay(
 	ctx context.Context, assigneeID uuid.UUID, dueOn time.Time, status string, page task.Page,
 ) ([]task.Task, error) {
-	rows, err := s.queries.ListTasksForDay(ctx, db.ListTasksForDayParams{
+	params := db.ListTasksForDayParams{
 		AssigneeID: assigneeID,
 		DueOn:      dueOn,
 		Status:     status,
@@ -123,7 +123,23 @@ func (s *TaskStore) ListForDay(
 		AfterID:    page.AfterID,
 		RowLimit:   int32(page.Limit),
 		TenantID:   sdk.TenantOrDefault(ctx),
-	})
+	}
+	var rows []db.CoreTask
+	var err error
+	if status == "all" {
+		rows, err = s.queries.ListAllTasksForDay(ctx, db.ListAllTasksForDayParams{
+			AssigneeID: params.AssigneeID,
+			DueOn:      params.DueOn,
+			AfterRank:  params.AfterRank,
+			AfterDueOn: params.AfterDueOn,
+			AfterClock: params.AfterClock,
+			AfterID:    params.AfterID,
+			RowLimit:   params.RowLimit,
+			TenantID:   params.TenantID,
+		})
+	} else {
+		rows, err = s.queries.ListTasksForDay(ctx, params)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("postgres: list tasks for day: %w", err)
 	}
