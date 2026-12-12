@@ -98,6 +98,21 @@ func TestDeclaredHoldsOnlyForANamePluginsDeclared(t *testing.T) {
 	if event.Name("echo.never.declared").Declared() {
 		t.Error("a name nobody declared reported declared")
 	}
+	if !event.Name("echo.thing.happened").DeclaredBy("echo") {
+		t.Error("a declared name rejected the plugin that declared it")
+	}
+	if event.Name("echo.thing.happened").DeclaredBy("other") {
+		t.Error("a declared name accepted a different plugin as its owner")
+	}
+	if event.Name("echo.never.declared").DeclaredBy("echo") {
+		t.Error("a name nobody declared reported declared by a plugin")
+	}
+	if event.Name("echo.never.declared").DeclaredBy("") {
+		t.Error("a name nobody declared reported declared by an empty owner")
+	}
+	if event.TaskCreated.DeclaredBy("echo") {
+		t.Error("a core name reported declared by a plugin")
+	}
 }
 
 func TestDeclareAcceptsTheSameOwnerAgain(t *testing.T) {
