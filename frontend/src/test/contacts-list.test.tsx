@@ -363,11 +363,11 @@ test('shows an empty state with a solid add button when no contacts exist', asyn
 test('says nothing matched, under the search icon and with no button, when a search finds no contact', async () => {
 	renderAt('/contacts?search=nobody')
 
-	const empty = await emptyTitled('No results found')
-	const line = "Try adjusting your search or filters to find what you're looking for."
-	expect(within(empty).getByText(line)).toBeInTheDocument()
-	expect(empty.querySelector('svg path')?.getAttribute('d')).toBe(drawingOf(<ListNoResults />))
-	expect(within(empty).queryByRole('link')).not.toBeInTheDocument()
+	const emptyState = await emptyTitled('No results found')
+	const description = "Try adjusting your search or filters to find what you're looking for."
+	expect(within(emptyState).getByText(description)).toBeInTheDocument()
+	expect(emptyState.querySelector('svg path')?.getAttribute('d')).toBe(drawingOf(<ListNoResults />))
+	expect(within(emptyState).queryByRole('link')).not.toBeInTheDocument()
 	expect(screen.queryByText('No contacts yet')).not.toBeInTheDocument()
 })
 
