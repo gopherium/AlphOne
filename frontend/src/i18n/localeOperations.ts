@@ -2,9 +2,10 @@
 
 import { graphql } from '../gql'
 
-export const supportedLocalesQuery = graphql(`
-	query SupportedLocales {
+export const languageSettingsQuery = graphql(`
+	query LanguageSettings {
 		supportedLocales
+		locale
 	}
 `)
 

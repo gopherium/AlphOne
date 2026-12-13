@@ -18,36 +18,47 @@ import {
 import { useId, useRef, useState } from 'react'
 
 import { SaveFailedNotice } from '../SaveFailedNotice'
-import { setLocaleMutation, supportedLocalesQuery } from './localeOperations'
+import { languageSettingsQuery, setLocaleMutation } from './localeOperations'
 
 /**
- * Renders the screen where a reader picks the language the interface speaks.
+ * Renders the screen where a reader picks the language the interface speaks, once the stored language is read.
  * @returns The language screen element.
  */
 export function LanguageScreen() {
-	const formId = useId()
-	const saveButtonRef = useRef<HTMLButtonElement>(null)
-	const [localesResult] = useGraphQuery({ query: supportedLocalesQuery })
-	const [{ fetching: isSaving }, runSetLocale] = useGraphMutation(setLocaleMutation)
-	const [chosenLocale, setChosenLocale] = useState(displayLocale())
-	const [savedLocale, setSavedLocale] = useState<string>()
-	const [saveFailureMessage, setSaveFailureMessage] = useState<string>()
-	if (localesResult.error !== undefined) {
+	const [settingsResult] = useGraphQuery({ query: languageSettingsQuery, requestPolicy: 'network-only' })
+	if (settingsResult.error !== undefined) {
 		return (
 			<PageScreen title={__('Language', 'alphone')} headingLevel={2}>
 				<ErrorNotice>{__('The languages could not be read.', 'alphone')}</ErrorNotice>
 			</PageScreen>
 		)
 	}
-	if (localesResult.data === undefined) {
+	if (settingsResult.data === undefined) {
 		return (
 			<PageScreen title={__('Language', 'alphone')} headingLevel={2}>
 				<LoadingScreen label={__('Reading the languages', 'alphone')} />
 			</PageScreen>
 		)
 	}
-	const localeOptions = localesResult.data.supportedLocales.map((locale) => ({ label: locale, value: locale }))
-	const isLocaleChanged = chosenLocale !== (savedLocale ?? displayLocale())
+	return (
+		<LanguageForm
+			supportedLocales={settingsResult.data.supportedLocales}
+			storedLocale={settingsResult.data.locale}
+		/>
+	)
+}
+
+/**
+ * Returns the picked and the stored language, the state of a save and the save that stores the pick.
+ * @param storedLocale - The language the server stores for the reader when the page opens.
+ * @returns The picked and stored languages, whether they differ, the save state, its failure words and the save.
+ */
+function useLocaleChoice(storedLocale: string) {
+	const [{ fetching: isSaving }, runSetLocale] = useGraphMutation(setLocaleMutation)
+	const [chosenLocale, setChosenLocale] = useState(storedLocale)
+	const [savedLocale, setSavedLocale] = useState(storedLocale)
+	const [saveFailureMessage, setSaveFailureMessage] = useState<string>()
+	const isLocaleChanged = chosenLocale !== savedLocale
 	if (saveFailureMessage !== undefined && !isLocaleChanged) {
 		setSaveFailureMessage(undefined)
 	}
@@ -64,6 +75,21 @@ export function LanguageScreen() {
 		}
 		setSaveFailureMessage(serverFailureMessage(saveResult.error))
 	}
+	return { chosenLocale, setChosenLocale, savedLocale, isLocaleChanged, isSaving, saveFailureMessage, saveLocale }
+}
+
+/**
+ * Renders the language page with its form, starting from the language the server stores for the reader.
+ * @param props - The languages the server serves and the one it stores for the reader.
+ * @returns The language page.
+ */
+function LanguageForm({ supportedLocales, storedLocale }: { supportedLocales: string[]; storedLocale: string }) {
+	const formId = useId()
+	const saveButtonRef = useRef<HTMLButtonElement>(null)
+	const { chosenLocale, setChosenLocale, savedLocale, isLocaleChanged, isSaving, saveFailureMessage, saveLocale } =
+		useLocaleChoice(storedLocale)
+	const localeOptions = supportedLocales.map((locale) => ({ label: locale, value: locale }))
+	const isNextLoadLineShown = !isLocaleChanged && savedLocale !== displayLocale()
 	return (
 		<PageScreen
 			title={__('Language', 'alphone')}
@@ -102,7 +128,7 @@ export function LanguageScreen() {
 									onValueChange={(item) => item?.value != null && setChosenLocale(item.value)}
 								/>
 							</form>
-							{savedLocale !== undefined && chosenLocale === savedLocale && (
+							{isNextLoadLineShown && (
 								<Text role="status">
 									{__('The language changes when the page next loads.', 'alphone')}
 								</Text>

@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test } from 'vitest'
 
 import { gate } from './gate'
-import { busyClasses, compactClasses, renderAt } from './render'
+import { busyClasses, compactClasses, renderAt, renderRoutedAt } from './render'
 import { failureTitle } from './saveFailedNotice'
 
 /** unservedLocaleMessage is the words the server rejects the picked language with. */
@@ -18,8 +18,8 @@ const localeRejectionAnswer = { errors: [{ message: unservedLocaleMessage, exten
 
 beforeEach(() => {
 	server.use(
-		graphql.query('SupportedLocales', () =>
-			HttpResponse.json({ data: { supportedLocales: ['en-US', 'es-ES'] } })),
+		graphql.query('LanguageSettings', () =>
+			HttpResponse.json({ data: { supportedLocales: ['en-US', 'es-ES'], locale: 'en-US' } })),
 	)
 })
 
@@ -310,8 +310,8 @@ test('takes the failure notice away when the next save starts', async () => {
 
 test('takes the failure notice away once the saved language is picked again', async () => {
 	server.use(
-		graphql.query('SupportedLocales', () =>
-			HttpResponse.json({ data: { supportedLocales: ['en-US', 'es-ES', 'fr-FR'] } })),
+		graphql.query('LanguageSettings', () =>
+			HttpResponse.json({ data: { supportedLocales: ['en-US', 'es-ES', 'fr-FR'], locale: 'en-US' } })),
 		graphql.mutation('SetLocale', () => HttpResponse.json(localeRejectionAnswer)),
 	)
 	renderAt('/language')
@@ -361,7 +361,7 @@ test('shows no failure notice when the saved language is picked again while the 
 
 test('reports an unreadable language list inside the page shell', async () => {
 	server.use(
-		graphql.query('SupportedLocales', () =>
+		graphql.query('LanguageSettings', () =>
 			HttpResponse.json({ errors: [{ message: 'boom' }] })),
 	)
 	renderAt('/language')
@@ -397,4 +397,31 @@ test('takes the line about the next load away once another language is picked', 
 	await userEvent.click(await screen.findByRole('option', { name: 'en-US' }))
 
 	expect(screen.queryByText('The language changes when the page next loads.')).not.toBeInTheDocument()
+})
+
+test('keeps a saved language as the stored one once the page is left and opened again', async () => {
+	let storedLocale = 'en-US'
+	server.use(
+		graphql.query('LanguageSettings', () =>
+			HttpResponse.json({ data: { supportedLocales: ['en-US', 'es-ES'], locale: storedLocale } })),
+		graphql.mutation('SetLocale', ({ variables }) => {
+			storedLocale = String(variables.locale)
+			return HttpResponse.json({ data: { setLocale: storedLocale } })
+		}),
+	)
+	const { router } = renderRoutedAt('/language')
+	await userEvent.click(await screen.findByRole('combobox', { name: 'Language' }))
+	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+	await screen.findByText('The language changes when the page next loads.')
+
+	await router.navigate({ to: '/tasks' })
+	await router.navigate({ to: '/language' })
+
+	const languageField = await screen.findByRole('combobox', { name: 'Language' })
+	expect(languageField).toHaveTextContent('es-ES')
+	expect(screen.getByText('The language changes when the page next loads.')).toBeInTheDocument()
+	await userEvent.click(languageField)
+	await userEvent.click(await screen.findByRole('option', { name: 'en-US' }))
+	expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled()
 })
