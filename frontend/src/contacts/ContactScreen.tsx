@@ -180,7 +180,7 @@ function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: Conn
 			<ContactTasks contactId={contact.id} tasks={tasks} />
 			<ContactPanels contactId={contact.id} panels={contactPanels} />
 			<UnsavedChangesDialog
-				when={isNameChanged}
+				isDirty={isNameChanged}
 				title={__('Discard changes?', 'alphone')}
 				description={__('The name is not saved.', 'alphone')}
 				discardLabel={__('Discard', 'alphone')}
