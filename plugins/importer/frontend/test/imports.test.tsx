@@ -173,8 +173,8 @@ async function choose(file: File) {
  * @returns The path data of its icon.
  */
 async function emptyDrawing(title: string): Promise<string | null | undefined> {
-	const empty = (await screen.findByText(title)).closest('.godmin-empty')
-	return empty?.querySelector('svg path')?.getAttribute('d')
+	const emptyState = (await screen.findByText(title)).closest('.godmin-empty')
+	return emptyState?.querySelector('svg path')?.getAttribute('d')
 }
 
 /**
