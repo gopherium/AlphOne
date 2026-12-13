@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { LIST_CHROME_DOMAIN, listChromeCatalogFor } from '@gopherium/godmin'
+import { DEFAULT_TEXT_DOMAIN, defaultDomainCatalogFor } from '@gopherium/godmin'
 import { globCatalogs, startLocale } from '@gopherium/gottext'
 import type { Catalog, CatalogEntry } from '@gopherium/gottext'
 import { DOMAIN as BRICK_DOMAIN, catalogFor as brickCatalogFor } from '@gopherium/react-auth'
@@ -35,7 +35,7 @@ export function localeEntries(): CatalogEntry[] {
 		{ domain: DOMAIN, load: globCatalogs(alphoneCatalogs) },
 		...declaredEntries(plugins),
 		{ domain: BRICK_DOMAIN, load: brickCatalogFor },
-		{ domain: LIST_CHROME_DOMAIN, load: listChromeCatalogFor },
+		{ domain: DEFAULT_TEXT_DOMAIN, load: defaultDomainCatalogFor },
 	]
 }
 

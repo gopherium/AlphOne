@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { HttpResponse, graphql, server } from '@alphone/frontend-sdk/testing'
-import { LIST_CHROME_DOMAIN } from '@gopherium/godmin'
+import { DEFAULT_TEXT_DOMAIN } from '@gopherium/godmin'
 import { displayLocale } from '@gopherium/gottext'
 import { resetLocale } from '@gopherium/gottext/testing'
 import { __ } from '@wordpress/i18n'
@@ -122,7 +122,7 @@ test('reads its own domain first and the brick domains last', () => {
 	const domains = localeEntries().map((entry) => entry.domain)
 
 	expect(domains[0]).toBe(DOMAIN)
-	expect(domains.slice(-2)).toEqual(['gopherium-react-auth', LIST_CHROME_DOMAIN])
+	expect(domains.slice(-2)).toEqual(['gopherium-react-auth', DEFAULT_TEXT_DOMAIN])
 })
 
 test('puts the list chrome in the language the graph resolves', async () => {
