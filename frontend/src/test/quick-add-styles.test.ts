@@ -10,12 +10,10 @@ const quickAddFieldsSelector = '.alphone-tasks__add .godmin-form__row > :not(.go
 /** phoneMediaCondition is the condition of the small viewport block. */
 const phoneMediaCondition = '(max-width: 639px)'
 
-test('keeps the controls of a form row on one line while a message shows under one of them', () => {
-	const row = '.godmin-form__row:has(input[data-validity-visible]:invalid)'
-	expect(declarations(row)).toEqual({ 'align-items': 'flex-start' })
-	const belowTheLabel = declarations(`${row} > button`)['margin-block-start']
-	expect(belowTheLabel).toContain('--wpds-typography-line-height-xs')
-	expect(belowTheLabel).toContain('--wpds-dimension-gap-sm')
+test('sets no rule of its own on a form row that shows a message', () => {
+	const formRowWithMessageSelector = '.godmin-form__row:has(input[data-validity-visible]:invalid)'
+	expect(declarations(formRowWithMessageSelector)).toEqual({})
+	expect(declarations(`${formRowWithMessageSelector} > button`)).toEqual({})
 })
 
 test('lets only the quick add title grow, the date, the time and the priority keeping their basis', () => {
