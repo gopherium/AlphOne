@@ -8,7 +8,7 @@ import type { EntryText } from './cellText'
 import { neighbour, typedEntry } from './entries'
 import type { RepeaterRow, StoredEntry } from './entries'
 import { entryFailure, entryMessage, outcomeOf, refetchAfter } from './entryOutcome'
-import { focusedConfirm, whenFocusStayed } from './focus'
+import { focusedConfirm, moveFocusIfStillAtStart } from './focus'
 import { deleteContactFieldEntryMutation, updateContactFieldEntryMutation } from './operations'
 
 /** RowFocus names the row whose first button focus moves to. */
@@ -41,8 +41,8 @@ export interface Removal {
 	close: () => void
 }
 
-/** GoneHandler reports a repeater the catalogue no longer holds, and where focus was when the call began. */
-export type GoneHandler = (message: string, from: Element | null) => void
+/** MissingRepeaterHandler reports a repeater the catalogue no longer holds, and where focus was when the call began. */
+export type MissingRepeaterHandler = (message: string, focusedElement: Element | null) => void
 
 /** SettleSteps are what a settled call says it failed with and does once it succeeds. */
 interface SettleSteps {
@@ -63,39 +63,43 @@ function isSameEntryText(editorDraft: EntryText, sentDraft: EntryText): boolean 
 /**
  * Holds how many entries a repeater draws, which a row open or taking the focus raises and Load more raises by a page.
  * @param entries - Every entry.
- * @param firstPage - How many entries the first page draws.
- * @param kept - The rows that stay drawn: the one open and the one taking the focus.
+ * @param firstPageSize - How many entries the first page draws.
+ * @param keptEntryIds - The ids of the rows that stay drawn: the one open and the one taking the focus.
  * @returns The entries drawn and the way to open one more page.
  */
-function useDrawnEntries(entries: readonly StoredEntry[], firstPage: number, kept: readonly (string | undefined)[]) {
-	const [held, setHeld] = useState(0)
-	const reach = Math.max(...kept.map((id) => entries.findIndex((entry) => entry.id === id) + 1))
-	if (reach > held) {
-		setHeld(reach)
+function useDrawnEntries(
+	entries: readonly StoredEntry[],
+	firstPageSize: number,
+	keptEntryIds: readonly (string | undefined)[],
+) {
+	const [drawnCount, setDrawnCount] = useState(0)
+	const lastKeptPosition = Math.max(...keptEntryIds.map((id) => entries.findIndex((entry) => entry.id === id) + 1))
+	if (lastKeptPosition > drawnCount) {
+		setDrawnCount(lastKeptPosition)
 	}
 	return {
-		listed: entries.slice(0, Math.max(firstPage, held, reach)),
-		loadMore: () => setHeld((rows) => Math.max(rows, firstPage) + firstPage),
+		drawnEntries: entries.slice(0, Math.max(firstPageSize, drawnCount, lastKeptPosition)),
+		loadMore: () => setDrawnCount((previousDrawnCount) => Math.max(previousDrawnCount, firstPageSize) + firstPageSize),
 	}
 }
 
 /**
  * Holds the state the rows of one repeater share, and the actions that change it.
- * @param props - The contact, the repeater, every entry, the size of a first page and the report of a repeater gone.
+ * @param props - The contact, the repeater, every entry, the size of a first page and the report of a missing repeater.
  * @returns The add focus count, the focus move after an add, row handlers and states, the rows, Load more, the removal.
  */
 export function useEntryActions({
 	contactId,
 	field,
 	entries,
-	firstPage,
-	onGone,
+	firstPageSize,
+	onMissingRepeater,
 }: {
 	contactId: string
 	field: RepeaterRow
 	entries: readonly StoredEntry[]
-	firstPage: number
-	onGone: GoneHandler
+	firstPageSize: number
+	onMissingRepeater: MissingRepeaterHandler
 }) {
 	const [editedEntryId, setEditedEntryId] = useState('')
 	const [removalEntryId, setRemovalEntryId] = useState('')
@@ -103,7 +107,7 @@ export function useEntryActions({
 	const [settlingEntryIds, setSettlingEntryIds] = useState<readonly string[]>([])
 	const [rowFocus, setRowFocus] = useState<RowFocus | null>(null)
 	const [addFormFocusCount, setAddFormFocusCount] = useState(0)
-	const { listed: drawnEntries, loadMore } = useDrawnEntries(entries, firstPage, [
+	const { drawnEntries, loadMore } = useDrawnEntries(entries, firstPageSize, [
 		editedEntryId,
 		removalEntryId,
 		rowFocus?.id,
@@ -115,14 +119,16 @@ export function useEntryActions({
 	const focusAddForm = () => setAddFormFocusCount((count) => count + 1)
 
 	const focusAddFormAfterAdd = (focusedElement: Element | null) => {
-		whenFocusStayed(focusedElement, focusAddForm)
+		moveFocusIfStillAtStart(focusedElement, focusAddForm)
 	}
 
 	const leave = (id: string, focusedElement: Element | null) => {
 		const neighbourId = neighbour(drawnEntries, id, settlingEntryIds)
 		setEditedEntryId('')
 		setSettlingEntryIds((settlingIds) => [...settlingIds, id])
-		whenFocusStayed(focusedElement, () => (neighbourId === '' ? focusAddForm() : setRowFocus({ id: neighbourId })))
+		moveFocusIfStillAtStart(focusedElement, () =>
+			neighbourId === '' ? focusAddForm() : setRowFocus({ id: neighbourId }),
+		)
 	}
 
 	const settle = (
@@ -138,7 +144,7 @@ export function useEntryActions({
 			return undefined
 		}
 		if (outcome === 'field-gone') {
-			onGone(entryMessage(error as GraphFailure, steps.failureSummary), focusedElement)
+			onMissingRepeater(entryMessage(error as GraphFailure, steps.failureSummary), focusedElement)
 			return undefined
 		}
 		const entryFailureMessage = entryFailure(steps.failureSummary, error as GraphFailure)
@@ -174,7 +180,7 @@ export function useEntryActions({
 					toaster.show(__('Entry saved.', 'alphone-fields'))
 					if (isSameEntryText(currentDraft(), sentDraft)) {
 						setEditedEntryId('')
-						whenFocusStayed(focusedElement, () => setRowFocus({ id }))
+						moveFocusIfStillAtStart(focusedElement, () => setRowFocus({ id }))
 					}
 				},
 			})

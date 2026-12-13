@@ -1135,8 +1135,8 @@ type EntryActions = ReturnType<typeof useEntryActions>
 /** storedFirstCall is the history the probe holds: the first call alone. */
 const storedFirstCall = entriesOf([firstCall])
 
-/** onGone is the report of a repeater gone the probe hands its actions. */
-const onGone = vi.fn()
+/** onMissingRepeater is the report of a missing repeater the probe hands its actions. */
+const onMissingRepeater = vi.fn()
 
 /**
  * Renders nothing and hands on the entry actions of the history repeater holding the first call.
@@ -1144,7 +1144,15 @@ const onGone = vi.fn()
  * @returns Nothing.
  */
 function ActionsProbe({ onRender }: { onRender: (actions: EntryActions) => void }) {
-	onRender(useEntryActions({ contactId: contactID, field: history, entries: storedFirstCall, firstPage: 10, onGone }))
+	onRender(
+		useEntryActions({
+			contactId: contactID,
+			field: history,
+			entries: storedFirstCall,
+			firstPageSize: 10,
+			onMissingRepeater,
+		}),
+	)
 	return null
 }
 

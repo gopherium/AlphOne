@@ -35,7 +35,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { KeyboardEvent, RefObject } from 'react'
 
 import { reasonOf } from './entryOutcome'
-import { whenFocusStayed } from './focus'
+import { moveFocusIfStillAtStart } from './focus'
 import type { FieldCatalogueQuery, FieldKind } from './gql/graphql'
 import { ENTRY_ID_KEY, kindItems, kindOf, subKindItems } from './kind'
 import {
@@ -87,16 +87,16 @@ interface TrashFocus {
 	id: string
 }
 
-/** ArchivePending is the field an archive is under way for, whether the read after it runs and where focus sat. */
-interface ArchivePending {
+/** ActiveArchive is the field an archive is under way for, whether the read after it runs and where focus sat. */
+interface ActiveArchive {
 	id: string
-	reading: boolean
-	from: Element | null
+	isReadRunning: boolean
+	focusedElement: Element | null
 }
 
-/** Archiving is what the rows read and call to archive their fields: the lock, the trash to focus and the archive. */
-interface Archiving {
-	locked: boolean
+/** ArchiveState is what the rows read and call to archive a field: the lock, the trash to focus and the archive. */
+interface ArchiveState {
+	isLocked: boolean
 	focus: TrashFocus | null
 	archive: (field: FieldRow) => void
 }
@@ -249,11 +249,11 @@ function useNewFailure(failure: GraphFailure | undefined) {
 
 /**
  * Reports whether focus sits where no reader put it: on the page or in the toast region.
- * @returns Whether focus is loose.
+ * @returns Whether focus sits on the page or in the toast region.
  */
-function focusLoose() {
-	const now = document.activeElement as Element
-	return now === document.body || now.closest(TOASTS) !== null
+function isFocusOnPageOrToasts() {
+	const activeElement = document.activeElement as Element
+	return activeElement === document.body || activeElement.closest(TOASTS) !== null
 }
 
 /**
@@ -261,33 +261,33 @@ function focusLoose() {
  * @param rows - The rows in the order shown.
  * @returns The ids, held in a ref.
  */
-function useArchivedShown(rows: readonly FieldRow[]) {
-	const shown = useRef(new Set<string>())
+function useShownArchivedFieldIds(rows: readonly FieldRow[]) {
+	const shownArchivedFieldIdsRef = useRef(new Set<string>())
 	useLayoutEffect(() => {
-		for (const id of shown.current) {
+		for (const id of shownArchivedFieldIdsRef.current) {
 			if (!rows.some((row) => row.id === id)) {
-				shown.current.delete(id)
+				shownArchivedFieldIdsRef.current.delete(id)
 			}
 		}
 	})
-	return shown
+	return shownArchivedFieldIdsRef
 }
 
 /**
- * Holds the field a restore brought back until its row shows, then gives its trash the focus when focus is loose.
+ * Holds a restored field until its row shows, then focuses its trash when focus sits on the page or in the toasts.
  * @param rows - The rows in the order shown.
- * @param onFocus - Sets the trash to focus.
- * @returns The setter of the field to wait for.
+ * @param setTrashFocus - Sets the trash to focus.
+ * @returns The setter of the id of the restored field whose row is awaited.
  */
-function useRestoredFocus(rows: readonly FieldRow[], onFocus: (focus: TrashFocus) => void) {
-	const [waiting, setWaiting] = useState<string | null>(null)
-	if (waiting !== null && rows.some((row) => row.id === waiting)) {
-		setWaiting(null)
-		if (focusLoose()) {
-			onFocus({ id: waiting })
+function useRestoredFocus(rows: readonly FieldRow[], setTrashFocus: (trashFocus: TrashFocus) => void) {
+	const [restoredFieldId, setRestoredFieldId] = useState<string | null>(null)
+	if (restoredFieldId !== null && rows.some((row) => row.id === restoredFieldId)) {
+		setRestoredFieldId(null)
+		if (isFocusOnPageOrToasts()) {
+			setTrashFocus({ id: restoredFieldId })
 		}
 	}
-	return setWaiting
+	return setRestoredFieldId
 }
 
 /**
@@ -295,7 +295,7 @@ function useRestoredFocus(rows: readonly FieldRow[], onFocus: (focus: TrashFocus
  * @param rows - The rows in the order shown.
  * @param onChanged - The reload run after every answer an archive or a restore gets.
  * @param readFailure - The latest read's failure, which frees the trashes waiting for that read.
- * @param region - The region the list renders in, which takes a loose focus after a failed restore.
+ * @param region - The region the list renders in, which takes focus from the page or the toasts after a failed restore.
  * @returns The lock on every trash, the trash to focus and the archive.
  */
 function useArchive(
@@ -303,58 +303,58 @@ function useArchive(
 	onChanged: () => void,
 	readFailure: GraphFailure | undefined,
 	region: RefObject<HTMLDivElement | null>,
-): Archiving {
+): ArchiveState {
 	const toaster = useToaster()
 	const [, archiveField] = useGraphMutation(archiveFieldMutation)
-	const archivedShown = useArchivedShown(rows)
-	const gone = useRef(new Set<string>())
-	const restore = useRestore(rows, onChanged, archivedShown, gone)
-	const [pending, setPending] = useState<ArchivePending | null>(null)
-	const [focus, setFocus] = useState<TrashFocus | null>(null)
-	const awaitRestored = useRestoredFocus(rows, setFocus)
-	const readFailed = useNewFailure(readFailure)
-	if (pending !== null && !rows.some((row) => row.id === pending.id)) {
-		setPending(null)
+	const shownArchivedFieldIdsRef = useShownArchivedFieldIds(rows)
+	const archivedFieldIdsRef = useRef(new Set<string>())
+	const restore = useRestore(rows, onChanged, shownArchivedFieldIdsRef, archivedFieldIdsRef)
+	const [activeArchive, setActiveArchive] = useState<ActiveArchive | null>(null)
+	const [trashFocus, setTrashFocus] = useState<TrashFocus | null>(null)
+	const setRestoredFieldId = useRestoredFocus(rows, setTrashFocus)
+	const hasNewReadFailure = useNewFailure(readFailure)
+	if (activeArchive !== null && !rows.some((row) => row.id === activeArchive.id)) {
+		setActiveArchive(null)
 	}
-	if (focus !== null && !rows.some((row) => row.id === focus.id)) {
-		setFocus(null)
+	if (trashFocus !== null && !rows.some((row) => row.id === trashFocus.id)) {
+		setTrashFocus(null)
 	}
-	if (readFailed && pending?.reading) {
-		setPending(null)
-		whenFocusStayed(pending.from, () => setFocus({ id: pending.id }))
+	if (hasNewReadFailure && activeArchive?.isReadRunning) {
+		setActiveArchive(null)
+		moveFocusIfStillAtStart(activeArchive.focusedElement, () => setTrashFocus({ id: activeArchive.id }))
 	}
-	const restored = (id: string, back: boolean) => {
-		if (back) {
-			awaitRestored(id)
-		} else if (focusLoose()) {
+	const moveFocusAfterRestore = (id: string, isRestored: boolean) => {
+		if (isRestored) {
+			setRestoredFieldId(id)
+		} else if (isFocusOnPageOrToasts()) {
 			region.current?.focus()
 		}
 	}
-	const undo = (field: FieldRow): ToastAction => ({
+	const undoActionOf = (field: FieldRow): ToastAction => ({
 		label: __('Undo', 'alphone-fields'),
 		onAct: () => {
-			setPending((now) => (now?.id === field.id ? null : now))
-			void restore(field).then((back) => restored(field.id, back))
+			setActiveArchive((currentArchive) => (currentArchive?.id === field.id ? null : currentArchive))
+			void restore(field).then((isRestored) => moveFocusAfterRestore(field.id, isRestored))
 		},
 	})
 	const archive = (field: FieldRow) => {
-		const from = document.activeElement
-		setPending({ id: field.id, reading: false, from })
-		void archiveField({ id: field.id }).then((result) => {
-			if (result.error) {
-				setPending(null)
-				toaster.show(writeFailure(__('Could not archive the field.', 'alphone-fields'), result.error))
-				whenFocusStayed(from, () => setFocus({ id: field.id }))
+		const focusedElement = document.activeElement
+		setActiveArchive({ id: field.id, isReadRunning: false, focusedElement })
+		void archiveField({ id: field.id }).then((archiveResult) => {
+			if (archiveResult.error) {
+				setActiveArchive(null)
+				toaster.show(writeFailure(__('Could not archive the field.', 'alphone-fields'), archiveResult.error))
+				moveFocusIfStillAtStart(focusedElement, () => setTrashFocus({ id: field.id }))
 			} else {
-				archivedShown.current.add(field.id)
-				gone.current.add(field.id)
-				setPending({ id: field.id, reading: true, from })
-				toaster.show(sprintf(__('"%(label)s" archived.', 'alphone-fields'), { label: field.label }), undo(field))
+				shownArchivedFieldIdsRef.current.add(field.id)
+				archivedFieldIdsRef.current.add(field.id)
+				setActiveArchive({ id: field.id, isReadRunning: true, focusedElement })
+				toaster.show(sprintf(__('"%(label)s" archived.', 'alphone-fields'), { label: field.label }), undoActionOf(field))
 			}
 			onChanged()
 		})
 	}
-	return { locked: pending !== null, focus, archive }
+	return { isLocked: activeArchive !== null, focus: trashFocus, archive }
 }
 
 /**
@@ -372,7 +372,7 @@ function FieldTable({
 	rows: readonly FieldRow[]
 	bodyRef: RefObject<HTMLTableSectionElement | null>
 	onMove: (index: number, offset: number) => void
-	archiveState: Archiving
+	archiveState: ArchiveState
 	onLeave: (leftFocus: FocusMark) => void
 }) {
 	return (
@@ -392,7 +392,7 @@ function FieldTable({
 						field={field}
 						index={index}
 						fieldCount={rows.length}
-						isArchiveLocked={archiveState.locked}
+						isArchiveLocked={archiveState.isLocked}
 						trashFocus={archiveState.focus?.id === field.id ? archiveState.focus : undefined}
 						onArchive={() => archiveState.archive(field)}
 						onMove={(offset) => onMove(index, offset)}
@@ -443,9 +443,9 @@ function useKeepListFocus(
  * @param bodyRef - The table body the rows render in, empty while no row is left.
  */
 function keepFocusInView(bodyRef: RefObject<HTMLTableSectionElement | null>) {
-	const focusedElement = document.activeElement as Element
-	if (bodyRef.current?.contains(focusedElement)) {
-		focusedElement.scrollIntoView({ block: 'nearest' })
+	const activeElement = document.activeElement as Element
+	if (bodyRef.current?.contains(activeElement)) {
+		activeElement.scrollIntoView({ block: 'nearest' })
 	}
 }
 
@@ -663,7 +663,7 @@ function AddFieldForm({ knownNames, onAnswered }: { knownNames: KnownNames; onAn
 	const [kind, setKind] = useState<FieldKind>('TEXT')
 	const [subFields, setSubFields] = useState<DraftSubField[]>([])
 	const [rejectedNames, setRejectedNames] = useState<readonly string[]>([])
-	const kinds = kindItems()
+	const kindOptions = kindItems()
 	const [{ fetching: isDefining }, runDefine] = useGraphMutation(defineFieldMutation)
 	const rejectedLabel = useRejectedField(label)
 	const { ref: labelFieldRef, validity: labelValidity } = rejectedLabel
@@ -722,8 +722,8 @@ function AddFieldForm({ knownNames, onAnswered }: { knownNames: KnownNames; onAn
 				</div>
 				<SelectControl
 					label={__('Kind', 'alphone-fields')}
-					items={kinds}
-					value={kinds.find((option) => option.value === kind)}
+					items={kindOptions}
+					value={kindOptions.find((option) => option.value === kind)}
 					onValueChange={(item) => setKind(kindOf(item).value)}
 				/>
 			</div>
@@ -747,7 +747,7 @@ function SubFieldRows({
 	rows: DraftSubField[]
 	onChange: (rows: DraftSubField[]) => void
 }) {
-	const kinds = subKindItems()
+	const subKindOptions = subKindItems()
 
 	return (
 		<Stack direction="column" gap="sm">
@@ -767,8 +767,8 @@ function SubFieldRows({
 						/>
 						<SelectControl
 							label={__('Kind', 'alphone-fields')}
-							items={kinds}
-							value={kinds.find((option) => option.value === row.kind)}
+							items={subKindOptions}
+							value={subKindOptions.find((option) => option.value === row.kind)}
 							onValueChange={(item) => update({ ...row, kind: kindOf(item).value })}
 						/>
 					</div>

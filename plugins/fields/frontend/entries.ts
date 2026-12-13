@@ -35,11 +35,11 @@ const BODY_KINDS = new Set(['TEXT', 'LONGTEXT'])
 
 /**
  * Returns the entries a repeater's stored value holds, each under its id.
- * @param stored - The value the graph answered, absent when none are stored.
+ * @param storedValue - The value the graph answered, absent when none are stored.
  * @returns The entries, in the order answered.
  */
-export function entriesOf(stored: unknown): StoredEntry[] {
-	return ((stored ?? []) as Record<string, unknown>[]).map((cells) => ({ id: String(cells[ENTRY_ID_KEY]), cells }))
+export function entriesOf(storedValue: unknown): StoredEntry[] {
+	return ((storedValue ?? []) as Record<string, unknown>[]).map((cells) => ({ id: String(cells[ENTRY_ID_KEY]), cells }))
 }
 
 /**
