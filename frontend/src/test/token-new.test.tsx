@@ -248,6 +248,20 @@ test('says to choose an area once Create token is pressed with no area ticked, a
 	expect(createRequest.variables).toBeNull()
 })
 
+test('draws the words about a missing area as it draws the words under an empty Name', async () => {
+	serveTokenCreate()
+	renderAt('/users/tokens/new')
+
+	const createButton = await screen.findByRole('button', { name: 'Create token' })
+	await userEvent.click(createButton)
+	const missingNameClasses = [...(await screen.findByText('A token needs a name.')).classList]
+
+	await userEvent.type(screen.getByLabelText('Name (Required)'), 'automation')
+	await userEvent.click(createButton)
+
+	expect(await screen.findByText(missingAreaMessage)).toHaveClass(...missingNameClasses)
+})
+
 test('moves the focus to the first area box when Create token is pressed with no area ticked', async () => {
 	serveTokenCreate()
 	renderAt('/users/tokens/new')

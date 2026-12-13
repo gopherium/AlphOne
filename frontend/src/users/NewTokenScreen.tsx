@@ -10,6 +10,7 @@ import {
 	RequiredField,
 	Stack,
 	Text,
+	ValidityIndicator,
 	__,
 	graphExtensions,
 	rejectionMessage,
@@ -202,9 +203,15 @@ export function NewTokenScreen() {
 				<Fieldset.Root>
 					<Fieldset.Legend>{__('Areas', 'alphone')}</Fieldset.Legend>
 					{isMissingAreaMessageShown ? (
-						<Fieldset.Description>
-							{__('Choose at least one area the token reaches.', 'alphone')}
-						</Fieldset.Description>
+						<Fieldset.Description
+							render={({ id }) => (
+								<ValidityIndicator
+									id={id}
+									type="invalid"
+									message={__('Choose at least one area the token reaches.', 'alphone')}
+								/>
+							)}
+						/>
 					) : null}
 					{areas.map((area, index) => (
 						<Stack key={area.value} direction="row" gap="sm">
