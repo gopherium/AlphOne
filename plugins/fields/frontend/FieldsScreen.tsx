@@ -679,6 +679,15 @@ function AddFieldForm({ knownNames, onAnswered }: { knownNames: KnownNames; onAn
 	const rejectedLabel = useRejectedField(label)
 	const { ref: labelFieldRef, validity: labelValidity } = rejectedLabel
 	const isRepeater = kind === 'REPEATER'
+	const showDefineFailure = (defineError: GraphFailure, name: string) => {
+		const reason = reasonOf(defineError)
+		if (RACE_REASONS.has(reason)) {
+			setRejectedNames((names) => [...names, name])
+		}
+		if (!aboutFormLabel(reason, isRepeater) || !rejectedLabel.reject(rejectionMessage(defineError), label)) {
+			toaster.show(writeFailure(__('Could not add the field.', 'alphone-fields'), defineError))
+		}
+	}
 	const addField = async () => {
 		const isLabelTaken = isLabelOfLiveField(label, knownNames.live)
 		setIsLabelTakenNoticeShown(isLabelTaken)
@@ -697,13 +706,7 @@ function AddFieldForm({ knownNames, onAnswered }: { knownNames: KnownNames; onAn
 			toaster.show(__('Field added.', 'alphone-fields'))
 			return
 		}
-		const reason = reasonOf(defineResult.error)
-		if (RACE_REASONS.has(reason)) {
-			setRejectedNames((names) => [...names, name])
-		}
-		if (!aboutFormLabel(reason, isRepeater) || !rejectedLabel.reject(rejectionMessage(defineResult.error), label)) {
-			toaster.show(writeFailure(__('Could not add the field.', 'alphone-fields'), defineResult.error))
-		}
+		showDefineFailure(defineResult.error, name)
 	}
 
 	return (
