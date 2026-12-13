@@ -8,20 +8,20 @@ test('an empty state sits centered in the canvas', async ({ page }) => {
 
 	const geometry = await page.evaluate(() => {
 		const canvas = document.querySelector('.godmin-layout__canvas')
-		const empty = document.querySelector('.godmin-empty')
-		if (canvas === null || empty === null) {
+		const emptyState = document.querySelector('.godmin-empty')
+		if (canvas === null || emptyState === null) {
 			throw new Error('the screen rendered no canvas or no empty state')
 		}
-		const style = getComputedStyle(canvas)
-		const box = canvas.getBoundingClientRect()
-		const contentLeft = box.left + parseFloat(style.paddingLeft)
-		const contentRight = box.right - parseFloat(style.paddingRight)
-		const emptyBox = empty.getBoundingClientRect()
+		const canvasStyle = getComputedStyle(canvas)
+		const canvasBox = canvas.getBoundingClientRect()
+		const contentLeft = canvasBox.left + parseFloat(canvasStyle.paddingLeft)
+		const contentRight = canvasBox.right - parseFloat(canvasStyle.paddingRight)
+		const emptyStateBox = emptyState.getBoundingClientRect()
 		return {
 			canvasCenter: (contentLeft + contentRight) / 2,
-			emptyCenter: emptyBox.left + emptyBox.width / 2,
+			emptyStateCenter: emptyStateBox.left + emptyStateBox.width / 2,
 		}
 	})
 
-	expect(geometry.emptyCenter).toBeCloseTo(geometry.canvasCenter, 0)
+	expect(geometry.emptyStateCenter).toBeCloseTo(geometry.canvasCenter, 0)
 })
