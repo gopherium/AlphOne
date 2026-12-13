@@ -49,26 +49,28 @@ func idsOf(plugins []sdk.Plugin) []string {
 func TestRegisterPassesEachManifestIDToForID(t *testing.T) {
 	t.Parallel()
 
-	want := map[string]string{"left": "left dependencies", "right": "right dependencies"}
-	received := make(map[string]string)
-	var list []pluginkit.Registration[sdk.Deps, sdk.Plugin]
-	for id := range want {
-		list = append(list, pluginkit.Registration[sdk.Deps, sdk.Plugin]{
+	expectedURLsByID := map[string]string{"left": "left dependencies", "right": "right dependencies"}
+	receivedURLsByID := make(map[string]string)
+	var registrations []pluginkit.Registration[sdk.Deps, sdk.Plugin]
+	for id := range expectedURLsByID {
+		registrations = append(registrations, pluginkit.Registration[sdk.Deps, sdk.Plugin]{
 			ID: id,
 			Register: func(deps sdk.Deps) (sdk.Plugin, error) {
-				received[id] = deps.PublicURL
+				receivedURLsByID[id] = deps.PublicURL
 				return nil, nil
 			},
 		})
 	}
 
-	_, err := graphroot.Register(list, func(id string) sdk.Deps { return sdk.Deps{PublicURL: want[id]} })
+	_, err := graphroot.Register(registrations, func(id string) sdk.Deps {
+		return sdk.Deps{PublicURL: expectedURLsByID[id]}
+	})
 
 	if err != nil {
 		t.Fatalf("Register() error = %v, want nil", err)
 	}
-	if !maps.Equal(received, want) {
-		t.Errorf("Register() handed out %v, want %v", received, want)
+	if !maps.Equal(receivedURLsByID, expectedURLsByID) {
+		t.Errorf("Register() handed out %v, want %v", receivedURLsByID, expectedURLsByID)
 	}
 }
 
