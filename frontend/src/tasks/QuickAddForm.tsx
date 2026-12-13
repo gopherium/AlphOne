@@ -19,6 +19,17 @@ import { createTaskMutation, taskListReads } from './operations'
 import { PrioritySelect } from './PrioritySelect'
 
 /**
+ * Returns what a field holds once an add lands: its empty value while it holds what was sent, else the newer value.
+ * @param currentValue - The value the field holds when the add lands.
+ * @param sentValue - The value the add sent.
+ * @param emptyValue - The value the field starts the next task from.
+ * @returns The value the field holds next.
+ */
+function valueAfterAdd<T>(currentValue: T, sentValue: T, emptyValue: T): T {
+	return currentValue === sentValue ? emptyValue : currentValue
+}
+
+/**
  * Renders the form adding a task, its fields on one row and Add task under it, from the shown day at normal priority.
  * @returns The quick add form.
  */
@@ -55,10 +66,10 @@ export function QuickAddForm({
 	const addTask = async () => {
 		const addTaskResult = await runAddTask({ input: { title, dueOn, ...timeInput(dueTime), priority, contactId } })
 		if (addTaskResult.data) {
-			setTitle((typedTitle) => (typedTitle === title ? '' : typedTitle))
-			setDueOnChoice((pickedDueOnChoice) => (pickedDueOnChoice?.dueOn === dueOn ? null : pickedDueOnChoice))
-			setDueTime((typedTime) => (typedTime === dueTime ? '' : typedTime))
-			setPriority((pickedPriority) => (pickedPriority === priority ? 0 : pickedPriority))
+			setTitle((typedTitle) => valueAfterAdd(typedTitle, title, ''))
+			setDueOnChoice((pickedDueOnChoice) => valueAfterAdd(pickedDueOnChoice, dueOnChoice, null))
+			setDueTime((typedTime) => valueAfterAdd(typedTime, dueTime, ''))
+			setPriority((pickedPriority) => valueAfterAdd(pickedPriority, priority, 0))
 			if (viewDay === undefined || dueOn === shownDayRef.current) {
 				toaster.show(__('Task added.', 'alphone'))
 			} else {

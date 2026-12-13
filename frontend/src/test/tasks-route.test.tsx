@@ -572,6 +572,22 @@ test('keeps a due date, a time and a priority picked while a quick add runs once
 	expect(screen.getByLabelText('Priority')).toHaveTextContent('High')
 })
 
+test('forgets a due date picked on another day once a task is added', async () => {
+	renderAt('/tasks')
+	await screen.findByText('Call the supplier')
+	await pickDueDate(localDate(3))
+	await userEvent.click(screen.getByRole('link', { name: 'Next day' }))
+	await waitFor(() => expect(screen.getByLabelText('Due date')).toHaveValue(tomorrow))
+
+	await userEvent.type(screen.getByRole('textbox', { name: 'Task title' }), 'Order more boxes')
+	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
+	await waitFor(() => expect(createdTaskInputs).toEqual([expect.objectContaining({ dueOn: tomorrow })]))
+	await waitFor(() => expect(screen.getByRole('textbox', { name: 'Task title' })).toHaveValue(''))
+	await userEvent.click(screen.getByRole('link', { name: 'Previous day' }))
+
+	await waitFor(() => expect(screen.getByLabelText('Due date')).toHaveValue(today))
+})
+
 test('moves the quick add due date along with the day shown and keeps a typed title', async () => {
 	renderAt('/tasks')
 	await screen.findByText('Call the supplier')
