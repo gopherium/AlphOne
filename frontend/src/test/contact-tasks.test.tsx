@@ -172,9 +172,9 @@ test('keeps the page chrome while the contact is on its way', async () => {
 test('lists the open tasks of a contact with their due dates', async () => {
 	renderAt(`/contacts/${contactID}`)
 
-	const list = await screen.findByRole('list', { name: 'Contact tasks' })
-	expect(within(list).getByText('Call her back')).toBeInTheDocument()
-	expect(within(list).getByText(dueLabel(tomorrow))).toBeInTheDocument()
+	const contactTasksList = await screen.findByRole('list', { name: 'Contact tasks' })
+	expect(within(contactTasksList).getByText('Call her back')).toBeInTheDocument()
+	expect(within(contactTasksList).getByText(dueLabel(tomorrow))).toBeInTheDocument()
 	expect(contactFilters).toContain(contactID)
 })
 
@@ -232,8 +232,8 @@ test('keeps the contact tasks in the order the server lists them, each row with 
 
 	renderAt(`/contacts/${contactID}`)
 
-	const list = await screen.findByRole('list', { name: 'Contact tasks' })
-	const rows = within(list).getAllByRole('listitem')
+	const contactTasksList = await screen.findByRole('list', { name: 'Contact tasks' })
+	const rows = within(contactTasksList).getAllByRole('listitem')
 	const titles = rows.map((row) => row.getAttribute('aria-label'))
 	expect(titles).toEqual(['Book the visit', 'Send the quote', 'Call her back'])
 	expect(rows.map((row) => row.querySelector('.alphone-tasks__time')?.textContent)).toEqual(['09:00', '11:00', ''])
@@ -242,10 +242,10 @@ test('keeps the contact tasks in the order the server lists them, each row with 
 test('leaves the contact name off the tasks on their own contact page', async () => {
 	renderAt(`/contacts/${contactID}`)
 
-	const list = await screen.findByRole('list', { name: 'Contact tasks' })
-	expect(within(list).getByRole('link', { name: 'Call her back' })).toBeInTheDocument()
-	expect(within(list).queryByRole('link', { name: 'Maria Perez' })).not.toBeInTheDocument()
-	expect(within(list).getAllByRole('link')).toHaveLength(2)
+	const contactTasksList = await screen.findByRole('list', { name: 'Contact tasks' })
+	expect(within(contactTasksList).getByRole('link', { name: 'Call her back' })).toBeInTheDocument()
+	expect(within(contactTasksList).queryByRole('link', { name: 'Maria Perez' })).not.toBeInTheDocument()
+	expect(within(contactTasksList).getAllByRole('link')).toHaveLength(2)
 })
 
 test('opens a task from the contact page', async () => {
@@ -624,12 +624,12 @@ test('shows a high task added after loading more at the top of the contact tasks
 	)
 	server.use(
 		graphql.query('ContactDetail', ({ variables }) => {
-			const listed = tasks.toSorted(serverOrder)
-			const start = variables.after ? listed.findIndex((row) => row.id === variables.after) + 1 : 0
-			const end = start + Number(variables.first)
-			const shown = listed.slice(start, end)
-			const endCursor = end < listed.length ? (shown.at(-1)?.id ?? null) : null
-			return HttpResponse.json({ data: { contact: contactDetail(String(variables.id), shown, endCursor) } })
+			const sortedRows = tasks.toSorted(serverOrder)
+			const pageStart = variables.after ? sortedRows.findIndex((row) => row.id === variables.after) + 1 : 0
+			const pageEnd = pageStart + Number(variables.first)
+			const pageRows = sortedRows.slice(pageStart, pageEnd)
+			const endCursor = pageEnd < sortedRows.length ? (pageRows.at(-1)?.id ?? null) : null
+			return HttpResponse.json({ data: { contact: contactDetail(String(variables.id), pageRows, endCursor) } })
 		}),
 	)
 	renderAt(`/contacts/${contactID}`)
@@ -642,9 +642,9 @@ test('shows a high task added after loading more at the top of the contact tasks
 	await userEvent.click(await screen.findByRole('option', { name: 'High' }))
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 
-	const listed = screen.getByRole('list', { name: 'Contact tasks' })
-	await waitFor(() => expect(within(listed).getAllByRole('listitem')).toHaveLength(12))
-	expect(within(listed).getAllByRole('listitem')[0]).toHaveAttribute('aria-label', 'Approve the pricing')
+	const contactTasksList = screen.getByRole('list', { name: 'Contact tasks' })
+	await waitFor(() => expect(within(contactTasksList).getAllByRole('listitem')).toHaveLength(12))
+	expect(within(contactTasksList).getAllByRole('listitem')[0]).toHaveAttribute('aria-label', 'Approve the pricing')
 })
 
 test('reports when the contact detail cannot be loaded', async () => {

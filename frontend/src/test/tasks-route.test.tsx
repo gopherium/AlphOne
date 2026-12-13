@@ -12,7 +12,6 @@ import { configureAppErrorText } from '../i18n/errors'
 import { gate } from './gate'
 import { busyClasses, buttonClasses, buttonLinkClasses, compactClasses, liveStream, renderAt } from './render'
 import {
-	addedID,
 	addedToast,
 	callID,
 	contactID,
@@ -22,9 +21,10 @@ import {
 	linkedContact,
 	localDate,
 	movedToast,
+	newTaskID,
 	oldID,
-	pickDue,
-	pickHigh,
+	pickDueDate,
+	pickHighPriority,
 	quoteID,
 	refileID,
 	taskNode,
@@ -51,7 +51,15 @@ const tooltipWait = { timeout: 3000 }
 
 let tasks: TaskRow[] = []
 let overdueTasks: TaskRow[] = []
-const { createdTaskInputs, listedDates, overdueBefore, serveDay, servePerDay, serveRanked, taskChanges } = taskServer(
+const {
+	createdTaskInputs,
+	dueBeforeDates,
+	listedDates,
+	serveDay,
+	servePerDay,
+	serveRankedPages,
+	taskChanges,
+} = taskServer(
 	() => tasks,
 	() => overdueTasks,
 )
@@ -151,9 +159,9 @@ test('navigates to the tasks screen from the main menu', async () => {
 test('keeps done tasks out of the open list until the group is opened', async () => {
 	renderAt('/tasks')
 	await screen.findByText('Call the supplier')
-	const openList = screen.getByRole('list', { name: 'Open tasks' })
+	const openTasksList = screen.getByRole('list', { name: 'Open tasks' })
 
-	expect(within(openList).queryByText('Book the courier')).not.toBeInTheDocument()
+	expect(within(openTasksList).queryByText('Book the courier')).not.toBeInTheDocument()
 
 	await userEvent.click(screen.getByRole('button', { name: 'Done (1)' }))
 
@@ -170,8 +178,8 @@ test('completes a task and moves it into the done group', async () => {
 	await waitFor(() =>
 		expect(screen.getByRole('button', { name: 'Done (2)' })).toBeInTheDocument(),
 	)
-	const openList = screen.getByRole('list', { name: 'Open tasks' })
-	expect(within(openList).queryByText('Call the supplier')).not.toBeInTheDocument()
+	const openTasksList = screen.getByRole('list', { name: 'Open tasks' })
+	expect(within(openTasksList).queryByText('Call the supplier')).not.toBeInTheDocument()
 	expect(screen.getByText('Task completed.')).toBeInTheDocument()
 })
 
@@ -187,8 +195,8 @@ test('undoes a completion from its toast', async () => {
 	await waitFor(() => expect(taskChanges).toHaveLength(2))
 	expect(taskChanges[1]).toEqual({ id: callID, body: { status: 'open', due_on: undefined } })
 	await waitFor(() => {
-		const openList = screen.getByRole('list', { name: 'Open tasks' })
-		expect(within(openList).getByText('Call the supplier')).toBeInTheDocument()
+		const openTasksList = screen.getByRole('list', { name: 'Open tasks' })
+		expect(within(openTasksList).getByText('Call the supplier')).toBeInTheDocument()
 	})
 })
 
@@ -201,8 +209,8 @@ test('reopens a done task', async () => {
 	await userEvent.click(within(row).getByRole('checkbox', { name: 'Reopen' }))
 
 	await waitFor(() => {
-		const openList = screen.getByRole('list', { name: 'Open tasks' })
-		expect(within(openList).getByText('Book the courier')).toBeInTheDocument()
+		const openTasksList = screen.getByRole('list', { name: 'Open tasks' })
+		expect(within(openTasksList).getByText('Book the courier')).toBeInTheDocument()
 	})
 	expect(screen.getByText('Task reopened.')).toBeInTheDocument()
 })
@@ -284,9 +292,9 @@ test('opens the linked contact from its name after the task title', async () => 
 	renderAt('/tasks')
 	const row = await screen.findByRole('listitem', { name: 'Call the supplier' })
 
-	const open = within(row).getByRole('link', { name: 'Maria Perez' })
-	expect(open).toHaveAttribute('href', `/contacts/${contactID}`)
-	await userEvent.click(open)
+	const contactLink = within(row).getByRole('link', { name: 'Maria Perez' })
+	expect(contactLink).toHaveAttribute('href', `/contacts/${contactID}`)
+	await userEvent.click(contactLink)
 
 	expect(await screen.findByRole('heading', { level: 2, name: 'Maria Perez' })).toBeInTheDocument()
 })
@@ -296,36 +304,38 @@ test('shows the contact name only on a task linked to a contact', async () => {
 
 	renderAt('/tasks')
 
-	const linked = await screen.findByRole('listitem', { name: 'Call the supplier' })
-	expect(within(linked).getByRole('link', { name: 'Maria Perez' })).toBeInTheDocument()
-	const unlinked = screen.getByRole('listitem', { name: 'Send the quote' })
-	expect(within(unlinked).getAllByRole('link')).toHaveLength(1)
-	expect(within(unlinked).getByRole('link', { name: 'Send the quote' })).toBeInTheDocument()
+	const rowWithContact = await screen.findByRole('listitem', { name: 'Call the supplier' })
+	expect(within(rowWithContact).getByRole('link', { name: 'Maria Perez' })).toBeInTheDocument()
+	const rowWithoutContact = screen.getByRole('listitem', { name: 'Send the quote' })
+	expect(within(rowWithoutContact).getAllByRole('link')).toHaveLength(1)
+	expect(within(rowWithoutContact).getByRole('link', { name: 'Send the quote' })).toBeInTheDocument()
 })
 
 test('sets the contact name right after the task title, as a small quiet button with the person icon', async () => {
-	const small = buttonClasses('solid', 'small').filter((token) => !buttonClasses('solid').includes(token))
-	const quiet = buttonClasses('minimal', 'small').filter((token) => !buttonClasses('solid', 'small').includes(token))
+	const smallSizeClasses = buttonClasses('solid', 'small').filter((token) => !buttonClasses('solid').includes(token))
+	const minimalVariantClasses = buttonClasses('minimal', 'small').filter(
+		(token) => !buttonClasses('solid', 'small').includes(token),
+	)
 	tasks = [{ ...taskRow(callID, 'Call the supplier'), contact: linkedContact }]
 
 	renderAt('/tasks')
 
 	const row = await screen.findByRole('listitem', { name: 'Call the supplier' })
-	const title = within(row).getByRole('link', { name: 'Call the supplier' })
-	const open = within(row).getByRole('link', { name: 'Maria Perez' })
-	const cell = row.querySelector('.alphone-tasks__title')
-	expect(cell).toContainElement(title)
-	expect(cell).toContainElement(open)
-	expect(title).toHaveClass('alphone-tasks__title-link')
-	expect(title).not.toContainElement(open)
-	expect(title.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-	expect(small.length).toBeGreaterThan(0)
-	expect(quiet.length).toBeGreaterThan(0)
-	expect([...open.classList]).toEqual(expect.arrayContaining([...small, ...quiet]))
-	expect(open).toHaveClass('alphone-tasks__open-contact')
-	expect(open.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
-	expect(open.querySelector('svg')).toHaveClass('alphone-tasks__contact-icon')
-	expect(open.querySelector('svg')?.compareDocumentPosition(within(open).getByText('Maria Perez'))).toBe(
+	const titleLink = within(row).getByRole('link', { name: 'Call the supplier' })
+	const contactLink = within(row).getByRole('link', { name: 'Maria Perez' })
+	const titleCell = row.querySelector('.alphone-tasks__title')
+	expect(titleCell).toContainElement(titleLink)
+	expect(titleCell).toContainElement(contactLink)
+	expect(titleLink).toHaveClass('alphone-tasks__title-link')
+	expect(titleLink).not.toContainElement(contactLink)
+	expect(titleLink.compareDocumentPosition(contactLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+	expect(smallSizeClasses.length).toBeGreaterThan(0)
+	expect(minimalVariantClasses.length).toBeGreaterThan(0)
+	expect([...contactLink.classList]).toEqual(expect.arrayContaining([...smallSizeClasses, ...minimalVariantClasses]))
+	expect(contactLink).toHaveClass('alphone-tasks__open-contact')
+	expect(contactLink.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+	expect(contactLink.querySelector('svg')).toHaveClass('alphone-tasks__contact-icon')
+	expect(contactLink.querySelector('svg')?.compareDocumentPosition(within(contactLink).getByText('Maria Perez'))).toBe(
 		Node.DOCUMENT_POSITION_FOLLOWING,
 	)
 })
@@ -336,8 +346,8 @@ test('writes the contact name in a part that keeps a long name on one line', asy
 	renderAt('/tasks')
 
 	const row = await screen.findByRole('listitem', { name: 'Call the supplier' })
-	const open = within(row).getByRole('link', { name: 'Maria Perez' })
-	expect(within(open).getByText('Maria Perez')).toHaveClass('alphone-tasks__contact-name')
+	const contactLink = within(row).getByRole('link', { name: 'Maria Perez' })
+	expect(within(contactLink).getByText('Maria Perez')).toHaveClass('alphone-tasks__contact-name')
 })
 
 test('shows the contact name on overdue work linked to a contact', async () => {
@@ -403,8 +413,8 @@ test('adds a task on the chosen day at the chosen priority', async () => {
 	await screen.findByText('Call the supplier')
 
 	await userEvent.type(screen.getByRole('textbox', { name: 'Task title' }), 'Order more boxes')
-	await pickDue(today)
-	await pickHigh()
+	await pickDueDate(today)
+	await pickHighPriority()
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 
 	await waitFor(() => expect(createdTaskInputs).toHaveLength(1))
@@ -423,13 +433,13 @@ test('names the day a task was added for, keeps it out of the day shown and open
 	await screen.findByText('Call the supplier')
 
 	await userEvent.type(screen.getByRole('textbox', { name: 'Task title' }), 'Order more boxes')
-	await pickDue(tomorrow)
+	await pickDueDate(tomorrow)
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 
 	expect(await screen.findByText(addedToast(tomorrow))).toBeInTheDocument()
 	expect(screen.queryByText('Task added.')).not.toBeInTheDocument()
-	const openList = screen.getByRole('list', { name: 'Open tasks' })
-	expect(within(openList).queryByText('Order more boxes')).not.toBeInTheDocument()
+	const openTasksList = screen.getByRole('list', { name: 'Open tasks' })
+	expect(within(openTasksList).queryByText('Order more boxes')).not.toBeInTheDocument()
 
 	await userEvent.click(screen.getByRole('button', { name: 'View' }))
 
@@ -455,7 +465,7 @@ test('confirms an add that lands after the screen was left', async () => {
 		graphql.mutation('CreateTask', async ({ variables }) => {
 			await addAnswerGate.held
 			const input = variables.input as { title: string; dueOn: string }
-			const row = { ...taskRow(addedID, input.title), due_on: input.dueOn }
+			const row = { ...taskRow(newTaskID, input.title), due_on: input.dueOn }
 			return HttpResponse.json({
 				data: { createTask: { __typename: 'CreateTaskPayload', task: taskNode(row), replay: false } },
 			})
@@ -480,7 +490,7 @@ test('names the day of an add that lands after the day shown changed', async () 
 		graphql.mutation('CreateTask', async ({ variables }) => {
 			await addAnswerGate.held
 			const input = variables.input as { title: string; dueOn: string }
-			const row = { ...taskRow(addedID, input.title), due_on: input.dueOn }
+			const row = { ...taskRow(newTaskID, input.title), due_on: input.dueOn }
 			return HttpResponse.json({
 				data: { createTask: { __typename: 'CreateTaskPayload', task: taskNode(row), replay: false } },
 			})
@@ -505,8 +515,8 @@ test('starts the next task on the day shown at normal priority after an add', as
 	await screen.findByText('Call the supplier')
 
 	await userEvent.type(screen.getByRole('textbox', { name: 'Task title' }), 'Order more boxes')
-	await pickDue(localDate(3))
-	await pickHigh()
+	await pickDueDate(localDate(3))
+	await pickHighPriority()
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 
 	await waitFor(() => expect(createdTaskInputs).toHaveLength(1))
@@ -541,7 +551,7 @@ test('moves the quick add due date along with the day shown and keeps a typed ti
 	renderAt('/tasks')
 	await screen.findByText('Call the supplier')
 	await userEvent.type(screen.getByRole('textbox', { name: 'Task title' }), 'Order more boxes')
-	await pickDue(localDate(3))
+	await pickDueDate(localDate(3))
 
 	await userEvent.click(screen.getByRole('link', { name: 'Next day' }))
 
@@ -671,24 +681,24 @@ function routineTasks(count: number) {
 
 test('shows a high task added after loading more at the top of the day', async () => {
 	tasks = routineTasks(51)
-	serveRanked()
+	serveRankedPages()
 	renderAt('/tasks')
 	await screen.findByText('Routine task 1')
 	await userEvent.click(screen.getByRole('button', { name: 'Load more' }))
 	await screen.findByText('Routine task 51')
 
 	await userEvent.type(screen.getByRole('textbox', { name: 'Task title' }), 'Approve the pricing')
-	await pickHigh()
+	await pickHighPriority()
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
 
-	const openList = screen.getByRole('list', { name: 'Open tasks' })
-	await waitFor(() => expect(within(openList).getAllByRole('listitem')).toHaveLength(52))
-	expect(within(openList).getAllByRole('listitem')[0]).toHaveAttribute('aria-label', 'Approve the pricing')
+	const openTasksList = screen.getByRole('list', { name: 'Open tasks' })
+	await waitFor(() => expect(within(openTasksList).getAllByRole('listitem')).toHaveLength(52))
+	expect(within(openTasksList).getAllByRole('listitem')[0]).toHaveAttribute('aria-label', 'Approve the pricing')
 })
 
 test('shows open work even when finished tasks fill the first page, counting them in the format locale', async () => {
 	rememberFormatLocale('es-ES-u-nu-deva')
-	const finished = [
+	const doneTasks = [
 		taskRow(doneID, 'Book the courier', 'done'),
 		taskRow(oldID, 'File the customs form', 'done'),
 	]
@@ -698,7 +708,7 @@ test('shows open work even when finished tasks fill the first page, counting the
 				data: {
 					tasks: variables.status === 'open'
 						? taskPage([taskRow(callID, 'Reply to the imported enquiry')])
-						: taskPage(finished),
+						: taskPage(doneTasks),
 				},
 			}),
 		),
@@ -752,12 +762,12 @@ test('loads more done tasks through their own cursor', async () => {
 })
 
 test('shows a task created elsewhere when the live stream announces it', async () => {
-	const live = liveStream()
+	const eventAnnouncer = liveStream()
 	renderAt('/tasks')
 	await screen.findByText('Call the supplier')
 
-	tasks = [...tasks, taskRow(addedID, 'Created by an automation')]
-	await live.announce('task.created')
+	tasks = [...tasks, taskRow(newTaskID, 'Created by an automation')]
+	await eventAnnouncer.announce('task.created')
 
 	expect(await screen.findByText('Created by an automation')).toBeInTheDocument()
 })
@@ -1030,7 +1040,7 @@ test('shows overdue work above the day, with its original due date', async () =>
 
 	const row = await screen.findByRole('listitem', { name: 'Chase the invoice' })
 	expect(within(row).getByText(dueLabel(yesterday))).toBeInTheDocument()
-	expect(overdueBefore).toContain(today)
+	expect(dueBeforeDates).toContain(today)
 })
 
 test('sets the overdue heading a size above the field labels', async () => {
@@ -1050,7 +1060,7 @@ test('keeps overdue work out of other days', async () => {
 
 	await screen.findByText('Call the supplier')
 	expect(screen.queryByText('Chase the invoice')).not.toBeInTheDocument()
-	expect(overdueBefore).toHaveLength(0)
+	expect(dueBeforeDates).toHaveLength(0)
 })
 
 test('says nothing about overdue work when there is none', async () => {

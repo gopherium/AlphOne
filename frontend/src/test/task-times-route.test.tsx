@@ -27,7 +27,7 @@ import type { TaskRow } from './tasksScreen'
 
 let tasks: TaskRow[] = []
 let overdueTasks: TaskRow[] = []
-const { createdTaskInputs, serveDay, servePerDay, serveRanked, taskChanges } = taskServer(
+const { createdTaskInputs, serveDay, servePerDay, serveRankedPages, taskChanges } = taskServer(
 	() => tasks,
 	() => overdueTasks,
 )
@@ -74,9 +74,9 @@ test('holds the time and the title in one lead group after the check, on timed a
 
 	renderAt('/tasks')
 
-	const list = await screen.findByRole('list', { name: 'Open tasks' })
-	await within(list).findByRole('listitem', { name: 'Send the quote' })
-	for (const row of within(list).getAllByRole('listitem')) {
+	const openTasksList = await screen.findByRole('list', { name: 'Open tasks' })
+	await within(openTasksList).findByRole('listitem', { name: 'Send the quote' })
+	for (const row of within(openTasksList).getAllByRole('listitem')) {
 		const check = row.querySelector('.alphone-tasks__check')
 		const lead = row.querySelector('.alphone-tasks__time')?.parentElement
 		expect(lead).toHaveClass('alphone-tasks__lead')
@@ -216,7 +216,7 @@ test('keeps the day in the order the server lists it, each row with its time', a
 		{ ...taskRow(oldID, 'Chase the invoice'), due_time: '09:00' },
 		{ ...taskRow(refileID, 'Refile the paperwork', 'open', 1), due_time: '09:00' },
 	]
-	serveRanked()
+	serveRankedPages()
 
 	renderAt('/tasks')
 

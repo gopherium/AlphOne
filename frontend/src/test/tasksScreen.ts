@@ -10,8 +10,8 @@ export const callID = '0198c000-0000-7000-8000-000000000101'
 export const quoteID = '0198c000-0000-7000-8000-000000000102'
 /** doneID is the id of the done task of the day. */
 export const doneID = '0198c000-0000-7000-8000-000000000103'
-/** addedID is the id the mocked server gives every task it creates. */
-export const addedID = '0198c000-0000-7000-8000-000000000104'
+/** newTaskID is the id the mocked server gives every task it creates. */
+export const newTaskID = '0198c000-0000-7000-8000-000000000104'
 /** oldID is the id of a task a test sets overdue or done. */
 export const oldID = '0198c000-0000-7000-8000-000000000105'
 /** refileID is the id of one more task a test adds to a list. */
@@ -115,7 +115,7 @@ interface TaskServerState {
 	tasks: () => TaskRow[]
 	overdueTasks: () => TaskRow[]
 	listedDates: string[]
-	overdueBefore: string[]
+	dueBeforeDates: string[]
 	taskChanges: { id: string; body: Record<string, unknown> }[]
 	createdTaskInputs: Record<string, unknown>[]
 }
@@ -135,7 +135,7 @@ function dayHandler(serverState: TaskServerState) {
 function overdueHandler(serverState: TaskServerState) {
 	return graphql.query('OverdueTasks', ({ variables }) => {
 		const dueBefore = String(variables.dueBefore)
-		serverState.overdueBefore.push(dueBefore)
+		serverState.dueBeforeDates.push(dueBefore)
 		return HttpResponse.json({
 			data: { tasks: taskPage(serverState.overdueTasks().filter((row) => row.due_on < dueBefore)) },
 		})
@@ -176,7 +176,7 @@ function createHandler(serverState: TaskServerState) {
 		const input = variables.input as { title: string; dueOn: string; dueTime?: string; priority?: number }
 		serverState.createdTaskInputs.push({ ...input })
 		const row = {
-			...taskRow(addedID, input.title, 'open', input.priority ?? 0),
+			...taskRow(newTaskID, input.title, 'open', input.priority ?? 0),
 			due_on: input.dueOn,
 			due_time: input.dueTime ?? null,
 		}
@@ -209,16 +209,16 @@ function serverOrder(first: TaskRow, second: TaskRow) {
 }
 
 /** Serves each day list a page at a time after the cursor it names, in the order the server lists it. */
-function rankedHandler(tasks: () => TaskRow[]) {
+function rankedPagesHandler(tasks: () => TaskRow[]) {
 	return graphql.query('DayTasks', ({ variables }) => {
-		const listed = tasks()
+		const sortedRows = tasks()
 			.filter((row) => row.status === String(variables.status))
 			.toSorted(serverOrder)
-		const start = variables.after ? listed.findIndex((row) => row.id === variables.after) + 1 : 0
-		const end = start + Number(variables.first)
-		const shown = listed.slice(start, end)
+		const pageStart = variables.after ? sortedRows.findIndex((row) => row.id === variables.after) + 1 : 0
+		const pageEnd = pageStart + Number(variables.first)
+		const pageRows = sortedRows.slice(pageStart, pageEnd)
 		return HttpResponse.json({
-			data: { tasks: taskPage(shown, end < listed.length ? (shown.at(-1)?.id ?? null) : null) },
+			data: { tasks: taskPage(pageRows, pageEnd < sortedRows.length ? (pageRows.at(-1)?.id ?? null) : null) },
 		})
 	})
 }
@@ -229,19 +229,19 @@ export function taskServer(tasks: () => TaskRow[], overdueTasks: () => TaskRow[]
 		tasks,
 		overdueTasks,
 		listedDates: [],
-		overdueBefore: [],
+		dueBeforeDates: [],
 		taskChanges: [],
 		createdTaskInputs: [],
 	}
 	return {
 		listedDates: serverState.listedDates,
-		overdueBefore: serverState.overdueBefore,
+		dueBeforeDates: serverState.dueBeforeDates,
 		taskChanges: serverState.taskChanges,
 		createdTaskInputs: serverState.createdTaskInputs,
 		serveDay: () => {
 			for (const requestLog of [
 				serverState.listedDates,
-				serverState.overdueBefore,
+				serverState.dueBeforeDates,
 				serverState.taskChanges,
 				serverState.createdTaskInputs,
 			]) {
@@ -255,12 +255,12 @@ export function taskServer(tasks: () => TaskRow[], overdueTasks: () => TaskRow[]
 			)
 		},
 		servePerDay: () => server.use(perDayHandler(tasks)),
-		serveRanked: () => server.use(rankedHandler(tasks)),
+		serveRankedPages: () => server.use(rankedPagesHandler(tasks)),
 	}
 }
 
 /** Picks a day in the quick add due date field. */
-export async function pickDue(dueDate: string) {
+export async function pickDueDate(dueDate: string) {
 	const dueDateField = screen.getByLabelText('Due date')
 	await userEvent.clear(dueDateField)
 	await userEvent.type(dueDateField, dueDate)
@@ -272,7 +272,7 @@ export async function pickTime(time: string) {
 }
 
 /** Picks the High priority in the quick add priority field. */
-export async function pickHigh() {
+export async function pickHighPriority() {
 	await userEvent.click(screen.getByLabelText('Priority'))
 	await userEvent.click(await screen.findByRole('option', { name: 'High' }))
 }
