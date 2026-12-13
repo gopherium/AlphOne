@@ -702,7 +702,7 @@ function AddFieldForm({ knownNames, onAnswered }: { knownNames: KnownNames; onAn
 		}
 		if (!defineResult.error) {
 			setLabel((typedLabel) => (typedLabel === label ? '' : typedLabel))
-			setSubFields([])
+			setSubFields((shownSubFields) => (shownSubFields === subFields ? [] : shownSubFields))
 			toaster.show(__('Field added.', 'alphone-fields'))
 			return
 		}

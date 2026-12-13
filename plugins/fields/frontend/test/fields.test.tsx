@@ -1028,6 +1028,22 @@ test('a defined repeater clears its sub fields for the next one', async () => {
 	expect(screen.queryByRole('group', { name: 'Sub field 1' })).not.toBeInTheDocument()
 })
 
+test('keeps the sub fields edited while a repeater is added once the field is added', async () => {
+	serveFieldCatalogue([])
+	const defineAnswerGate = hold('DefineField', { data: { defineField: history } })
+
+	renderScreen()
+	await startRepeater()
+	await addSubField('Date', 'Date')
+	await userEvent.click(screen.getByRole('button', { name: 'Add field' }))
+	await waitFor(() => expect(defineAnswerGate.called).toHaveBeenCalledOnce())
+	await userEvent.type(within(screen.getByRole('group', { name: 'Sub field 1' })).getByLabelText('Label'), ' of visit')
+	defineAnswerGate.release()
+
+	expect(await screen.findByText('Field added.', TOAST)).toBeInTheDocument()
+	expect(within(screen.getByRole('group', { name: 'Sub field 1' })).getByLabelText('Label')).toHaveValue('Date of visit')
+})
+
 test('lays the label and the kind on one form row', async () => {
 	serveFieldCatalogue([])
 	server.use(graphql.mutation('DefineField', () => HttpResponse.error()))
