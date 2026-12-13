@@ -553,9 +553,9 @@ function FieldTableRow({
 			<td className="godmin-table__actions">
 				<div className="godmin-table__cell">
 					<RowControls
-						at={index}
+						index={index}
 						count={fieldCount}
-						removable={!isArchiveLocked}
+						isRemovable={!isArchiveLocked}
 						labels={{
 							moveUp: sprintf(__('Move %(label)s up', 'alphone-fields'), { label: field.label }),
 							moveDown: sprintf(__('Move %(label)s down', 'alphone-fields'), { label: field.label }),
@@ -755,7 +755,7 @@ function SubFieldRows({
 			<RepeatRows
 				rows={rows}
 				onChange={onChange}
-				blank={(): DraftSubField => ({ label: '', kind: 'TEXT' })}
+				newRow={(): DraftSubField => ({ label: '', kind: 'TEXT' })}
 				renderRow={(row, update) => (
 					<div className="godmin-form__row">
 						<InputControl
