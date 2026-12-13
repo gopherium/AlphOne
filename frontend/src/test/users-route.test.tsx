@@ -166,20 +166,22 @@ test('shows an empty state with a solid add button at its default size when no a
 
 	renderAt('/users')
 
-	const title = await screen.findByRole('heading', { level: 3, name: 'No users yet' })
-	const add = within(title.closest('.godmin-empty') as HTMLElement).getByRole('link', { name: 'Add User' })
-	expect(add).toHaveAttribute('href', '/users/new')
-	expect(add).toHaveClass(...buttonClasses('solid').slice(-3))
-	expect(add).not.toHaveClass(...compactClasses())
+	const heading = await screen.findByRole('heading', { level: 3, name: 'No users yet' })
+	const addUserLink = within(heading.closest('.godmin-empty') as HTMLElement).getByRole('link', { name: 'Add User' })
+	expect(addUserLink).toHaveAttribute('href', '/users/new')
+	expect(addUserLink).toHaveClass(...buttonClasses('solid').slice(-3))
+	expect(addUserLink).not.toHaveClass(...compactClasses())
 })
 
 test('says no result came back when a search finds no account, and offers no add button', async () => {
 	renderAt('/users?search=nobody')
 
-	const title = await screen.findByRole('heading', { level: 3, name: 'No results found' })
-	const empty = within(title.closest('.godmin-empty') as HTMLElement)
-	expect(empty.getByText("Try adjusting your search or filters to find what you're looking for.")).toBeInTheDocument()
-	expect(empty.queryByRole('link')).not.toBeInTheDocument()
+	const heading = await screen.findByRole('heading', { level: 3, name: 'No results found' })
+	const emptyState = within(heading.closest('.godmin-empty') as HTMLElement)
+	expect(
+		emptyState.getByText("Try adjusting your search or filters to find what you're looking for."),
+	).toBeInTheDocument()
+	expect(emptyState.queryByRole('link')).not.toBeInTheDocument()
 	expect(screen.queryByText('No users yet')).not.toBeInTheDocument()
 })
 
