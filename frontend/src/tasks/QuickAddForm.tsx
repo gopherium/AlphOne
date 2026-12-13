@@ -56,9 +56,9 @@ export function QuickAddForm({
 		const addTaskResult = await runAddTask({ input: { title, dueOn, ...timeInput(dueTime), priority, contactId } })
 		if (addTaskResult.data) {
 			setTitle((typedTitle) => (typedTitle === title ? '' : typedTitle))
-			setDueOnChoice(null)
-			setDueTime('')
-			setPriority(0)
+			setDueOnChoice((pickedDueOnChoice) => (pickedDueOnChoice?.dueOn === dueOn ? null : pickedDueOnChoice))
+			setDueTime((typedTime) => (typedTime === dueTime ? '' : typedTime))
+			setPriority((pickedPriority) => (pickedPriority === priority ? 0 : pickedPriority))
 			if (viewDay === undefined || dueOn === shownDayRef.current) {
 				toaster.show(__('Task added.', 'alphone'))
 			} else {

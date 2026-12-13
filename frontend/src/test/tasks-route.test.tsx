@@ -25,6 +25,7 @@ import {
 	oldID,
 	pickDueDate,
 	pickHighPriority,
+	pickTime,
 	quoteID,
 	refileID,
 	taskNode,
@@ -545,6 +546,30 @@ test('keeps a title typed while a quick add runs once the task is added', async 
 	expect(await screen.findByText('Task added.')).toBeInTheDocument()
 	expect(createdTaskInputs).toEqual([expect.objectContaining({ title: 'Order more boxes' })])
 	expect(titleField).toHaveValue('Call Maria Perez')
+})
+
+test('keeps a due date, a time and a priority picked while a quick add runs once the task is added', async () => {
+	const addAnswerGate = gate()
+	server.use(
+		graphql.mutation('CreateTask', async () => {
+			await addAnswerGate.held
+		}),
+	)
+	renderAt('/tasks')
+	await screen.findByText('Call the supplier')
+	await userEvent.type(screen.getByRole('textbox', { name: 'Task title' }), 'Order more boxes')
+	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
+
+	await pickDueDate(localDate(3))
+	await pickTime('09:30')
+	await pickHighPriority()
+	addAnswerGate.release()
+
+	expect(await screen.findByText('Task added.')).toBeInTheDocument()
+	expect(createdTaskInputs).toEqual([expect.objectContaining({ dueOn: today, priority: 0 })])
+	expect(screen.getByLabelText('Due date')).toHaveValue(localDate(3))
+	expect(screen.getByLabelText('Time')).toHaveValue('09:30')
+	expect(screen.getByLabelText('Priority')).toHaveTextContent('High')
 })
 
 test('moves the quick add due date along with the day shown and keeps a typed title', async () => {
