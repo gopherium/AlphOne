@@ -140,8 +140,8 @@ func TestADeclaredPluginEventReachesTheHub(t *testing.T) {
 
 // TestRegisterPluginsBindsEachPublisher verifies registered publishers retain their own event permissions.
 func TestRegisterPluginsBindsEachPublisher(t *testing.T) {
-	original := pluginRegistrations
-	t.Cleanup(func() { pluginRegistrations = original })
+	originalRegistrations := pluginRegistrations
+	t.Cleanup(func() { pluginRegistrations = originalRegistrations })
 
 	plugins := []struct{ id, name string }{
 		{"eventwiring_left", "eventwiring_left.message.sent"},
@@ -161,8 +161,8 @@ func TestRegisterPluginsBindsEachPublisher(t *testing.T) {
 			},
 		})
 	}
-	var logged strings.Builder
-	publisher, listener := listenedPublisher(&logged)
+	var logBuffer strings.Builder
+	publisher, listener := listenedPublisher(&logBuffer)
 	deps := sdk.Deps{Events: publisher}
 
 	if _, err := registerPlugins(deps); err != nil {
@@ -173,23 +173,33 @@ func TestRegisterPluginsBindsEachPublisher(t *testing.T) {
 	}
 	for i, plugin := range plugins {
 		t.Run(plugin.id, func(t *testing.T) {
-			captured := publishers[plugin.id]
-			if captured == nil {
-				t.Fatal("Register() received no publisher")
-			}
-			captured.Publish(t.Context(), plugin.name, nil)
-			select {
-			case got := <-listener:
-				if got != event.Name(plugin.name) {
-					t.Errorf("hub delivered %q, want %q", got, plugin.name)
-				}
-			default:
-				t.Error("hub delivered nothing, want the plugin's own event")
-			}
-			captured.Publish(t.Context(), plugins[1-i].name, nil)
-			if len(listener) != 0 {
-				t.Errorf("hub carried %d frames for another plugin's event, want none", len(listener))
-			}
+			assertPluginPublisherPermissions(
+				t, publishers[plugin.id], listener, plugin.name, plugins[1-i].name,
+			)
 		})
+	}
+}
+
+// assertPluginPublisherPermissions verifies a publisher delivers its own event and rejects another plugin's event.
+func assertPluginPublisherPermissions(
+	t *testing.T, pluginPublisher sdk.Publisher, listener <-chan event.Name, ownName, otherName string,
+) {
+	t.Helper()
+
+	if pluginPublisher == nil {
+		t.Fatal("Register() received no publisher")
+	}
+	pluginPublisher.Publish(t.Context(), ownName, nil)
+	select {
+	case eventName := <-listener:
+		if eventName != event.Name(ownName) {
+			t.Errorf("hub delivered %q, want %q", eventName, ownName)
+		}
+	default:
+		t.Error("hub delivered nothing, want the plugin's own event")
+	}
+	pluginPublisher.Publish(t.Context(), otherName, nil)
+	if len(listener) != 0 {
+		t.Errorf("hub carried %d frames for another plugin's event, want none", len(listener))
 	}
 }
