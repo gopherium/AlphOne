@@ -23,7 +23,7 @@ function Notes() {
 		<RepeatRows
 			rows={rows}
 			onChange={setRows}
-			blank={() => ''}
+			newRow={() => ''}
 			renderRow={(row, update, index) => (
 				<TextareaControl
 					label={`Note ${index + 1}`}
@@ -53,7 +53,7 @@ test('hands plugins the controls that move one row and take it away', () => {
 	const onMove = vi.fn()
 	const onRemove = vi.fn()
 
-	render(<RowControls at={0} count={2} labels={labels} onMove={onMove} onRemove={onRemove} />)
+	render(<RowControls index={0} count={2} labels={labels} onMove={onMove} onRemove={onRemove} />)
 	fireEvent.click(screen.getByRole('button', { name: 'Move entry down' }))
 	fireEvent.click(screen.getByRole('button', { name: 'Remove entry' }))
 
