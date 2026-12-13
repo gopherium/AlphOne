@@ -162,26 +162,32 @@ importers:
         specifier: workspace:*
         version: link:../plugins/whatsapp/frontend
       '@gopherium/godmin':
-        specifier: 0.34.0
-        version: 0.34.0(006ce7ed63a131dcd8d53a80f85ec143)
+        specifier: 0.35.0
+        version: 0.35.0(1eaa2d0908a2cd92d3baef64fc987939)
       '@gopherium/gottext':
         specifier: 0.8.1
         version: 0.8.1(@wordpress/i18n@7.1.0)(gettext-extractor@4.0.6)(react@19.3.1)
       '@gopherium/react-auth':
-        specifier: 0.22.2
-        version: 0.22.2(c8c3001b7f13bb6fea040af2192bcd97)
+        specifier: 0.22.3
+        version: 0.22.3(6cb07361602ea4f184b055e73a686f4f)
       '@tanstack/react-query':
         specifier: ^5.108.4
         version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
       '@tanstack/react-router':
         specifier: ^1.170.46
         version: 1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@wordpress/compose':
+        specifier: 9.1.0
+        version: 9.1.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@wordpress/i18n':
         specifier: 7.1.0
         version: 7.1.0
       '@wordpress/icons':
         specifier: 20.0.0
         version: 20.0.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@wordpress/is-shallow-equal':
+        specifier: 6.1.0
+        version: 6.1.0
       '@wordpress/theme':
         specifier: 4.0.0
         version: 4.0.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -419,14 +425,14 @@ importers:
   sdk/frontend:
     dependencies:
       '@gopherium/godmin':
-        specifier: 0.34.0
-        version: 0.34.0(006ce7ed63a131dcd8d53a80f85ec143)
+        specifier: 0.35.0
+        version: 0.35.0(1eaa2d0908a2cd92d3baef64fc987939)
       '@gopherium/gottext':
         specifier: 0.8.1
         version: 0.8.1(@wordpress/i18n@7.1.0)(gettext-extractor@4.0.6)(react@19.3.1)
       '@gopherium/react-auth':
-        specifier: 0.22.2
-        version: 0.22.2(ac2626a315ed090f2fd8016ffc88961a)
+        specifier: 0.22.3
+        version: 0.22.3(6cb07361602ea4f184b055e73a686f4f)
       '@tanstack/react-query':
         specifier: ^5.108.4
         version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
@@ -442,6 +448,9 @@ importers:
       '@wordpress/components':
         specifier: 44.0.0
         version: 44.0.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@wordpress/compose':
+        specifier: 9.1.0
+        version: 9.1.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@wordpress/dataviews':
         specifier: 22.0.0
         version: 22.0.0(@emotion/is-prop-valid@1.4.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -454,6 +463,9 @@ importers:
       '@wordpress/icons':
         specifier: 20.0.0
         version: 20.0.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@wordpress/is-shallow-equal':
+        specifier: 6.1.0
+        version: 6.1.0
       '@wordpress/theme':
         specifier: 4.0.0
         version: 4.0.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -466,6 +478,9 @@ importers:
       graphql-sse:
         specifier: 2.6.4
         version: 2.6.4(graphql@17.1.0)
+      moment:
+        specifier: 2.31.0
+        version: 2.31.0
       react:
         specifier: ^19.2.8
         version: 19.3.1
@@ -1063,20 +1078,23 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
-  '@gopherium/godmin@0.34.0':
-    resolution: {integrity: sha512-jZw1LI7gv1aQVC9Gmo3UY4dqphiIGrSDXPawk3StdQadABujHfx8SRitHZ6K03mrd1rJAyhkomARLctcYbz5OA==}
+  '@gopherium/godmin@0.35.0':
+    resolution: {integrity: sha512-4PqxfhVAMcHiiD1Yyfk6+BHTZf0PVW0Jv1sBu2Ucg3t95vLQEm8h02+Au5qSu7Vh9EA3ko9lJFn0ISWjuRrFrw==}
     peerDependencies:
       '@tanstack/react-router': ^1.170.44
       '@testing-library/react': ^16.3.2
       '@wordpress/a11y': '>=5.1.0 <6.0.0'
+      '@wordpress/compose': '>=9.1.0 <10.0.0'
       '@wordpress/dataviews': '>=22.0.0 <23.0.0'
       '@wordpress/date': '>=6.1.0 <7.0.0'
       '@wordpress/i18n': '>=7.1.0 <8.0.0'
       '@wordpress/icons': '>=20.0.0 <21.0.0'
+      '@wordpress/is-shallow-equal': '>=6.1.0 <7.0.0'
       '@wordpress/style-runtime': '>=0.15.0 <0.16.0'
       '@wordpress/theme': '>=4.0.0 <5.0.0'
       '@wordpress/theme-build-tools': '>=1.0.0 <2.0.0'
       '@wordpress/ui': '>=0.26.0 <0.27.0'
+      moment: '>=2.31.0 <3.0.0'
       react: ^19.2.8
       stylelint: ^16 || ^17
       vitest: ^4.1.10 || ^5.0.0
@@ -1090,6 +1108,8 @@ packages:
       '@wordpress/date':
         optional: true
       '@wordpress/theme-build-tools':
+        optional: true
+      moment:
         optional: true
       stylelint:
         optional: true
@@ -1109,10 +1129,10 @@ packages:
       react:
         optional: true
 
-  '@gopherium/react-auth@0.22.2':
-    resolution: {integrity: sha512-7+Kuva/Vx6h4y/okwDodcOG64qXRfh6d0q2Vc5iRtvOoUlcyLZWv7RWYYQfuDj9U0Z/bs9ll2hL4Pv2Z4xc6IQ==}
+  '@gopherium/react-auth@0.22.3':
+    resolution: {integrity: sha512-sJVwW/zI3ionrv90zzFzl+S0ySrs/p4jc97xkEgxnl1mT5dT8i5umVqreGyL55LnxjnrZvyIDv+HUqFxn9U2YA==}
     peerDependencies:
-      '@gopherium/godmin': '>=0.33.0 <0.35.0'
+      '@gopherium/godmin': '>=0.33.0 <0.36.0'
       '@gopherium/gottext': '>=0.8.0 <0.9.0'
       '@tanstack/react-query': ^5.101.2
       '@testing-library/jest-dom': ^6.9.1 || ^7.0.0
@@ -2280,10 +2300,6 @@ packages:
   '@testing-library/dom@10.4.1':
     resolution: {integrity: sha512-o4PXJQidqJl82ckFaXUeoAW+XysPLauYI43Abki5hABd853iMhitooc6znOnczgbTYmEP6U6/y1ZyKAIsvMKGg==}
     engines: {node: '>=18'}
-
-  '@testing-library/jest-dom@6.9.1':
-    resolution: {integrity: sha512-zIcONa+hVtVSSep9UT3jZ5rizo2BsxgyDYU7WFD5eICBE7no3881HGeb/QkGfsJs6JTkY1aQhT7rIPC7e+0nnA==}
-    engines: {node: '>=14', npm: '>=6', yarn: '>=1'}
 
   '@testing-library/jest-dom@7.0.1':
     resolution: {integrity: sha512-oMDTC3oA+6CXSO2JZnvOI7CA6oVub6kij5ggk9ohwye5slmkwxYDXcPOVxgMw/RQlticjtO0C1RZkR97HgrWMw==}
@@ -5400,11 +5416,13 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@gopherium/godmin@0.34.0(006ce7ed63a131dcd8d53a80f85ec143)':
+  '@gopherium/godmin@0.35.0(1eaa2d0908a2cd92d3baef64fc987939)':
     dependencies:
       '@wordpress/a11y': 5.1.0
+      '@wordpress/compose': 9.1.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@wordpress/i18n': 7.1.0
       '@wordpress/icons': 20.0.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@wordpress/is-shallow-equal': 6.1.0
       '@wordpress/style-runtime': 0.15.0
       '@wordpress/theme': 4.0.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@wordpress/ui': 0.26.0(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -5415,6 +5433,7 @@ snapshots:
       '@wordpress/dataviews': 22.0.0(@emotion/is-prop-valid@1.4.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@wordpress/date': 6.1.0
       '@wordpress/theme-build-tools': 1.0.0(@wordpress/theme@4.0.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(esbuild@0.28.1)(lightningcss@1.33.0)(postcss@8.5.32)(stylelint@17.16.0(supports-color@10.2.2)(typescript@6.0.3))(vite@8.3.8(@types/node@26.6.11)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
+      moment: 2.31.0
       stylelint: 17.16.0(supports-color@10.2.2)(typescript@6.0.3)
       vitest: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(jsdom@30.1.3)(msw@3.0.8(@types/node@26.6.11)(graphql@17.1.0)(supports-color@10.2.2)(typescript@6.0.3)(vite@8.3.8(@types/node@26.6.11)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)))(vite@8.3.8(@types/node@26.6.11)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
 
@@ -5426,7 +5445,7 @@ snapshots:
       gettext-extractor: 4.0.6
       react: 19.3.1
 
-  '@gopherium/react-auth@0.22.2(ac2626a315ed090f2fd8016ffc88961a)':
+  '@gopherium/react-auth@0.22.3(6cb07361602ea4f184b055e73a686f4f)':
     dependencies:
       '@tanstack/react-query': 5.108.4(@types/react@19.3.3)(react@19.3.1)
       '@wordpress/i18n': 7.1.0
@@ -5434,30 +5453,9 @@ snapshots:
       zod: 4.6.7
       zxcvbn: 4.4.1
     optionalDependencies:
-      '@gopherium/godmin': 0.34.0(006ce7ed63a131dcd8d53a80f85ec143)
+      '@gopherium/godmin': 0.35.0(1eaa2d0908a2cd92d3baef64fc987939)
       '@gopherium/gottext': 0.8.1(@wordpress/i18n@7.1.0)(gettext-extractor@4.0.6)(react@19.3.1)
       '@testing-library/jest-dom': 7.0.1(@testing-library/dom@10.4.1)(vitest@5.1.2)
-      '@testing-library/react': 16.3.3(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@wordpress/components': 44.0.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@wordpress/dataviews': 22.0.0(@emotion/is-prop-valid@1.4.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@wordpress/date': 6.1.0
-      '@wordpress/icons': 20.0.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@wordpress/theme': 4.0.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@wordpress/ui': 0.26.0(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      msw: 3.0.8(@types/node@26.6.11)(graphql@17.1.0)(supports-color@10.2.2)(typescript@6.0.3)(vite@8.3.8(@types/node@26.6.11)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
-      vitest: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(jsdom@30.1.3)(msw@3.0.8(@types/node@26.6.11)(graphql@17.1.0)(supports-color@10.2.2)(typescript@6.0.3)(vite@8.3.8(@types/node@26.6.11)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)))(vite@8.3.8(@types/node@26.6.11)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
-
-  '@gopherium/react-auth@0.22.2(c8c3001b7f13bb6fea040af2192bcd97)':
-    dependencies:
-      '@tanstack/react-query': 5.108.4(@types/react@19.3.3)(react@19.3.1)
-      '@wordpress/i18n': 7.1.0
-      react: 19.3.1
-      zod: 4.6.7
-      zxcvbn: 4.4.1
-    optionalDependencies:
-      '@gopherium/godmin': 0.34.0(006ce7ed63a131dcd8d53a80f85ec143)
-      '@gopherium/gottext': 0.8.1(@wordpress/i18n@7.1.0)(gettext-extractor@4.0.6)(react@19.3.1)
-      '@testing-library/jest-dom': 6.9.1
       '@testing-library/react': 16.3.3(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@wordpress/components': 44.0.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@wordpress/dataviews': 22.0.0(@emotion/is-prop-valid@1.4.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -6609,16 +6607,6 @@ snapshots:
       lz-string: 1.5.0
       picocolors: 1.1.1
       pretty-format: 27.5.1
-
-  '@testing-library/jest-dom@6.9.1':
-    dependencies:
-      '@adobe/css-tools': 4.5.0
-      aria-query: 5.3.2
-      css.escape: 1.5.1
-      dom-accessibility-api: 0.6.3
-      picocolors: 1.1.1
-      redent: 3.0.0
-    optional: true
 
   '@testing-library/jest-dom@7.0.1(@testing-library/dom@10.4.1)(vitest@5.1.2)':
     dependencies:
