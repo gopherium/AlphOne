@@ -50,6 +50,7 @@ function applyTitleRule() {
 	onTestFinished(() => style.remove())
 }
 
+/** Returns the stored task as the node the mocked server answers. */
 function taskDetail() {
 	return {
 		__typename: 'Task',
