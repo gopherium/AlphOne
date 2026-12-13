@@ -185,6 +185,7 @@ function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: Conn
 				description={__('The name is not saved.', 'alphone')}
 				discardLabel={__('Discard', 'alphone')}
 				keepLabel={__('Keep editing', 'alphone')}
+				isSaving={isSaving}
 			/>
 		</PageScreen>
 	)

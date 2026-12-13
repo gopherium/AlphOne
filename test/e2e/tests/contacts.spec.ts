@@ -1,6 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+/**
+ * Watches the page from now on for a question drawn, however briefly.
+ * @param page - The page to watch.
+ * @returns What tells whether a question has shown since the watch began.
+ */
+async function watchForQuestion(page: Page): Promise<() => Promise<boolean>> {
+	const questionStateHandle = await page.evaluateHandle(() => {
+		const questionSelector = '[role="alertdialog"]'
+		const questionState = { hasQuestionShown: false }
+		const questionObserver = new MutationObserver((changes) => {
+			const addedElements = changes.flatMap(({ addedNodes }) => [...addedNodes]).filter((node) => node instanceof Element)
+			questionState.hasQuestionShown ||= addedElements.some(
+				(element) => element.matches(questionSelector) || element.querySelector(questionSelector) !== null,
+			)
+		})
+		questionObserver.observe(document.body, { childList: true, subtree: true })
+		return questionState
+	})
+	return () => questionStateHandle.evaluate((questionState) => questionState.hasQuestionShown)
+}
 
 test('creates a contact, adds and removes an identity, searches, and renames it', async ({
 	page,
@@ -153,6 +175,40 @@ test('warns before a reload throws away an unsaved name', async ({ page }) => {
 
 	expect(dialogType).toBe('beforeunload')
 	await expect(nameField).toHaveValue(name)
+})
+
+test('leaves for the contacts without a question when the breadcrumb is pressed while the rename runs', async ({
+	page,
+}) => {
+	const stamp = Date.now()
+	const name = `Client ${stamp}`
+	let releaseRename = () => {}
+	const renameAnswerGate = new Promise<void>((resolve) => {
+		releaseRename = resolve
+	})
+
+	await page.goto('/contacts/new')
+	await page.getByLabel('Name').fill(name)
+	await page.getByRole('button', { name: 'Create contact' }).click()
+	await expect(page.getByRole('heading', { name })).toBeVisible()
+	await page.route('**/api/graphql', async (route) => {
+		if (route.request().postData()?.includes('RenameContact')) {
+			await renameAnswerGate
+		}
+		await route.continue()
+	})
+	const hasQuestionShown = await watchForQuestion(page)
+
+	await page.getByLabel('Name (Required)', { exact: true }).fill(`${name} renamed`)
+	const saveButton = page.getByRole('button', { name: 'Save changes', exact: true })
+	await saveButton.click()
+	await expect(saveButton).toHaveAttribute('aria-disabled', 'true')
+	await page.getByRole('navigation', { name: 'Breadcrumbs' }).getByRole('link', { name: 'Contacts' }).click()
+	releaseRename()
+
+	await expect(page.getByRole('heading', { name: 'Contacts' })).toBeVisible()
+	await expect(page).toHaveURL(/\/contacts(\?.*)?$/)
+	expect(await hasQuestionShown()).toBe(false)
 })
 
 test('renames a contact from its row in a dialog that hands the Name field the focus', async ({ page }) => {

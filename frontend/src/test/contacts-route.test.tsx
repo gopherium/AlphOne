@@ -2,10 +2,10 @@
 
 import { HttpResponse, graphql, server, textClasses } from '@alphone/frontend-sdk/testing'
 import { getAnnouncement } from '@gopherium/godmin/testing'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { resetLocaleData, setLocaleData } from '@wordpress/i18n'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test } from 'vitest'
 
 import { sessionQueryKey } from '@gopherium/react-auth'
 import { configureAppErrorText } from '../i18n/errors'
@@ -42,7 +42,7 @@ function serveEmptyList() {
 }
 
 /**
- * Serves a contact named Ana García whose name a rename changes.
+ * Serves a contact named Ana García whose name a rename changes, trimmed as the server stores it.
  * @param renameAnswerGate - The gate that holds the answer of each rename, if any.
  * @returns The way to rename the contact to Maria Perez on the server.
  */
@@ -54,7 +54,7 @@ function serveRenames(renameAnswerGate?: ReturnType<typeof gate>) {
 		),
 		graphql.mutation('RenameContact', async ({ variables }) => {
 			await renameAnswerGate?.held
-			serverName = String(variables.name)
+			serverName = String(variables.name).trim()
 			return HttpResponse.json({
 				data: { renameContact: { __typename: 'Contact', id: String(variables.id), name: serverName } },
 			})
@@ -809,6 +809,102 @@ test('drops an unsaved name when the reader discards it to move on to another co
 
 	expect(await screen.findByRole('heading', { level: 2, name: 'Maria Perez' })).toBeInTheDocument()
 	expect(screen.getByLabelText('Name (Required)')).toHaveValue('Maria Perez')
+})
+
+/**
+ * Watches the page from now on for a question drawn, however briefly.
+ * @returns What tells whether a question has shown since the watch began.
+ */
+function watchForQuestion(): () => boolean {
+	const questionSelector = '[role="alertdialog"]'
+	let hasQuestionShown = false
+	const questionObserver = new MutationObserver((changes) => {
+		const addedElements = changes.flatMap(({ addedNodes }) => [...addedNodes]).filter((node) => node instanceof Element)
+		hasQuestionShown ||= addedElements.some(
+			(element) => element.matches(questionSelector) || element.querySelector(questionSelector) !== null,
+		)
+	})
+	questionObserver.observe(document.body, { childList: true, subtree: true })
+	onTestFinished(() => questionObserver.disconnect())
+	return () => hasQuestionShown
+}
+
+/**
+ * Opens the contact, edits its name, presses Save changes, then presses the Contacts breadcrumb while the rename runs,
+ * and expects the page to stay with no question.
+ * @param addedText - The text typed at the end of the name.
+ * @returns The router, the name field and what tells whether a question has shown since the breadcrumb was pressed.
+ */
+async function pressContactsCrumbWhileRenaming(addedText = ' Ltd') {
+	serveEmptyList()
+	const { router } = renderRoutedAt(`/contacts/${anaID}`)
+	const nameField = await screen.findByLabelText('Name (Required)')
+	const saveButton = screen.getByRole('button', { name: 'Save changes' })
+	await userEvent.type(nameField, addedText)
+	await userEvent.click(saveButton)
+	await waitFor(() => expect([...saveButton.classList]).toEqual(expect.arrayContaining(busyClasses())))
+	const hasQuestionShown = watchForQuestion()
+
+	await userEvent.click(contactsCrumb())
+	await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+
+	expect([hasQuestionShown(), router.state.location.pathname]).toEqual([false, `/contacts/${anaID}`])
+	return { router, nameField, hasQuestionShown }
+}
+
+test('waits for a running rename before the breadcrumb leaves, then leaves without asking', async () => {
+	const renameAnswerGate = gate()
+	serveRenames(renameAnswerGate)
+	const { router } = await pressContactsCrumbWhileRenaming()
+
+	renameAnswerGate.release()
+
+	await waitFor(() => expect(router.state.location.pathname).toBe('/contacts'))
+	expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+})
+
+test(
+	'waits for a running rename before the breadcrumb leaves, then asks once a name typed meanwhile is still unsaved',
+	async () => {
+		const renameAnswerGate = gate()
+		serveRenames(renameAnswerGate)
+		const { router, nameField } = await pressContactsCrumbWhileRenaming()
+		await userEvent.type(nameField, ' Inc')
+
+		renameAnswerGate.release()
+
+		expect(await discardQuestion()).toBeInTheDocument()
+		expect(router.state.location.pathname).toBe(`/contacts/${anaID}`)
+		expect(nameField).toHaveValue('Ana García Ltd Inc')
+	},
+)
+
+test('waits for a running rename before the breadcrumb leaves, then asks once the rename failed', async () => {
+	const renameAnswerGate = gate()
+	server.use(
+		graphql.mutation('RenameContact', async () => {
+			await renameAnswerGate.held
+			return HttpResponse.json(badGatewayAnswer)
+		}),
+	)
+	const { router, nameField } = await pressContactsCrumbWhileRenaming()
+
+	renameAnswerGate.release()
+
+	expect(await discardQuestion()).toBeInTheDocument()
+	expect(router.state.location.pathname).toBe(`/contacts/${anaID}`)
+	expect(nameField).toHaveValue('Ana García Ltd')
+})
+
+test('draws no question at any moment when a move held by a running rename goes on', async () => {
+	const renameAnswerGate = gate()
+	serveRenames(renameAnswerGate)
+	const { router, hasQuestionShown } = await pressContactsCrumbWhileRenaming(' Ltd ')
+
+	renameAnswerGate.release()
+
+	await waitFor(() => expect(router.state.location.pathname).toBe('/contacts'))
+	expect(hasQuestionShown()).toBe(false)
 })
 
 /** Adds an identity, which reads the contact again, and expects the newer name on the page with Save changes off. */
