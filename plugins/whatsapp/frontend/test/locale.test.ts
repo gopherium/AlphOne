@@ -29,3 +29,11 @@ test('speaks Spanish for every word about a number', async () => {
 		'WhatsApp number': ['Número de WhatsApp'],
 	})
 })
+
+test('answers Abierta for the open status the badge reads as Open', async () => {
+	const catalog = await plugin.locale?.load('es-ES')
+
+	expect(catalog).toMatchObject({
+		'conversation status\u0004Open': ['Abierta'],
+	})
+})

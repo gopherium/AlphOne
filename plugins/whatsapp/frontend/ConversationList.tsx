@@ -9,6 +9,7 @@ import {
 	Text,
 	VisuallyHidden,
 	__,
+	_x,
 	comment,
 	useGraphQuery,
 } from '@alphone/frontend-sdk'
@@ -51,6 +52,16 @@ function useChosenNumber(offered: readonly ConnectedNumber[]) {
 }
 
 /**
+ * Returns the label each conversation status reads as.
+ * @returns The labels, keyed by the status the server stores.
+ */
+function statusLabels(): Record<string, string> {
+	return {
+		open: _x('Open', 'conversation status', 'alphone-whatsapp'),
+	}
+}
+
+/**
  * Renders the filter choosing which number's conversations the list shows.
  * @returns The number select.
  */
@@ -78,6 +89,16 @@ function NumberFilter({
 			)}
 		/>
 	)
+}
+
+/**
+ * Returns the label one conversation status reads as, the status itself when it has none.
+ * @param status - The status the server stores.
+ * @returns The label.
+ */
+function statusLabel(status: string): string {
+	const labels = statusLabels()
+	return Object.hasOwn(labels, status) ? labels[status] : status
 }
 
 /**
@@ -119,7 +140,7 @@ function ConversationSummary({
 				<VisuallyHidden render={<span />}>
 					{__('status', 'alphone-whatsapp')}
 				</VisuallyHidden>
-				<Badge>{conversation.status}</Badge>
+				<Badge>{statusLabel(conversation.status)}</Badge>
 			</span>
 		</span>
 	)

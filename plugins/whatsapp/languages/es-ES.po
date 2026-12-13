@@ -230,3 +230,8 @@ msgstr "Ese número ya no está conectado."
 #, fuzzy
 msgid "WhatsApp number"
 msgstr "Número de WhatsApp"
+
+#, fuzzy
+msgctxt "conversation status"
+msgid "Open"
+msgstr "Abierta"
