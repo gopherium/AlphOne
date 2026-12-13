@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { listDate as godminListDate, startListDates } from '@gopherium/godmin/dates'
+import { listDate as godminListDate, startDates } from '@gopherium/godmin/dates'
 import { displayLocale } from '@gopherium/gottext'
 import { getSettings } from '@wordpress/date'
 
@@ -16,7 +16,7 @@ let lastStartSettings: ReturnType<typeof getSettings> | undefined
 export function startDatesInDisplayLocale(): void {
 	const locale = displayLocale()
 	if (lastStartLocale !== locale || getSettings() !== lastStartSettings) {
-		startListDates(locale)
+		startDates(locale)
 		lastStartLocale = locale
 		lastStartSettings = getSettings()
 	}
