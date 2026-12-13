@@ -19,19 +19,19 @@ import { createTaskMutation, taskListReads } from './operations'
 import { PrioritySelect } from './PrioritySelect'
 
 /**
- * Renders the form adding a task, its fields on one row and Add task under it, from the given day at normal priority.
+ * Renders the form adding a task, its fields on one row and Add task under it, from the shown day at normal priority.
  * @returns The quick add form.
  */
 export function QuickAddForm({
-	day,
+	shownDay,
 	contactId,
 	className,
 	viewDay,
 }: {
-	day: string
+	shownDay: string
 	contactId?: string
 	className?: string
-	viewDay?: (date: string) => void
+	viewDay?: (dueOn: string) => void
 }) {
 	const graph = useGraph()
 	const toaster = useToaster()
@@ -47,11 +47,11 @@ export function QuickAddForm({
 		titleInputRef.current = element
 		titleFieldRef(element)
 	}, [titleFieldRef])
-	const shownDayRef = useRef(day)
+	const shownDayRef = useRef(shownDay)
 	useLayoutEffect(() => {
-		shownDayRef.current = day
+		shownDayRef.current = shownDay
 	})
-	const dueOn = dueOnChoice !== null && dueOnChoice.shownDay === day ? dueOnChoice.dueOn : day
+	const dueOn = dueOnChoice !== null && dueOnChoice.shownDay === shownDay ? dueOnChoice.dueOn : shownDay
 	const addTask = async () => {
 		const addTaskResult = await runAddTask({ input: { title, dueOn, ...timeInput(dueTime), priority, contactId } })
 		if (addTaskResult.data) {
@@ -93,7 +93,7 @@ export function QuickAddForm({
 					label={__('Due date', 'alphone')}
 					type="date"
 					value={dueOn}
-					onChange={(event) => setDueOnChoice({ shownDay: day, dueOn: event.target.value })}
+					onChange={(event) => setDueOnChoice({ shownDay, dueOn: event.target.value })}
 				/>
 				<InputControl
 					label={__('Time', 'alphone')}

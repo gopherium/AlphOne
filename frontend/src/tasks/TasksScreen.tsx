@@ -39,17 +39,17 @@ const tasksPageSize = 50
  * @returns The tasks screen.
  */
 export function TasksScreen({ date, today }: { date: string; today: string }) {
-	const tasks = useConnection({
+	const openTasks = useConnection({
 		query: dayTasksQuery,
 		variables: { date, status: 'open', first: tasksPageSize },
 		select: (data) => data.tasks,
 	})
-	const done = useConnection({
+	const doneTasks = useConnection({
 		query: dayTasksQuery,
 		variables: { date, status: 'done', first: tasksPageSize },
 		select: (data) => data.tasks,
 	})
-	const overdue = useConnection({
+	const overdueTasks = useConnection({
 		query: overdueTasksQuery,
 		variables: { dueBefore: today, status: 'open', first: tasksPageSize },
 		select: (data) => data.tasks,
@@ -72,9 +72,9 @@ export function TasksScreen({ date, today }: { date: string; today: string }) {
 				</>
 			}
 		>
-			{date === today ? <OverdueSection tasks={overdue} controls={controls} /> : null}
-			<QuickAddForm day={date} viewDay={(day) => void navigate({ to: '/tasks', search: { date: day } })} />
-			<TaskSections tasks={tasks} done={done} controls={controls} />
+			{date === today ? <OverdueSection tasks={overdueTasks} controls={controls} /> : null}
+			<QuickAddForm shownDay={date} viewDay={(dueOn) => void navigate({ to: '/tasks', search: { date: dueOn } })} />
+			<TaskSections openTasks={openTasks} doneTasks={doneTasks} controls={controls} />
 		</PageScreen>
 	)
 }
@@ -170,36 +170,36 @@ function OverdueSection({
  * @returns The task sections.
  */
 function TaskSections({
-	tasks,
-	done,
+	openTasks,
+	doneTasks,
 	controls,
 }: {
-	tasks: ConnectionResult<ListedTask>
-	done: ConnectionResult<ListedTask>
+	openTasks: ConnectionResult<ListedTask>
+	doneTasks: ConnectionResult<ListedTask>
 	controls: RowControls
 }) {
-	if (tasks.isPending) {
+	if (openTasks.isPending) {
 		return <LoadingScreen label={__('Loading tasks…', 'alphone')} />
 	}
-	if (tasks.isError) {
+	if (openTasks.isError) {
 		return (
 			<ErrorNotice>{__('Tasks could not be loaded.', 'alphone')}</ErrorNotice>
 		)
 	}
-	const open = tasks.rows
+	const openRows = openTasks.rows
 	return (
 		<Stack direction="column" gap="lg">
-			{open.length === 0 ? (
+			{openRows.length === 0 ? (
 				<ListEmpty
 					icon={inbox}
 					title={__('Nothing due today', 'alphone')}
 					description={__('Add a task above, or open a contact and create one from their page.', 'alphone')}
 				/>
 			) : (
-				<TaskList label={__('Open tasks', 'alphone')} tasks={open} controls={controls} />
+				<TaskList label={__('Open tasks', 'alphone')} tasks={openRows} controls={controls} />
 			)}
-			<LoadMore query={tasks}>{__('Load more', 'alphone')}</LoadMore>
-			<DoneGroup tasks={done} controls={controls} />
+			<LoadMore query={openTasks}>{__('Load more', 'alphone')}</LoadMore>
+			<DoneGroup tasks={doneTasks} controls={controls} />
 		</Stack>
 	)
 }

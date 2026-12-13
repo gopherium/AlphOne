@@ -26,7 +26,7 @@ export function ContactTasks({
 	return (
 		<div className="alphone-tasks__contact-block">
 			<SectionTitle>{__('Tasks', 'alphone')}</SectionTitle>
-			<QuickAddForm day={today} contactId={contactId} className="alphone-tasks__add--contact" />
+			<QuickAddForm shownDay={today} contactId={contactId} className="alphone-tasks__add--contact" />
 			<ContactTaskList tasks={tasks} controls={controls} />
 			{tasks.isError ? <ErrorNotice>{__('Tasks could not be loaded.', 'alphone')}</ErrorNotice> : null}
 		</div>
