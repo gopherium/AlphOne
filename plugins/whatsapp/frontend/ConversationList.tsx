@@ -52,8 +52,8 @@ function useChosenNumber(offered: readonly ConnectedNumber[]) {
 }
 
 /**
- * statusLabels maps each status the server stores to its translated label, read fresh so the loaded catalogue answers.
- * @returns The label per stored status.
+ * Returns the label each conversation status reads as.
+ * @returns The labels, keyed by the status the server stores.
  */
 function statusLabels(): Record<string, string> {
 	return {
