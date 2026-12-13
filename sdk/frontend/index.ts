@@ -79,6 +79,7 @@ export {
 	TextareaControl,
 	Tooltip,
 	ValidatedInputControl,
+	ValidityIndicator,
 	VisuallyHidden,
 } from '@wordpress/ui'
 export {
