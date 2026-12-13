@@ -1,6 +1,6 @@
 module github.com/gopherium/alphone
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/99designs/gqlgen v0.17.98
