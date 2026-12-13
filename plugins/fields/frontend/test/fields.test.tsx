@@ -28,6 +28,9 @@ const REFUSED_WORDS = 'refused'
 /** ORDER_REFUSED is the toast of an order refused because the field list changed. */
 const ORDER_REFUSED = 'Could not order the fields. The field list just changed. The new order was not saved.'
 
+/** ORDER_SAVED_MESSAGE is what a screen reader hears once the last order was saved. */
+const ORDER_SAVED_MESSAGE = 'The fields order has been saved.'
+
 /** READ_FAILED is the answer of a read the server could not run. */
 const READ_FAILED = { data: null, errors: [{ message: 'internal error', extensions: { code: 'INTERNAL' } }] }
 
@@ -1434,19 +1437,23 @@ test('a refused order drops the moves made while it was unanswered and shows the
 })
 
 test('an order lost after an earlier one was saved keeps the order the earlier one saved', async () => {
-	serveFieldCatalogue([birthDate, shoeSize, nickname])
-	const ordered = vi.fn()
-	let answerFirst = () => {}
-	const first = new Promise<void>((resolve) => {
-		answerFirst = resolve
+	let liveFields = [birthDate, shoeSize, nickname]
+	const sentOrders = vi.fn()
+	let answerFirstOrder = () => {}
+	const firstOrderGate = new Promise<void>((resolve) => {
+		answerFirstOrder = resolve
 	})
 	server.use(
+		graphql.query('FieldCatalogue', () =>
+			HttpResponse.json({ data: { fields: liveFields, every: liveFields, reservedFieldNames: RESERVED } }),
+		),
 		graphql.mutation('OrderFields', async ({ variables }) => {
-			ordered(variables)
-			if (ordered.mock.calls.length > 1) {
+			sentOrders(variables)
+			if (sentOrders.mock.calls.length > 1) {
 				return HttpResponse.error()
 			}
-			await first
+			await firstOrderGate
+			liveFields = [...liveFields].sort((one, other) => variables.ids.indexOf(one.id) - variables.ids.indexOf(other.id))
 			return HttpResponse.json(accepted)
 		}),
 	)
@@ -1455,17 +1462,62 @@ test('an order lost after an earlier one was saved keeps the order the earlier o
 	renderScreen(graph)
 	await userEvent.click(await screen.findByRole('button', { name: 'Move Birth date down' }))
 	await userEvent.click(screen.getByRole('button', { name: 'Move Birth date down' }))
-	await waitFor(() => expect(ordered).toHaveBeenCalledTimes(1))
-	answerFirst()
+	await waitFor(() => expect(sentOrders).toHaveBeenCalledTimes(1))
+	answerFirstOrder()
 
 	expect(await screen.findByText('Could not order the fields.', TOAST)).toBeInTheDocument()
 	expect(await shownLabels()).toEqual(['Shoe size', 'Birth date', 'Nickname'])
-	expect(ordered).toHaveBeenCalledTimes(2)
+	expect(sentOrders).toHaveBeenCalledTimes(2)
 	await userEvent.click(screen.getByRole('button', { name: 'Move Nickname up' }))
-	await waitFor(() => expect(ordered).toHaveBeenCalledTimes(3))
+	await waitFor(() => expect(sentOrders).toHaveBeenCalledTimes(3))
 	await settle()
 	expect(await shownLabels()).toEqual(['Shoe size', 'Birth date', 'Nickname'])
-	expect(graph.refetch).not.toHaveBeenCalled()
+	expect(graph.refetch).toHaveBeenCalledTimes(2)
+	expect(graph.refetch).toHaveBeenCalledWith(['FieldCatalogue'])
+})
+
+test('a rejected order after an earlier one was saved shows the order the earlier one saved at once', async () => {
+	speakTemplates()
+	const catalogueReads = vi.fn()
+	let releaseCatalogueRead = () => {}
+	const catalogueReadGate = new Promise<void>((resolve) => {
+		releaseCatalogueRead = resolve
+	})
+	const sentOrders = vi.fn()
+	let answerFirstOrder = () => {}
+	const firstOrderGate = new Promise<void>((resolve) => {
+		answerFirstOrder = resolve
+	})
+	server.use(
+		graphql.query('FieldCatalogue', async () => {
+			catalogueReads()
+			if (catalogueReads.mock.calls.length > 1) {
+				await catalogueReadGate
+			}
+			const liveFields = [birthDate, shoeSize, nickname]
+			return HttpResponse.json({ data: { fields: liveFields, every: liveFields, reservedFieldNames: RESERVED } })
+		}),
+		graphql.mutation('OrderFields', async ({ variables }) => {
+			sentOrders(variables)
+			if (sentOrders.mock.calls.length > 1) {
+				return HttpResponse.json(refusal('CONFLICT', 'field_order_incomplete'))
+			}
+			await firstOrderGate
+			return HttpResponse.json(accepted)
+		}),
+	)
+
+	renderScreen()
+	await userEvent.click(await screen.findByRole('button', { name: 'Move Birth date down' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Move Birth date down' }))
+	await waitFor(() => expect(sentOrders).toHaveBeenCalledTimes(1))
+	answerFirstOrder()
+
+	expect(await screen.findByText(ORDER_REFUSED, TOAST)).toBeInTheDocument()
+	expect(sentOrders).toHaveBeenLastCalledWith({ ids: [shoeSize.id, nickname.id, birthDate.id] })
+	await waitFor(() => expect(catalogueReads).toHaveBeenCalledTimes(2))
+	expect(await shownLabels()).toEqual(['Shoe size', 'Birth date', 'Nickname'])
+	releaseCatalogueRead()
 })
 
 test('a field archived while an order is unanswered leaves the list and the next order', async () => {
@@ -1516,6 +1568,41 @@ test('a saved order reads the catalogue again and shows what the server answers'
 	await waitFor(() => expect(graph.refetch).toHaveBeenCalledWith(['FieldCatalogue']))
 	await waitFor(async () => expect(await shownLabels()).toEqual(['Nickname', 'Shoe size', 'Birth date']))
 	expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('says aloud that the order was saved once the last order worked', async () => {
+	serveFieldCatalogue([birthDate, shoeSize])
+	capture('OrderFields', accepted)
+
+	renderScreen()
+	await userEvent.click(await screen.findByRole('button', { name: 'Move Birth date down' }))
+
+	await waitFor(() => expect(getAnnouncement()).toContain(ORDER_SAVED_MESSAGE))
+})
+
+test('says nothing aloud about the order while a later order is still on its way', async () => {
+	serveFieldCatalogue([birthDate, shoeSize, nickname])
+	const sentOrders = vi.fn()
+	const orderReleases: (() => void)[] = []
+	server.use(
+		graphql.mutation('OrderFields', async ({ variables }) => {
+			sentOrders(variables)
+			await new Promise<void>((resolve) => orderReleases.push(resolve))
+			return HttpResponse.json(accepted)
+		}),
+	)
+
+	renderScreen()
+	await userEvent.click(await screen.findByRole('button', { name: 'Move Birth date down' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Move Birth date down' }))
+	await waitFor(() => expect(sentOrders).toHaveBeenCalledTimes(1))
+	orderReleases[0]()
+	await waitFor(() => expect(sentOrders).toHaveBeenCalledTimes(2))
+	await settle()
+
+	expect(getAnnouncement()).not.toContain(ORDER_SAVED_MESSAGE)
+	orderReleases[1]()
+	await waitFor(() => expect(getAnnouncement()).toContain(ORDER_SAVED_MESSAGE))
 })
 
 test('a failed order puts the rows back and says so', async () => {
@@ -1584,7 +1671,7 @@ test('a refused order reads the catalogue again', async () => {
 	await waitFor(() => expect(graph.refetch).toHaveBeenCalledWith(['FieldCatalogue']))
 })
 
-test('an order lost on the way puts the rows back without reading the catalogue again', async () => {
+test('an order lost on the way puts the rows back and reads the catalogue again', async () => {
 	serveFieldCatalogue([birthDate, shoeSize])
 	server.use(graphql.mutation('OrderFields', () => HttpResponse.error()))
 	const { graph } = fakeGraphClient([plugin])
@@ -1594,7 +1681,7 @@ test('an order lost on the way puts the rows back without reading the catalogue 
 
 	expect(await screen.findByText('Could not order the fields.', TOAST)).toBeInTheDocument()
 	expect(await shownLabels()).toEqual(['Birth date', 'Shoe size'])
-	expect(graph.refetch).not.toHaveBeenCalled()
+	await waitFor(() => expect(graph.refetch).toHaveBeenCalledWith(['FieldCatalogue']))
 })
 
 test('the pressed arrow keeps focus and scrolls into view as its row moves', async () => {

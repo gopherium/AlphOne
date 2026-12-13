@@ -27,6 +27,7 @@ import {
 	useGraphQuery,
 	useLastAnswer,
 	useRejectedField,
+	useRowOrder,
 	useToaster,
 	writeFailure,
 } from '@alphone/frontend-sdk'
@@ -43,8 +44,8 @@ import {
 	defineFieldMutation,
 	fieldCatalogueOperation,
 	fieldCatalogueQuery,
+	orderFieldsMutation,
 } from './operations'
-import { useFieldOrder } from './useFieldOrder'
 import { useRestore } from './useRestore'
 
 /** FieldRow is one catalogue entry as the screen renders it. */
@@ -190,7 +191,17 @@ function FieldList({
 	onChanged: () => void
 	readFailure: GraphFailure | undefined
 }) {
-	const fieldOrder = useFieldOrder(fields, onChanged)
+	const toaster = useToaster()
+	const [, orderFields] = useGraphMutation(orderFieldsMutation)
+	const fieldOrder = useRowOrder(fields, {
+		saveOrder: (ids) => orderFields({ ids }),
+		successMessage: __('The fields order has been saved.', 'alphone-fields'),
+		onSuccess: onChanged,
+		onError: (error) => {
+			toaster.show(writeFailure(__('Could not order the fields.', 'alphone-fields'), error))
+			onChanged()
+		},
+	})
 	const regionRef = useRef<HTMLDivElement>(null)
 	const archiveState = useArchive(fieldOrder.rows, onChanged, readFailure, regionRef)
 	const bodyRef = useRef<HTMLTableSectionElement>(null)
@@ -371,7 +382,7 @@ function FieldTable({
 }: {
 	rows: readonly FieldRow[]
 	bodyRef: RefObject<HTMLTableSectionElement | null>
-	onMove: (index: number, offset: number) => void
+	onMove: (fieldId: string, offset: number) => void
 	archiveState: ArchiveState
 	onLeave: (leftFocus: FocusMark) => void
 }) {
@@ -395,7 +406,7 @@ function FieldTable({
 						isArchiveLocked={archiveState.isLocked}
 						trashFocus={archiveState.focus?.id === field.id ? archiveState.focus : undefined}
 						onArchive={() => archiveState.archive(field)}
-						onMove={(offset) => onMove(index, offset)}
+						onMove={(offset) => onMove(field.id, offset)}
 						onLeave={onLeave}
 					/>
 				))}
