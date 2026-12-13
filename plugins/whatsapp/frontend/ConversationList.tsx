@@ -92,6 +92,16 @@ function NumberFilter({
 }
 
 /**
+ * Returns the label one conversation status reads as, the status itself when it has none.
+ * @param status - The status the server stores.
+ * @returns The label.
+ */
+function statusLabel(status: string): string {
+	const labels = statusLabels()
+	return Object.hasOwn(labels, status) ? labels[status] : status
+}
+
+/**
  * Renders what a row shows of one conversation.
  * @returns The conversation summary.
  */
@@ -130,11 +140,7 @@ function ConversationSummary({
 				<VisuallyHidden render={<span />}>
 					{__('status', 'alphone-whatsapp')}
 				</VisuallyHidden>
-				<Badge>
-					{Object.prototype.hasOwnProperty.call(statusLabels(), conversation.status)
-						? statusLabels()[conversation.status]
-						: conversation.status}
-				</Badge>
+				<Badge>{statusLabel(conversation.status)}</Badge>
 			</span>
 		</span>
 	)
