@@ -290,14 +290,17 @@ async function contactPlacement(page: Page, title: string) {
  */
 async function expectLevelRows(page: Page, pair: LinkedPair, lines: number) {
 	const placement = await contactPlacement(page, pair.linked)
-	const linked = await rowGeometry(page, pair.linked)
-	const unlinked = await rowGeometry(page, pair.unlinked)
-	const ownLine = placement.ownLine ? placement.outer : 0
+	const rowWithContact = await rowGeometry(page, pair.linked)
+	const rowWithoutContact = await rowGeometry(page, pair.unlinked)
+	const contactLineHeight = placement.ownLine ? placement.outer : 0
 
-	expect(linked.lines, 'the linked title wraps as asked').toBe(lines)
-	expect(unlinked.lines, 'the unlinked title wraps as asked').toBe(lines)
-	expect(linked.height, 'the contact name grows the row past its own line').toBeCloseTo(unlinked.height + ownLine, 0)
-	expect(linked.titleTop, 'the contact name moves the title').toBeCloseTo(unlinked.titleTop, 0)
+	expect(rowWithContact.lines, 'the linked title wraps as asked').toBe(lines)
+	expect(rowWithoutContact.lines, 'the unlinked title wraps as asked').toBe(lines)
+	expect(rowWithContact.height, 'the contact name grows the row past its own line').toBeCloseTo(
+		rowWithoutContact.height + contactLineHeight,
+		0,
+	)
+	expect(rowWithContact.titleTop, 'the contact name moves the title').toBeCloseTo(rowWithoutContact.titleTop, 0)
 	expect(placement.nameShift, 'the contact name drifts from its icon').toBeCloseTo(0, 0)
 	return placement
 }
@@ -351,8 +354,8 @@ test('carries work left over from an earlier day into today', async ({ page }) =
 
 	await page.getByRole('link', { name: 'Today' }).click()
 
-	const overdue = page.getByRole('list', { name: 'Overdue tasks' })
-	await expect(overdue.getByRole('link', { name: title })).toBeVisible()
+	const overdueTasks = page.getByRole('list', { name: 'Overdue tasks' })
+	await expect(overdueTasks.getByRole('link', { name: title })).toBeVisible()
 
 	await page
 		.getByRole('listitem', { name: title })
@@ -487,8 +490,8 @@ test('lines the overdue titles up behind one time column, due dates after them, 
 }) => {
 	const stamp = Date.now()
 	const pair = { timed: `Chase the unpaid invoice ${stamp}`, untimed: `Renew the shop domain ${stamp}` }
-	const timed = await createTask(request, { title: pair.timed, dueOn: overdueDay, dueTime: '08:45' })
-	const untimed = await createTask(request, { title: pair.untimed, dueOn: overdueDay })
+	const timedTask = await createTask(request, { title: pair.timed, dueOn: overdueDay, dueTime: '08:45' })
+	const untimedTask = await createTask(request, { title: pair.untimed, dueOn: overdueDay })
 
 	try {
 		for (const size of [
@@ -497,9 +500,9 @@ test('lines the overdue titles up behind one time column, due dates after them, 
 		]) {
 			await page.setViewportSize(size)
 			await page.goto('/tasks')
-			const overdue = page.getByRole('list', { name: 'Overdue tasks', exact: true })
-			await expect(overdue.getByRole('listitem', { name: pair.untimed, exact: true })).toBeVisible()
-			await expect(overdue.getByRole('listitem', { name: pair.timed, exact: true })).toBeVisible()
+			const overdueTasks = page.getByRole('list', { name: 'Overdue tasks', exact: true })
+			await expect(overdueTasks.getByRole('listitem', { name: pair.untimed, exact: true })).toBeVisible()
+			await expect(overdueTasks.getByRole('listitem', { name: pair.timed, exact: true })).toBeVisible()
 			await expectLevelTimes(page, pair, size.width)
 			for (const title of [pair.timed, pair.untimed]) {
 				expect(await dueLabel(page, title), `the due date follows the title at ${size.width}`).toEqual({
@@ -509,7 +512,7 @@ test('lines the overdue titles up behind one time column, due dates after them, 
 			}
 		}
 	} finally {
-		for (const task of [timed, untimed]) {
+		for (const task of [timedTask, untimedTask]) {
 			await graph(
 				request,
 				'mutation($id: UUID!, $input: UpdateTaskInput!) { updateTask(id: $id, input: $input) { id } }',
