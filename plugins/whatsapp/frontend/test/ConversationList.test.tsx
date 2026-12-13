@@ -15,8 +15,8 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, onTestFinished, test } from 'vitest'
 
-import { handlers, twoNumbers } from '../handlers'
-import { plugin } from '../index'
+import { conversationID, handlers, twoNumbers } from '../handlers'
+import { DOMAIN, plugin } from '../index'
 
 beforeEach(() => {
 	sessionStorage.clear()
@@ -29,6 +29,36 @@ beforeEach(() => {
  */
 function sidebar(): Promise<HTMLElement> {
 	return screen.findByRole('region', { name: 'Navigation' })
+}
+
+/**
+ * Serves a list of one conversation that stores the given status.
+ * @param status - The status the server stores.
+ */
+function serveConversationWithStatus(status: string) {
+	server.use(
+		graphql.query('WhatsAppConversations', () =>
+			HttpResponse.json({
+				data: {
+					whatsAppConversations: [
+						{
+							__typename: 'WhatsAppConversation',
+							id: conversationID,
+							status,
+							lastActivityAt: '2026-07-06T10:05:00Z',
+							lastMessagePreview: 'hello',
+							number: null,
+							contact: {
+								__typename: 'Contact',
+								id: '019f4a00-0000-7000-8000-0000000000a1',
+								name: 'John Doe',
+							},
+						},
+					],
+				},
+			}),
+		),
+	)
 }
 
 test('shows a spinner in place of the sidebar rows while the conversations arrive', async () => {
@@ -107,9 +137,9 @@ test('labels each conversation status with its translated word, not the stored v
 	expect(screen.queryByText('open')).toBeNull()
 })
 
-test('shows translated Spanish conversation status badges', async () => {
-	setLocaleData(await plugin.locale?.load('es-ES'), 'alphone-whatsapp')
-	onTestFinished(() => resetLocaleData(undefined, 'alphone-whatsapp'))
+test('labels each conversation status in Spanish once its catalogue loads', async () => {
+	setLocaleData(await plugin.locale?.load('es-ES'), DOMAIN)
+	onTestFinished(() => resetLocaleData(undefined, DOMAIN))
 	renderPluginAt(plugin, '/whatsapp', { session: adminSession })
 
 	await screen.findByText('John Doe')
@@ -119,29 +149,7 @@ test('shows translated Spanish conversation status badges', async () => {
 })
 
 test('shows a status the frontend does not translate as the server stored it', async () => {
-	server.use(
-		graphql.query('WhatsAppConversations', () =>
-			HttpResponse.json({
-				data: {
-					whatsAppConversations: [
-						{
-							__typename: 'WhatsAppConversation',
-							id: '019f4a00-0000-7000-8000-000000000001',
-							status: 'archived',
-							lastActivityAt: '2026-07-06T10:05:00Z',
-							lastMessagePreview: 'hello',
-							number: null,
-							contact: {
-								__typename: 'Contact',
-								id: '019f4a00-0000-7000-8000-0000000000a1',
-								name: 'John Doe',
-							},
-						},
-					],
-				},
-			}),
-		),
-	)
+	serveConversationWithStatus('archived')
 	renderPluginAt(plugin, '/whatsapp', { session: adminSession })
 
 	await screen.findByText('John Doe')
@@ -150,29 +158,7 @@ test('shows a status the frontend does not translate as the server stored it', a
 })
 
 test('shows an inherited property name as the stored status, not a function', async () => {
-	server.use(
-		graphql.query('WhatsAppConversations', () =>
-			HttpResponse.json({
-				data: {
-					whatsAppConversations: [
-						{
-							__typename: 'WhatsAppConversation',
-							id: '019f4a00-0000-7000-8000-000000000001',
-							status: 'toString',
-							lastActivityAt: '2026-07-06T10:05:00Z',
-							lastMessagePreview: 'hello',
-							number: null,
-							contact: {
-								__typename: 'Contact',
-								id: '019f4a00-0000-7000-8000-0000000000a1',
-								name: 'John Doe',
-							},
-						},
-					],
-				},
-			}),
-		),
-	)
+	serveConversationWithStatus('toString')
 	renderPluginAt(plugin, '/whatsapp', { session: adminSession })
 
 	await screen.findByText('John Doe')
