@@ -12,7 +12,7 @@ import {
 	sprintf,
 	trash,
 } from '@alphone/frontend-sdk'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 
 import { entryText } from './cellText'
@@ -31,35 +31,35 @@ import type { EntryHandlers, RowState } from './useEntryActions'
 export function EntryRow({
 	entry,
 	subFields,
-	row,
-	on,
+	rowState,
+	entryHandlers,
 }: {
 	entry: StoredEntry
 	subFields: SubFieldRow[]
-	row: RowState
-	on: EntryHandlers
+	rowState: RowState
+	entryHandlers: EntryHandlers
 }) {
 	const parts = entryParts(subFields, entry.cells)
 	const name = entryName(parts)
 	const editRef = useRef<HTMLButtonElement>(null)
 
 	useEffect(() => {
-		if (row.focus) {
+		if (rowState.focus) {
 			;(editRef.current as HTMLButtonElement).focus()
 		}
-	}, [row.focus])
+	}, [rowState.focus])
 
-	if (row.mode === 'edit') {
+	if (rowState.mode === 'edit') {
 		return (
 			<LogItem aria-label={name}>
 				<EntryEditor
 					subFields={subFields}
 					cells={entry.cells}
 					name={name}
-					pending={row.pending}
-					locked={row.locked}
-					onSave={(draft) => void on.save(entry.id, draft)}
-					onCancel={() => on.cancel(entry.id)}
+					isSaving={rowState.isWriting}
+					isLocked={rowState.isLocked}
+					onSave={(sentDraft, currentDraft) => void entryHandlers.save(entry.id, sentDraft, currentDraft)}
+					onCancel={() => entryHandlers.cancel(entry.id)}
 				/>
 			</LogItem>
 		)
@@ -71,10 +71,10 @@ export function EntryRow({
 			actions={
 				<RowActions
 					name={name}
-					locked={row.locked}
+					isLocked={rowState.isLocked}
 					editRef={editRef}
-					onEdit={() => on.edit(entry.id)}
-					onRemove={() => on.remove(entry.id)}
+					onEdit={() => entryHandlers.edit(entry.id)}
+					onRemove={() => entryHandlers.remove(entry.id)}
 				/>
 			}
 			body={parts.body}
@@ -95,13 +95,13 @@ export function EntryRow({
  */
 function RowActions({
 	name,
-	locked,
+	isLocked,
 	editRef,
 	onEdit,
 	onRemove,
 }: {
 	name: string
-	locked: boolean
+	isLocked: boolean
 	editRef: RefObject<HTMLButtonElement | null>
 	onEdit: () => void
 	onRemove: () => void
@@ -114,7 +114,7 @@ function RowActions({
 				variant="minimal"
 				tone="neutral"
 				size="compact"
-				disabled={locked}
+				disabled={isLocked}
 				label={sprintf(__('Edit entry: %(name)s', 'alphone-fields'), { name })}
 				onClick={onEdit}
 			/>
@@ -123,7 +123,7 @@ function RowActions({
 				variant="minimal"
 				tone="neutral"
 				size="compact"
-				disabled={locked}
+				disabled={isLocked}
 				label={sprintf(__('Remove entry: %(name)s', 'alphone-fields'), { name })}
 				onClick={onRemove}
 			/>
@@ -140,25 +140,30 @@ function EntryEditor({
 	subFields,
 	cells,
 	name,
-	pending,
-	locked,
+	isSaving,
+	isLocked,
 	onSave,
 	onCancel,
 }: {
 	subFields: SubFieldRow[]
 	cells: Record<string, unknown>
 	name: string
-	pending: boolean
-	locked: boolean
-	onSave: (draft: EntryText) => void
+	isSaving: boolean
+	isLocked: boolean
+	onSave: (sentDraft: EntryText, currentDraft: () => EntryText) => void
 	onCancel: () => void
 }) {
 	const [draft, setDraft] = useState(() => entryText(subFields, cells))
+	const draftRef = useRef(draft)
 	const formRef = useRef<HTMLFormElement>(null)
 
 	useEffect(() => {
 		focusFirstControl(formRef.current as HTMLFormElement)
 	}, [])
+
+	useLayoutEffect(() => {
+		draftRef.current = draft
+	})
 
 	return (
 		<form
@@ -167,20 +172,19 @@ function EntryEditor({
 			aria-label={sprintf(__('Edit entry: %(name)s', 'alphone-fields'), { name })}
 			onSubmit={(event) => {
 				event.preventDefault()
-				onSave(draft)
+				onSave(draft, () => draftRef.current)
 			}}
 		>
 			<EntryCells
 				subFields={subFields}
 				draft={draft}
-				disabled={locked}
-				onChange={(key, text) => setDraft((held) => ({ ...held, [key]: text }))}
+				onChange={(key, text) => setDraft((previousDraft) => ({ ...previousDraft, [key]: text }))}
 			/>
 			<Stack direction="row" gap="sm" align="center">
-				<Button type="submit" size="compact" disabled={locked || isBlank(draft)} loading={pending}>
+				<Button type="submit" size="compact" disabled={isLocked || isBlank(draft)} loading={isSaving}>
 					{__('Save entry', 'alphone-fields')}
 				</Button>
-				<Button variant="minimal" tone="neutral" size="compact" disabled={locked} onClick={onCancel}>
+				<Button variant="minimal" tone="neutral" size="compact" disabled={isLocked} onClick={onCancel}>
 					{__('Cancel', 'alphone-fields')}
 				</Button>
 			</Stack>

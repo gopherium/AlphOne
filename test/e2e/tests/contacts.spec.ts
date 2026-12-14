@@ -1,13 +1,35 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+/**
+ * Watches the page from now on for a question drawn, however briefly.
+ * @param page - The page to watch.
+ * @returns What tells whether a question has shown since the watch began.
+ */
+async function watchForQuestion(page: Page): Promise<() => Promise<boolean>> {
+	const questionStateHandle = await page.evaluateHandle(() => {
+		const questionSelector = '[role="alertdialog"]'
+		const questionState = { hasQuestionShown: false }
+		const questionObserver = new MutationObserver((changes) => {
+			const addedElements = changes.flatMap(({ addedNodes }) => [...addedNodes]).filter((node) => node instanceof Element)
+			questionState.hasQuestionShown ||= addedElements.some(
+				(element) => element.matches(questionSelector) || element.querySelector(questionSelector) !== null,
+			)
+		})
+		questionObserver.observe(document.body, { childList: true, subtree: true })
+		return questionState
+	})
+	return () => questionStateHandle.evaluate((questionState) => questionState.hasQuestionShown)
+}
 
 test('creates a contact, adds and removes an identity, searches, and renames it', async ({
 	page,
 }) => {
 	const stamp = Date.now()
 	const name = `Customer ${stamp}`
-	const renamed = `Customer ${stamp} Ltd`
+	const newName = `Customer ${stamp} Ltd`
 	const email = `user${stamp}@example.com`
 
 	await page.goto('/')
@@ -26,9 +48,9 @@ test('creates a contact, adds and removes an identity, searches, and renames it'
 	await expect(page.getByText(`Email: ${email} (Work)`)).toBeVisible()
 
 	await page.getByRole('button', { name: `Remove ${email}` }).click()
-	const question = page.getByRole('alertdialog', { name: `Remove ${email}?` })
-	await question.getByRole('button', { name: 'Remove', exact: true }).click()
-	await expect(question).toBeHidden()
+	const removeDialog = page.getByRole('alertdialog', { name: `Remove ${email}?` })
+	await removeDialog.getByRole('button', { name: 'Remove', exact: true }).click()
+	await expect(removeDialog).toBeHidden()
 	await expect(page.getByText('No identities yet.')).toBeVisible()
 	await expect(page.getByRole('combobox', { name: 'Channel' })).toBeFocused()
 
@@ -38,41 +60,41 @@ test('creates a contact, adds and removes an identity, searches, and renames it'
 	await page.getByRole('link', { name }).first().click()
 	await expect(page.getByRole('heading', { name })).toBeVisible()
 
-	await page.getByLabel('Name', { exact: true }).fill(renamed)
-	await page.getByRole('button', { name: 'Save', exact: true }).click()
+	await page.getByLabel('Name (Required)', { exact: true }).fill(newName)
+	await page.getByRole('button', { name: 'Save changes', exact: true }).click()
 	await expect(page.locator('.godmin-toasts').getByText('Name updated.')).toBeVisible()
-	await expect(page.getByRole('heading', { name: renamed })).toBeVisible()
+	await expect(page.getByRole('heading', { name: newName })).toBeVisible()
 
 	await menu.getByRole('link', { name: 'Contacts' }).click()
 	await page.getByRole('searchbox', { name: 'Search contacts…' }).fill(String(stamp))
-	await expect(page.getByRole('row').filter({ hasText: renamed })).toHaveCount(1)
+	await expect(page.getByRole('row').filter({ hasText: newName })).toHaveCount(1)
 })
 
 test('saves a contact name with Enter and leaves the focus in the field', async ({ page }) => {
 	const stamp = Date.now()
 	const name = `Client ${stamp}`
-	const renamed = `Client ${stamp} renamed`
+	const newName = `Client ${stamp} renamed`
 
 	await page.goto('/contacts/new')
 	await page.getByLabel('Name').fill(name)
 	await page.getByRole('button', { name: 'Create contact' }).click()
 	await expect(page.getByRole('heading', { name })).toBeVisible()
 
-	const field = page.getByLabel('Name', { exact: true })
-	await field.fill(renamed)
-	await field.press('Enter')
+	const nameField = page.getByLabel('Name (Required)', { exact: true })
+	await nameField.fill(newName)
+	await nameField.press('Enter')
 
 	await expect(page.locator('.godmin-toasts').getByText('Name updated.')).toBeVisible()
-	await expect(field).toBeFocused()
+	await expect(nameField).toBeFocused()
 
 	await page.reload()
-	await expect(page.getByRole('heading', { name: renamed })).toBeVisible()
+	await expect(page.getByRole('heading', { name: newName })).toBeVisible()
 })
 
 test('sends one rename for Enter, none for a clean or blank name and none more while it saves', async ({ page }) => {
 	const stamp = Date.now()
 	const name = `Client ${stamp}`
-	let renames = 0
+	let renameCount = 0
 
 	await page.goto('/contacts/new')
 	await page.getByLabel('Name').fill(name)
@@ -80,54 +102,119 @@ test('sends one rename for Enter, none for a clean or blank name and none more w
 	await expect(page.getByRole('heading', { name })).toBeVisible()
 	await page.route('**/api/graphql', async (route) => {
 		if (route.request().postData()?.includes('RenameContact')) {
-			renames += 1
+			renameCount += 1
 			await new Promise((resolve) => setTimeout(resolve, 300))
 		}
 		await route.continue()
 	})
 
-	const field = page.getByLabel('Name', { exact: true })
-	await field.press('Enter')
-	await field.fill('')
-	await field.press('Enter')
-	await field.fill(`${name} renamed`)
-	await field.press('Enter')
-	await field.press('Enter')
+	const nameField = page.getByLabel('Name (Required)', { exact: true })
+	await nameField.press('Enter')
+	await nameField.fill('')
+	await nameField.press('Enter')
+	await nameField.fill(`${name} renamed`)
+	await nameField.press('Enter')
+	await nameField.press('Enter')
 
 	await expect(page.locator('.godmin-toasts').getByText('Name updated.')).toBeVisible()
-	expect(renames).toBe(1)
+	expect(renameCount).toBe(1)
+})
+
+test('leaves the focus in the name field when Try again is pressed on a blank name', async ({ page }) => {
+	const stamp = Date.now()
+	const name = `Client ${stamp}`
+	let renameCount = 0
+
+	await page.goto('/contacts/new')
+	await page.getByLabel('Name').fill(name)
+	await page.getByRole('button', { name: 'Create contact' }).click()
+	await expect(page.getByRole('heading', { name })).toBeVisible()
+	await page.route('**/api/graphql', async (route) => {
+		if (route.request().postData()?.includes('RenameContact')) {
+			renameCount += 1
+			await route.fulfill({ json: { data: null, errors: [{ message: 'bad gateway' }] } })
+			return
+		}
+		await route.continue()
+	})
+
+	const nameField = page.getByLabel('Name (Required)', { exact: true })
+	await nameField.fill(`${name} renamed`)
+	await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+	const tryAgainButton = page.getByRole('button', { name: 'Try again', exact: true })
+	await expect(tryAgainButton).toBeVisible()
+	await nameField.fill('')
+	await tryAgainButton.click()
+
+	await expect(nameField).toBeFocused()
+	await expect(nameField).toHaveAccessibleDescription('A contact needs a name.')
+	expect(renameCount).toBe(1)
 })
 
 test('warns before a reload throws away an unsaved name', async ({ page }) => {
 	const stamp = Date.now()
 	const name = `Client ${stamp}`
-	const renamed = `Client ${stamp} again`
+	const newName = `Client ${stamp} again`
 
 	await page.goto('/contacts/new')
 	await page.getByLabel('Name').fill(name)
 	await page.getByRole('button', { name: 'Create contact' }).click()
 	await expect(page.getByRole('heading', { name })).toBeVisible()
 
-	const field = page.getByLabel('Name', { exact: true })
-	await field.click()
-	await field.fill(renamed)
-	await expect(page.getByRole('heading', { name: renamed })).toBeVisible()
+	const nameField = page.getByLabel('Name (Required)', { exact: true })
+	await nameField.click()
+	await nameField.fill(newName)
+	await expect(page.getByRole('heading', { name: newName })).toBeVisible()
 
-	let asked = ''
+	let dialogType = ''
 	page.once('dialog', (dialog) => {
-		asked = dialog.type()
+		dialogType = dialog.type()
 		void dialog.accept()
 	})
 	await page.reload()
 
-	expect(asked).toBe('beforeunload')
-	await expect(field).toHaveValue(name)
+	expect(dialogType).toBe('beforeunload')
+	await expect(nameField).toHaveValue(name)
+})
+
+test('leaves for the contacts without a question when the breadcrumb is pressed while the rename runs', async ({
+	page,
+}) => {
+	const stamp = Date.now()
+	const name = `Client ${stamp}`
+	let releaseRename = () => {}
+	const renameAnswerGate = new Promise<void>((resolve) => {
+		releaseRename = resolve
+	})
+
+	await page.goto('/contacts/new')
+	await page.getByLabel('Name').fill(name)
+	await page.getByRole('button', { name: 'Create contact' }).click()
+	await expect(page.getByRole('heading', { name })).toBeVisible()
+	await page.route('**/api/graphql', async (route) => {
+		if (route.request().postData()?.includes('RenameContact')) {
+			await renameAnswerGate
+		}
+		await route.continue()
+	})
+	const hasQuestionShown = await watchForQuestion(page)
+
+	await page.getByLabel('Name (Required)', { exact: true }).fill(`${name} renamed`)
+	const saveButton = page.getByRole('button', { name: 'Save changes', exact: true })
+	await saveButton.click()
+	await expect(saveButton).toHaveAttribute('aria-disabled', 'true')
+	await page.getByRole('navigation', { name: 'Breadcrumbs' }).getByRole('link', { name: 'Contacts' }).click()
+	releaseRename()
+
+	await expect(page.getByRole('heading', { name: 'Contacts' })).toBeVisible()
+	await expect(page).toHaveURL(/\/contacts(\?.*)?$/)
+	expect(await hasQuestionShown()).toBe(false)
 })
 
 test('renames a contact from its row in a dialog that hands the Name field the focus', async ({ page }) => {
 	const stamp = Date.now()
 	const name = `Client ${stamp}`
-	const renamed = `Client ${stamp} again`
+	const newName = `Client ${stamp} again`
 
 	await page.goto('/contacts/new')
 	await page.getByLabel('Name').fill(name)
@@ -141,12 +228,12 @@ test('renames a contact from its row in a dialog that hands the Name field the f
 	await page.getByRole('menuitem', { name: 'Rename', exact: true }).click()
 
 	const dialog = page.getByRole('dialog', { name: 'Rename' })
-	const field = dialog.getByRole('textbox', { name: 'Name' })
-	await expect(field).toBeFocused()
-	await field.fill(renamed)
+	const nameField = dialog.getByRole('textbox', { name: 'Name' })
+	await expect(nameField).toBeFocused()
+	await nameField.fill(newName)
 	await dialog.getByRole('button', { name: 'Save', exact: true }).click()
 
 	await expect(dialog).toBeHidden()
 	await expect(page.locator('.godmin-toasts').getByText('Name updated.')).toBeVisible()
-	await expect(page.getByRole('row').filter({ hasText: renamed })).toHaveCount(1)
+	await expect(page.getByRole('row').filter({ hasText: newName })).toHaveCount(1)
 })

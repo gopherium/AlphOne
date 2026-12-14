@@ -173,14 +173,23 @@ export function rejectionMessage(failure: unknown): string {
 }
 
 /**
+ * Returns the words a server sent with a failed write, on their own.
+ * @param error - The failure the write answered with.
+ * @returns The sentence of the reason the server named or its words rejecting the values, else an empty string.
+ */
+export function serverFailureMessage(error: unknown): string {
+	return namesReason(error) ? spokenMessage(error) : rejectionMessage(error)
+}
+
+/**
  * Returns what a failed write says: what failed, then the server's words when it named a reason or rejected the values.
  * @param failureSummary - The sentence naming what failed.
  * @param error - The failure the write answered with.
  * @returns The words of the toast.
  */
 export function writeFailure(failureSummary: string, error: unknown): string {
-	const message = namesReason(error) ? spokenMessage(error) : rejectionMessage(error)
-	return message === '' ? failureSummary : `${failureSummary} ${message}`
+	const serverMessage = serverFailureMessage(error)
+	return serverMessage === '' ? failureSummary : `${failureSummary} ${serverMessage}`
 }
 
 /**

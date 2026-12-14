@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { LIST_CHROME_DOMAIN, listChromeCatalogFor } from '@gopherium/godmin'
+import { DEFAULT_TEXT_DOMAIN, defaultDomainCatalogFor } from '@gopherium/godmin'
 import { globCatalogs, startLocale } from '@gopherium/gottext'
 import type { Catalog, CatalogEntry } from '@gopherium/gottext'
 import { DOMAIN as BRICK_DOMAIN, catalogFor as brickCatalogFor } from '@gopherium/react-auth'
@@ -14,8 +14,8 @@ import { plugins } from '../plugins'
 /** DOMAIN is the text domain AlphOne's own strings answer under. */
 export const DOMAIN = 'alphone'
 
-/** own holds the catalogues built from the committed sources. */
-const own = import.meta.glob<{ default: Catalog }>('../languages/*.json')
+/** alphoneCatalogs holds the catalogues built from the committed sources. */
+const alphoneCatalogs = import.meta.glob<{ default: Catalog }>('../languages/*.json')
 
 /**
  * Returns the catalogue entry each plugin declares, skipping the ones declaring none.
@@ -32,10 +32,10 @@ export function declaredEntries(registered: FrontendPlugin[]): CatalogEntry[] {
  */
 export function localeEntries(): CatalogEntry[] {
 	return [
-		{ domain: DOMAIN, load: globCatalogs(own) },
+		{ domain: DOMAIN, load: globCatalogs(alphoneCatalogs) },
 		...declaredEntries(plugins),
 		{ domain: BRICK_DOMAIN, load: brickCatalogFor },
-		{ domain: LIST_CHROME_DOMAIN, load: listChromeCatalogFor },
+		{ domain: DEFAULT_TEXT_DOMAIN, load: defaultDomainCatalogFor },
 	]
 }
 

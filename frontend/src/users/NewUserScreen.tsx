@@ -6,8 +6,8 @@ import {
 	PageBreadcrumb,
 	PageBreadcrumbs,
 	PageScreen,
+	RequiredField,
 	Text,
-	ValidatedInputControl,
 	ValidationError,
 	__,
 	rejectionMessage,
@@ -16,7 +16,6 @@ import {
 	useToaster,
 	writeFailure,
 } from '@alphone/frontend-sdk'
-import type { RejectedField } from '@alphone/frontend-sdk'
 import {
 	ValidationError as AccountValidationError,
 	fieldError,
@@ -28,43 +27,19 @@ import { RoleSelect, addUserErrorMessageOf } from '@gopherium/react-auth/wpds/us
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useId, useRef, useState } from 'react'
-import type { ComponentProps, RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 
 import { accountErrorMessages } from './errorMessages'
 import { roleLabels, startingRole } from './roles'
 
-/** FieldProps are the props of the WPDS field a required field draws. */
-type FieldProps = ComponentProps<typeof ValidatedInputControl>
-
-/** RequiredFieldProps are what a field the form needs filled takes beside the props of the WPDS field. */
-type RequiredFieldProps = Omit<FieldProps, 'value' | 'required' | 'customValidity' | 'ref'> & {
-	/** value is what the field holds. */
-	value: string
-	/** rejectedField is the server's rejection of the field's value, if any, and the ref that ties it to the field. */
-	rejectedField: RejectedField
-	/** missingValueMessage is the words the field shows under it while it holds nothing but spaces. */
-	missingValueMessage: string
-}
-
 /**
- * Renders a field the form needs filled, its words under it once the reader leaves it or sends the form.
- * @param props - The value, the server's rejection of it, the words for a missing value and the field's own props.
- * @returns The field.
- */
-function RequiredField({ rejectedField: { ref, validity }, missingValueMessage, ...fieldProps }: RequiredFieldProps) {
-	const missingValueValidity =
-		fieldProps.value.trim() === '' ? { type: 'invalid' as const, message: missingValueMessage } : undefined
-	return <ValidatedInputControl {...fieldProps} ref={ref} required customValidity={validity ?? missingValueValidity} />
-}
-
-/**
- * Returns the words a refused invitation reads as, the server's own only for a refused value it named no code for.
+ * Returns the words a rejected invitation reads as, the server's own only for a rejected value it named no code for.
  * @param error - The mutation error.
- * @returns The words, empty when the refusal has none worth showing.
+ * @returns The words, empty when the rejection has none worth showing.
  */
-function refusalWords(error: unknown): string {
-	const unnamed = error instanceof AccountValidationError && error.code === undefined ? error.message : ''
-	return addUserErrorMessageOf(error, accountErrorMessages(), unnamed)
+function inviteErrorMessage(error: unknown): string {
+	const uncodedErrorMessage = error instanceof AccountValidationError && error.code === undefined ? error.message : ''
+	return addUserErrorMessageOf(error, accountErrorMessages(), uncodedErrorMessage)
 }
 
 /**
@@ -73,18 +48,18 @@ function refusalWords(error: unknown): string {
  * @returns The validation error, or nothing when the failure has no words worth showing.
  */
 function inviteFailure(error: unknown): ValidationError | undefined {
-	const words = fieldError(error)?.message ?? refusalWords(error)
-	return words === '' ? undefined : new ValidationError(words)
+	const inviteFailureMessage = fieldError(error)?.message ?? inviteErrorMessage(error)
+	return inviteFailureMessage === '' ? undefined : new ValidationError(inviteFailureMessage)
 }
 
 /**
- * Returns the box of the form a failed invitation is about.
+ * Returns the name of the form field a failed invitation is about.
  * @param error - The mutation error.
- * @returns The box, or nothing when the failure is about no box the form holds.
+ * @returns The field name, or nothing when the failure is about no field the form holds.
  */
-function inviteBox(error: unknown): 'email' | 'name' | undefined {
-	const about = fieldError(error)?.field
-	return about === 'email' || about === 'name' ? about : undefined
+function rejectedFieldName(error: unknown): 'email' | 'name' | undefined {
+	const errorFieldName = fieldError(error)?.field
+	return errorFieldName === 'email' || errorFieldName === 'name' ? errorFieldName : undefined
 }
 
 /**
@@ -114,11 +89,36 @@ function useIsUnmounted(): RefObject<boolean> {
 }
 
 /**
- * Renders the invitation form.
- * @param props - What runs when the mail went out, and what runs with the link when no mail server delivered it.
- * @returns The form.
+ * Renders the Add User page around the view it shows, with the buttons of its page header.
+ * @param props - The buttons of the page header, none for a view that sends nothing, and the view.
+ * @returns The page.
  */
-function InvitationForm({
+function AddUserPage({ actions, children }: { actions?: ReactNode; children: ReactNode }) {
+	return (
+		<PageScreen
+			title={__('Add User', 'alphone')}
+			subtitle={__('Create a brand new user and add them to this workspace.', 'alphone')}
+			breadcrumbs={
+				<PageBreadcrumbs label={__('Breadcrumbs', 'alphone')}>
+					<PageBreadcrumb render={<Link to="/users" activeOptions={{ exact: true }} />}>
+						{__('Users', 'alphone')}
+					</PageBreadcrumb>
+				</PageBreadcrumbs>
+			}
+			headingLevel={2}
+			actions={actions}
+		>
+			{children}
+		</PageScreen>
+	)
+}
+
+/**
+ * Renders the Add User page with the invitation form, its Send invitation in the page header.
+ * @param props - What runs when the mail went out, and what runs with the link when no mail server delivered it.
+ * @returns The page.
+ */
+function InvitationFormPage({
 	onDelivered,
 	onUndelivered,
 }: {
@@ -128,18 +128,23 @@ function InvitationForm({
 	const queryClient = useQueryClient()
 	const toaster = useToaster()
 	const isUnmounted = useIsUnmounted()
+	const formId = useId()
 	const grantableRoles = useSession()?.grantable ?? []
 	const [email, setEmail] = useState('')
 	const [name, setName] = useState('')
 	const [role, setRole] = useState(() => startingRole(grantableRoles))
 	const rejectedFields = { email: useRejectedField(email), name: useRejectedField(name) }
 	const inviteMutation = useMutation({
-		mutationFn: (input: NewInvite) => invite({ ...input, email: input.email.trim(), name: input.name.trim() }),
+		mutationFn: (sentInvite: NewInvite) =>
+			invite({ ...sentInvite, email: sentInvite.email.trim(), name: sentInvite.name.trim() }),
 		onError: (error, sentInvite) => {
-			const fieldName = inviteBox(error)
-			const failure = inviteFailure(error)
-			if (fieldName === undefined || !rejectedFields[fieldName].reject(rejectionMessage(failure), sentInvite[fieldName])) {
-				toaster.show(writeFailure(__('Could not send the invitation.', 'alphone'), failure))
+			const fieldName = rejectedFieldName(error)
+			const inviteValidationError = inviteFailure(error)
+			if (
+				fieldName === undefined ||
+				!rejectedFields[fieldName].reject(rejectionMessage(inviteValidationError), sentInvite[fieldName])
+			) {
+				toaster.show(writeFailure(__('Could not send the invitation.', 'alphone'), inviteValidationError))
 			}
 		},
 		onSuccess: async (invitation) => {
@@ -158,35 +163,41 @@ function InvitationForm({
 	})
 
 	return (
-		<form
-			className="godmin-form"
-			onSubmit={(event) => {
-				event.preventDefault()
-				inviteMutation.mutate({ email, name, role })
-			}}
+		<AddUserPage
+			actions={
+				<Button type="submit" form={formId} size="compact" loading={inviteMutation.isPending}>
+					{__('Send invitation', 'alphone')}
+				</Button>
+			}
 		>
-			<RequiredField
-				label={__('Email', 'alphone')}
-				type="email"
-				autoComplete="off"
-				value={email}
-				rejectedField={rejectedFields.email}
-				missingValueMessage={__('Please enter an email address.', 'alphone')}
-				onChange={(event) => setEmail(event.target.value)}
-			/>
-			<RequiredField
-				label={__('Name', 'alphone')}
-				autoComplete="off"
-				value={name}
-				rejectedField={rejectedFields.name}
-				missingValueMessage={__('Please provide a name.', 'alphone')}
-				onChange={(event) => setName(event.target.value)}
-			/>
-			<RoleSelect grantable={grantableRoles} value={role} onChange={setRole} roleLabels={roleLabels()} />
-			<Button type="submit" loading={inviteMutation.isPending}>
-				{__('Send invitation', 'alphone')}
-			</Button>
-		</form>
+			<form
+				id={formId}
+				className="godmin-form"
+				onSubmit={(event) => {
+					event.preventDefault()
+					inviteMutation.mutate({ email, name, role })
+				}}
+			>
+				<RequiredField
+					label={__('Email', 'alphone')}
+					type="email"
+					autoComplete="off"
+					value={email}
+					rejectedField={rejectedFields.email}
+					missingValueMessage={__('Please enter an email address.', 'alphone')}
+					onChange={(event) => setEmail(event.target.value)}
+				/>
+				<RequiredField
+					label={__('Name', 'alphone')}
+					autoComplete="off"
+					value={name}
+					rejectedField={rejectedFields.name}
+					missingValueMessage={__('Please provide a name.', 'alphone')}
+					onChange={(event) => setName(event.target.value)}
+				/>
+				<RoleSelect grantable={grantableRoles} value={role} onChange={setRole} roleLabels={roleLabels()} />
+			</form>
+		</AddUserPage>
 	)
 }
 
@@ -202,10 +213,10 @@ function ActivationLink({
 	link: string
 	onDone: () => void | Promise<void>
 }) {
-	const linkInput = useRef<HTMLInputElement>(null)
+	const linkInputRef = useRef<HTMLInputElement>(null)
 	const statusId = useId()
 	useEffect(() => {
-		linkInput.current?.focus()
+		linkInputRef.current?.focus()
 	}, [])
 
 	return (
@@ -214,7 +225,7 @@ function ActivationLink({
 				{__('No mail server is configured. Deliver the activation link by hand.', 'alphone')}
 			</Text>
 			<InputControl
-				ref={linkInput}
+				ref={linkInputRef}
 				label={__('Activation link', 'alphone')}
 				aria-describedby={statusId}
 				readOnly
@@ -226,33 +237,20 @@ function ActivationLink({
 }
 
 /**
- * Renders the invitation form, reporting the handled invitation upward or
+ * Renders the Add User page with the invitation form, reporting the handled invitation upward or
  * showing the activation link when no mail server delivered it.
- * @param onCreated - Called once the invitation is handled.
+ * @param onDone - Called once the invitation is handled.
  * @returns The new user screen.
  */
-function NewUserScreen({ onCreated }: { onCreated: () => void | Promise<void> }) {
+function NewUserScreen({ onDone }: { onDone: () => void | Promise<void> }) {
 	const [activationLink, setActivationLink] = useState<string | null>(null)
 
-	return (
-		<PageScreen
-			title={__('Add User', 'alphone')}
-			subtitle={__('Create a brand new user and add them to this workspace.', 'alphone')}
-			breadcrumbs={
-				<PageBreadcrumbs label={__('Breadcrumbs', 'alphone')}>
-					<PageBreadcrumb render={<Link to="/users" activeOptions={{ exact: true }} />}>
-						{__('Users', 'alphone')}
-					</PageBreadcrumb>
-				</PageBreadcrumbs>
-			}
-			headingLevel={2}
-		>
-			{activationLink === null ? (
-				<InvitationForm onDelivered={onCreated} onUndelivered={setActivationLink} />
-			) : (
-				<ActivationLink link={activationLink} onDone={onCreated} />
-			)}
-		</PageScreen>
+	return activationLink === null ? (
+		<InvitationFormPage onDelivered={onDone} onUndelivered={setActivationLink} />
+	) : (
+		<AddUserPage>
+			<ActivationLink link={activationLink} onDone={onDone} />
+		</AddUserPage>
 	)
 }
 
@@ -262,5 +260,5 @@ function NewUserScreen({ onCreated }: { onCreated: () => void | Promise<void> })
  */
 export function NewUserRoute() {
 	const navigate = useNavigate()
-	return <NewUserScreen onCreated={() => navigate({ to: '/users' })} />
+	return <NewUserScreen onDone={() => navigate({ to: '/users' })} />
 }

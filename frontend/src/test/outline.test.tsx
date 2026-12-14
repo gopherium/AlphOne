@@ -8,8 +8,7 @@ vi.mock('@alphone/frontend-sdk/dataviews', () => ({
 	DataViews: () => <table />,
 	DataForm: () => <form />,
 	filterSortAndPaginate: (data: unknown[]) => ({ data, paginationInfo: { totalItems: data.length, totalPages: 1 } }),
-	readyListDates: () => {},
-	useEnableWpCompatOverlaySlot: () => {},
+	startDatesInDisplayLocale: () => {},
 }))
 
 import { createAppRouter } from '../router'

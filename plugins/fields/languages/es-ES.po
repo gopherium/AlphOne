@@ -266,6 +266,10 @@ msgid "The fields could not be loaded."
 msgstr "No se han podido cargar los campos."
 
 #, fuzzy
+msgid "The fields order has been saved."
+msgstr "Se ha guardado el orden de los campos."
+
+#, fuzzy
 msgid "Could not order the fields."
 msgstr "No se han podido ordenar los campos."
 

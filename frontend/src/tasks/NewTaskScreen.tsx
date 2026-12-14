@@ -4,8 +4,8 @@ import {
 	Button,
 	InputControl,
 	PageScreen,
+	RequiredField,
 	Text,
-	ValidatedInputControl,
 	__,
 	sprintf,
 	useGraph,
@@ -15,11 +15,11 @@ import {
 	useToaster,
 	writeFailure,
 } from '@alphone/frontend-sdk'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 
 import { contactNameQuery, contactsQuery } from '../contacts/operations'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
-import { isValidDate, timeInput, titleRejectionMessage } from './format'
+import { timeInput, titleRejectionMessage } from './format'
 import { createTaskMutation } from './operations'
 import { PrioritySelect } from './PrioritySelect'
 import { TaskBreadcrumbs } from './TaskScreen'
@@ -76,70 +76,80 @@ export function NewTaskScreen({
 }) {
 	const graph = useGraph()
 	const toaster = useToaster()
+	const formId = useId()
 	const [title, setTitle] = useState('')
 	const [dueOn, setDueOn] = useState(date)
-	const [time, setTime] = useState('')
+	const [dueTime, setDueTime] = useState('')
 	const [priority, setPriority] = useState(0)
 	const { contact, setContact, isContactLoading } = usePickedContact(contactId)
 	const [{ fetching: isCreating }, runCreate] = useGraphMutation(createTaskMutation)
 	const rejectedTitle = useRejectedField(title)
-	const { ref: titleFieldRef, validity: titleValidity } = rejectedTitle
-	const submit = async () => {
-		const result = await runCreate({
+	const createTask = async () => {
+		const createResult = await runCreate({
 			input: {
 				title,
 				dueOn,
-				...timeInput(time),
+				...timeInput(dueTime),
 				priority,
 				...(contact === null ? {} : { contactId: contact.id }),
 			},
 		})
-		if (result.data) {
+		if (createResult.data) {
 			toaster.show(__('Task added.', 'alphone'))
 			graph.refetch(['DayTasks', 'OverdueTasks'])
-			onCreated(result.data.createTask.task)
-		} else if (!rejectedTitle.reject(titleRejectionMessage(result.error), title)) {
-			toaster.show(writeFailure(__('Could not create the task.', 'alphone'), result.error))
+			onCreated(createResult.data.createTask.task)
+		} else if (!rejectedTitle.reject(titleRejectionMessage(createResult.error), title)) {
+			toaster.show(writeFailure(__('Could not create the task.', 'alphone'), createResult.error))
 		}
 	}
 
 	return (
-		<PageScreen title={__('New task', 'alphone')} breadcrumbs={<TaskBreadcrumbs date={date} />} headingLevel={2}>
+		<PageScreen
+			title={__('New task', 'alphone')}
+			breadcrumbs={<TaskBreadcrumbs date={date} />}
+			headingLevel={2}
+			actions={
+				<Button
+					type="submit"
+					form={formId}
+					size="compact"
+					disabled={isCreating || isContactLoading}
+					loading={isCreating}
+				>
+					{__('Create task', 'alphone')}
+				</Button>
+			}
+		>
 			<form
+				id={formId}
 				className="godmin-form"
 				onSubmit={(event) => {
 					event.preventDefault()
-					void submit()
+					void createTask()
 				}}
 			>
-				<ValidatedInputControl
-					ref={titleFieldRef}
+				<RequiredField
 					label={__('Title', 'alphone')}
 					value={title}
-					customValidity={titleValidity}
+					rejectedField={rejectedTitle}
+					missingValueMessage={__('A task needs a title.', 'alphone')}
 					onChange={(event) => setTitle(event.target.value)}
 				/>
-				<InputControl
+				<RequiredField
 					label={__('Due date', 'alphone')}
 					type="date"
 					value={dueOn}
+					missingValueMessage={__('A task needs a due date.', 'alphone')}
 					onChange={(event) => setDueOn(event.target.value)}
 				/>
 				<InputControl
 					label={__('Time', 'alphone')}
 					type="time"
-					value={time}
-					onChange={(event) => setTime(event.target.value)}
+					value={dueTime}
+					onChange={(event) => setDueTime(event.target.value)}
 				/>
 				<PrioritySelect value={priority} onChange={setPriority} />
 				<ContactPicker contact={contact} onPick={setContact} />
-				<Button
-					type="submit"
-					disabled={title.trim() === '' || !isValidDate(dueOn) || isCreating || isContactLoading}
-					loading={isCreating}
-				>
-					{__('Create task', 'alphone')}
-				</Button>
 			</form>
 		</PageScreen>
 	)

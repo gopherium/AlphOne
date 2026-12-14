@@ -45,15 +45,15 @@ export function detailFor(id: string, name: string, identities: IdentityRow[]) {
 }
 
 /**
- * Returns the direct children of the form row that holds the named button.
- * @param button - The name of the row's submit button.
- * @returns The row's children, in order.
+ * Returns the form row that holds the field with a label.
+ * @param fieldLabel - The text of the field's label.
+ * @returns The form row.
  */
-export function formRowChildren(button: string) {
-	const row = screen.getByRole('button', { name: button }).parentElement
-	expect(row).toHaveClass('godmin-form__row')
-	expect(row?.parentElement).toHaveClass('godmin-form')
-	return [...(row as HTMLElement).children]
+export function formRowOf(fieldLabel: string) {
+	const formRow = screen.getByLabelText(fieldLabel).closest('.godmin-form__row')
+	expect(formRow).not.toBeNull()
+	expect(formRow?.parentElement).toHaveClass('godmin-form')
+	return formRow as HTMLElement
 }
 
 /**

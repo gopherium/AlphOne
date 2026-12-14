@@ -71,7 +71,9 @@ on its new day.
 
 For any other date or time, open the task and edit its **Due date** or
 **Time** field directly. To take the time off a task, empty the **Time**
-field and press **Save**.
+field and press **Save changes** in the page header. The **Title** and
+**Due date** fields are required, so a press with either one empty says what
+is missing under the field and saves nothing.
 
 ## Tasks on a contact
 

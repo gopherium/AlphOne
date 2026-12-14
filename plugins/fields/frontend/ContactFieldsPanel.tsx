@@ -19,10 +19,10 @@ import { textOf, typedValue } from './cellText'
 import type { SubFieldRow } from './cellText'
 import { FieldInput } from './cells'
 import { contactValuesDocument, valuesOperation } from './document'
-import { whenFocusStayed } from './focus'
+import { moveFocusIfStillAtStart } from './focus'
 import { fieldsQuery, writeContactFieldsMutation } from './operations'
 import { RepeaterEntries } from './RepeaterEntries'
-import type { GoneHandler } from './useEntryActions'
+import type { MissingRepeaterHandler } from './useEntryActions'
 
 /** FieldRow is one catalogue entry the panel renders an input for. */
 interface FieldRow {
@@ -49,7 +49,7 @@ export function ContactFieldsPanel({ contactId }: { contactId: string }) {
 }
 
 /**
- * Renders the fields of one contact once its stored values load, under a heading that takes focus when a repeater goes.
+ * Renders the fields of one contact once its stored values load, under a heading taking focus on a missing repeater.
  * @param props - The contact and the fields it holds values for.
  * @returns The fields, a spinner or the failed read.
  */
@@ -59,22 +59,29 @@ function FieldValues({ contactId, fields }: { contactId: string; fields: FieldRo
 		variables: { id: contactId },
 	})
 	const toaster = useToaster()
-	const heading = useId()
-	const onGone: GoneHandler = (message, from) => {
+	const headingId = useId()
+	const onMissingRepeater: MissingRepeaterHandler = (message, focusedElement) => {
 		toaster.show(message)
-		whenFocusStayed(from, () => (document.getElementById(heading) as HTMLElement).focus())
+		moveFocusIfStillAtStart(focusedElement, () => (document.getElementById(headingId) as HTMLElement).focus())
 	}
 	let body = <LoadingScreen label={__('Loading fields…', 'alphone-fields')} />
 	if (values.error) {
 		body = <ErrorNotice>{__('The fields could not be loaded.', 'alphone-fields')}</ErrorNotice>
 	} else if (values.data) {
-		const stored = (values.data.contact ?? {}) as Record<string, unknown>
-		body = <StoredFields contactId={contactId} fields={fields} stored={stored} onGone={onGone} />
+		const storedValues = (values.data.contact ?? {}) as Record<string, unknown>
+		body = (
+			<StoredFields
+				contactId={contactId}
+				fields={fields}
+				storedValues={storedValues}
+				onMissingRepeater={onMissingRepeater}
+			/>
+		)
 	}
 
 	return (
 		<Stack direction="column" gap="sm">
-			<SectionTitle id={heading} tabIndex={-1}>
+			<SectionTitle id={headingId} tabIndex={-1}>
 				{__('Fields', 'alphone-fields')}
 			</SectionTitle>
 			{body}
@@ -84,35 +91,35 @@ function FieldValues({ contactId, fields }: { contactId: string; fields: FieldRo
 
 /**
  * Renders the fields in the order the server lists them: a form per run of plain fields, a card per repeater.
- * @param props - The contact, its fields, the values the graph answered and the report of a repeater gone.
+ * @param props - The contact, its fields, the values the graph answered and the report of a missing repeater.
  * @returns The forms and the repeater cards.
  */
 function StoredFields({
 	contactId,
 	fields,
-	stored,
-	onGone,
+	storedValues,
+	onMissingRepeater,
 }: {
 	contactId: string
 	fields: FieldRow[]
-	stored: Record<string, unknown>
-	onGone: GoneHandler
+	storedValues: Record<string, unknown>
+	onMissingRepeater: MissingRepeaterHandler
 }) {
 	const edits = useFieldEdits(contactId, fields)
 	return (
 		<>
 			{fieldRuns(fields).map((run) => {
-				const [first] = run
-				return first.kind === 'REPEATER' ? (
+				const [firstField] = run
+				return firstField.kind === 'REPEATER' ? (
 					<RepeaterEntries
-						key={first.id}
+						key={firstField.id}
 						contactId={contactId}
-						field={first}
-						stored={stored[first.name]}
-						onGone={onGone}
+						field={firstField}
+						storedValue={storedValues[firstField.name]}
+						onMissingRepeater={onMissingRepeater}
 					/>
 				) : (
-					<FieldsForm key={first.id} fields={run} stored={stored} edits={edits} />
+					<FieldsForm key={firstField.id} fields={run} storedValues={storedValues} edits={edits} />
 				)
 			})}
 		</>
@@ -190,15 +197,15 @@ type FieldEdits = ReturnType<typeof useFieldEdits>
  */
 function FieldsForm({
 	fields,
-	stored,
+	storedValues,
 	edits,
 }: {
 	fields: FieldRow[]
-	stored: Record<string, unknown>
+	storedValues: Record<string, unknown>
 	edits: FieldEdits
 }) {
-	const changed = fields.some((field) => field.name in edits.edited)
-	const pressed = fields.some((field) => field.id === edits.pressedRun)
+	const isRunEdited = fields.some((field) => field.name in edits.edited)
+	const isRunPressed = fields.some((field) => field.id === edits.pressedRun)
 	return (
 		<form
 			className="godmin-form"
@@ -211,11 +218,11 @@ function FieldsForm({
 				<FieldInput
 					key={field.id}
 					field={field}
-					value={edits.edited[field.name] ?? textOf(stored[field.name])}
-					onChange={(next) => edits.edit(field.name, next)}
+					value={edits.edited[field.name] ?? textOf(storedValues[field.name])}
+					onChange={(text) => edits.edit(field.name, text)}
 				/>
 			))}
-			<Button type="submit" disabled={!changed || edits.saving} loading={edits.saving && pressed}>
+			<Button type="submit" disabled={!isRunEdited || edits.saving} loading={edits.saving && isRunPressed}>
 				{__('Save fields', 'alphone-fields')}
 			</Button>
 		</form>

@@ -21,6 +21,10 @@ msgstr "Un contacto necesita un nombre."
 msgid "A lifetime is zero days or more."
 msgstr "Una duración es de cero días o más."
 
+#, fuzzy
+msgid "A task needs a due date."
+msgstr "Una tarea necesita una fecha de vencimiento."
+
 msgid "A task needs a title."
 msgstr "Una tarea necesita un título."
 
@@ -340,6 +344,14 @@ msgid "Save"
 msgstr "Guardar"
 
 #, fuzzy
+msgid "Save changes"
+msgstr "Guardar cambios"
+
+#, fuzzy
+msgid "Saving changes"
+msgstr "Guardando cambios"
+
+#, fuzzy
 msgid "Scopes"
 msgstr "Ámbitos"
 
@@ -438,16 +450,8 @@ msgid "That webhook no longer exists."
 msgstr "Ese webhook ya no existe."
 
 #, fuzzy
-msgid "Could not save the language."
-msgstr "No se ha podido guardar el idioma."
-
-#, fuzzy
 msgid "Could not create the contact."
 msgstr "No se ha podido crear el contacto."
-
-#, fuzzy
-msgid "Could not save the contact."
-msgstr "No se ha podido guardar el contacto."
 
 #, fuzzy
 msgid "The contact could not be loaded."
@@ -546,6 +550,10 @@ msgstr "No puedes cambiar tu propio rol."
 #, fuzzy
 msgid "You cannot disable your own account."
 msgstr "No puedes desactivar tu propia cuenta."
+
+#, fuzzy
+msgid "Your changes couldn’t be saved."
+msgstr "No se han podido guardar los cambios."
 
 #, fuzzy
 msgid "Your role does not allow %(capability)s."
@@ -747,6 +755,10 @@ msgstr "No se ha podido revocar el token."
 #, fuzzy
 msgid "Too many attempts. Wait %(retryAfter)s seconds and try again."
 msgstr "Demasiados intentos. Espera %(retryAfter)s segundos e inténtalo de nuevo."
+
+#, fuzzy
+msgid "Try again"
+msgstr "Inténtalo de nuevo"
 
 #, fuzzy
 msgid "Undo"

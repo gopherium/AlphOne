@@ -44,6 +44,9 @@ msgstr ""
 msgid "A password runs to %(min)s characters at least."
 msgstr ""
 
+msgid "A task needs a due date."
+msgstr ""
+
 msgid "A task needs a title."
 msgstr ""
 
@@ -183,12 +186,6 @@ msgid "Could not create the token."
 msgstr ""
 
 msgid "Could not remove the identity."
-msgstr ""
-
-msgid "Could not save the contact."
-msgstr ""
-
-msgid "Could not save the language."
 msgstr ""
 
 msgid "Could not save the task."
@@ -427,6 +424,12 @@ msgstr[1] ""
 msgid "Save"
 msgstr ""
 
+msgid "Save changes"
+msgstr ""
+
+msgid "Saving changes"
+msgstr ""
+
 msgid "Scopes"
 msgstr ""
 
@@ -586,6 +589,9 @@ msgstr ""
 msgid "Too many attempts. Wait %(retryAfter)s seconds and try again."
 msgstr ""
 
+msgid "Try again"
+msgstr ""
+
 msgid "Undo"
 msgstr ""
 
@@ -617,6 +623,9 @@ msgid "You cannot change your own role."
 msgstr ""
 
 msgid "You cannot disable your own account."
+msgstr ""
+
+msgid "Your changes couldn’t be saved."
 msgstr ""
 
 msgid "Your role does not allow %(capability)s."

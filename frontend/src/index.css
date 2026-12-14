@@ -394,11 +394,6 @@
 	border-color: var(--wpds-color-stroke-surface-caution);
 }
 
-.alphone-tasks__actions {
-	display: flex;
-	gap: var(--wpds-dimension-gap-sm);
-}
-
 .alphone-tasks__contact a {
 	color: var(--wpds-color-foreground-content-neutral-weak);
 }
@@ -440,7 +435,7 @@
 	margin-left: auto;
 }
 
-.alphone-tasks__add .godmin-form__row > :not(.godmin-form__grow, button) {
+.alphone-tasks__add .godmin-form__row > :not(.godmin-form__grow) {
 	flex-grow: 0;
 }
 
@@ -453,14 +448,6 @@
 .alphone-tokens__grant {
 	flex: 1 1 0;
 	min-width: 0;
-}
-
-.godmin-form__row:has(input[data-validity-visible]:invalid) {
-	align-items: flex-start;
-}
-
-.godmin-form__row:has(input[data-validity-visible]:invalid) > button {
-	margin-block-start: calc(var(--wpds-typography-line-height-xs) + var(--wpds-dimension-gap-sm));
 }
 
 /* Small viewport overrides live together at the end of the sheet, so they
@@ -502,7 +489,7 @@
 		flex-basis: 100%;
 	}
 
-	.alphone-tasks__add .godmin-form__row > :not(.godmin-form__grow, button) {
+	.alphone-tasks__add .godmin-form__row > :not(.godmin-form__grow) {
 		flex-grow: 1;
 	}
 

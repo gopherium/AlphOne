@@ -22,14 +22,14 @@ function own(entry: Record<string, unknown>, key: string) {
 
 /**
  * Returns the text form of a stored value.
- * @param stored - The value the graph answered.
+ * @param storedValue - The value the graph answered.
  * @returns The text the input renders.
  */
-export function textOf(stored: unknown) {
-	if (stored === null || stored === undefined) {
+export function textOf(storedValue: unknown) {
+	if (storedValue === null || storedValue === undefined) {
 		return ''
 	}
-	return String(stored)
+	return String(storedValue)
 }
 
 /**

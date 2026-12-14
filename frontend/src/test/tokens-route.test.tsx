@@ -513,8 +513,8 @@ test('shows an empty state with a solid add button at its default size when no t
 	holding([])
 	renderAt('/users/tokens')
 
-	const title = await screen.findByRole('heading', { level: 3, name: 'No API tokens yet' })
-	const addTokenLink = within(title.closest('.godmin-empty') as HTMLElement).getByRole('link', { name: 'Add Token' })
+	const heading = await screen.findByRole('heading', { level: 3, name: 'No API tokens yet' })
+	const addTokenLink = within(heading.closest('.godmin-empty') as HTMLElement).getByRole('link', { name: 'Add Token' })
 	expect(addTokenLink).toHaveAttribute('href', '/users/tokens/new')
 	expect([...addTokenLink.classList]).toEqual(buttonLinkClasses('solid'))
 })
@@ -537,8 +537,8 @@ function drawingOf(icon: ReactElement): string | null | undefined {
  * @returns The path data of its icon.
  */
 async function emptyDrawing(title: string): Promise<string | null | undefined> {
-	const empty = (await screen.findByText(title)).closest('.godmin-empty')
-	return empty?.querySelector('svg path')?.getAttribute('d')
+	const emptyState = (await screen.findByText(title)).closest('.godmin-empty')
+	return emptyState?.querySelector('svg path')?.getAttribute('d')
 }
 
 test('draws a key on an empty token list', async () => {
@@ -557,10 +557,12 @@ test('draws the search icon on a token list a search narrowed to nothing', async
 test('says no result came back when a search finds no token, and offers no add button', async () => {
 	renderAt('/users/tokens?search=nothing')
 
-	const title = await screen.findByRole('heading', { level: 3, name: 'No results found' })
-	const empty = within(title.closest('.godmin-empty') as HTMLElement)
-	expect(empty.getByText("Try adjusting your search or filters to find what you're looking for.")).toBeInTheDocument()
-	expect(empty.queryByRole('link')).not.toBeInTheDocument()
+	const heading = await screen.findByRole('heading', { level: 3, name: 'No results found' })
+	const emptyState = within(heading.closest('.godmin-empty') as HTMLElement)
+	expect(
+		emptyState.getByText("Try adjusting your search or filters to find what you're looking for."),
+	).toBeInTheDocument()
+	expect(emptyState.queryByRole('link')).not.toBeInTheDocument()
 	expect(screen.queryByText('No API tokens yet')).not.toBeInTheDocument()
 })
 

@@ -14,7 +14,6 @@ import type { RouterHistory } from '@tanstack/react-router'
 import { CapabilityGate } from './CapabilityGate'
 import { NewContactRoute } from './contactRoutes'
 import { contactPanels, preloadContactPanels } from './contacts/panels'
-import { LanguageScreen } from './i18n/LanguageScreen'
 import { LANDING } from './landing'
 import { Layout } from './Layout'
 import { plugins } from './plugins'
@@ -111,7 +110,7 @@ const newTokenRoute = createRoute({
 const languageRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: '/language',
-	component: LanguageScreen,
+	component: lazyRouteComponent(() => import('./i18n/LanguageScreen'), 'LanguageScreen'),
 })
 
 const routeTree = rootRoute.addChildren([

@@ -46,7 +46,8 @@ browser's Back button brings you back to the same place.
 
 Open the actions menu at the end of a contact's row and choose
 **Rename**. Type the new name and press **Save**. You can also open the
-contact, edit the name field there and press **Save** in the page header.
+contact, edit the name field there and press **Save changes** in the page
+header.
 The new name applies everywhere immediately, including past conversations
 in the WhatsApp inbox, because conversations reference the contact rather
 than copying its name.
@@ -95,9 +96,19 @@ custom fields, which is where the work happens. The narrow one holds the
 name, the identities and the date the contact was created. On a narrow
 screen that column moves under the custom fields.
 
+The name field is required. **Save changes** turns on once you change the
+name. If you press it with the name empty, the page says **A contact needs
+a name.** under the field and saves nothing. You can keep typing while the
+name saves. What you type meanwhile stays unsaved, so **Save changes** turns
+on again for it. If the save fails, a notice above the tasks says so, with
+the server's reason if it gave one, and a **Try again** button that sends
+the name again. When the server rejects the name itself, the reason shows
+under the name field instead.
+
 If you leave the page before you save a new name, the page asks you first,
-with **Keep editing** and **Discard**. A reload or a closed tab shows the
-browser's own question instead.
+with **Keep editing** and **Discard**. If you leave while the name is
+saving, the page waits for the save and asks only if something is still
+unsaved. A reload or a closed tab shows the browser's own question instead.
 It asks only about the name, not about a custom field or a form you have
 not saved.
 

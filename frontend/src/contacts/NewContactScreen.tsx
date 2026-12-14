@@ -3,7 +3,7 @@
 import {
 	Button,
 	PageScreen,
-	ValidatedInputControl,
+	RequiredField,
 	__,
 	rejectionMessage,
 	useGraphMutation,
@@ -11,7 +11,7 @@ import {
 	useToaster,
 	writeFailure,
 } from '@alphone/frontend-sdk'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 
 import { ContactBreadcrumbs } from './ContactBreadcrumbs'
 import { createContactMutation } from './operations'
@@ -32,45 +32,46 @@ export function NewContactScreen({
 	onCreated: (contact: CreatedContact) => void
 }) {
 	const toaster = useToaster()
+	const formId = useId()
 	const [name, setName] = useState('')
 	const [{ fetching: isCreating }, runCreate] = useGraphMutation(createContactMutation)
 	const rejectedName = useRejectedField(name)
-	const { ref: nameFieldRef, validity: nameValidity } = rejectedName
-	const submit = async () => {
-		const result = await runCreate({ name })
-		if (result.data) {
+	const createContact = async () => {
+		const createResult = await runCreate({ name })
+		if (createResult.data) {
 			toaster.show(__('Contact added.', 'alphone'))
-			onCreated(result.data.createContact)
-		} else if (!rejectedName.reject(rejectionMessage(result.error), name)) {
-			toaster.show(writeFailure(__('Could not create the contact.', 'alphone'), result.error))
+			onCreated(createResult.data.createContact)
+		} else if (!rejectedName.reject(rejectionMessage(createResult.error), name)) {
+			toaster.show(writeFailure(__('Could not create the contact.', 'alphone'), createResult.error))
 		}
 	}
 
 	return (
-		<PageScreen title={__('New contact', 'alphone')} headingLevel={2} breadcrumbs={<ContactBreadcrumbs />}>
+		<PageScreen
+			title={__('New contact', 'alphone')}
+			headingLevel={2}
+			breadcrumbs={<ContactBreadcrumbs />}
+			actions={
+				<Button type="submit" form={formId} size="compact" loading={isCreating}>
+					{__('Create contact', 'alphone')}
+				</Button>
+			}
+		>
 			<form
+				id={formId}
 				className="godmin-form"
 				onSubmit={(event) => {
 					event.preventDefault()
-					void submit()
+					void createContact()
 				}}
 			>
-				<div className="godmin-form__row">
-					<ValidatedInputControl
-						ref={nameFieldRef}
-						label={__('Name', 'alphone')}
-						value={name}
-						customValidity={nameValidity}
-						onChange={(event) => setName(event.target.value)}
-					/>
-					<Button
-						type="submit"
-						disabled={name.trim() === '' || isCreating}
-						loading={isCreating}
-					>
-						{__('Create contact', 'alphone')}
-					</Button>
-				</div>
+				<RequiredField
+					label={__('Name', 'alphone')}
+					value={name}
+					rejectedField={rejectedName}
+					missingValueMessage={__('A contact needs a name.', 'alphone')}
+					onChange={(event) => setName(event.target.value)}
+				/>
 			</form>
 		</PageScreen>
 	)

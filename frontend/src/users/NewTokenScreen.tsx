@@ -7,9 +7,10 @@ import {
 	PageBreadcrumb,
 	PageBreadcrumbs,
 	PageScreen,
+	RequiredField,
 	Stack,
 	Text,
-	ValidatedInputControl,
+	ValidityIndicator,
 	__,
 	graphExtensions,
 	rejectionMessage,
@@ -21,7 +22,8 @@ import {
 } from '@alphone/frontend-sdk'
 import type { GraphFailure, TokenArea } from '@alphone/frontend-sdk'
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useId, useRef, useState } from 'react'
+import type { Ref } from 'react'
 
 import {
 	defaultLifetime,
@@ -31,12 +33,12 @@ import {
 } from './tokenFormat'
 import { apiTokenCreateMutation } from './tokenOperations'
 
-/** nameRequiredReason is the reason a mint fails for that is about its name. */
+/** nameRequiredReason is the reason a token create fails for that is about its name. */
 const nameRequiredReason = 'token_name_required'
 
 /**
- * Returns the words a failed mint rejected the token name with.
- * @param error - The failure the mint answered with.
+ * Returns the words a failed create rejected the token name with.
+ * @param error - The failure the create answered with.
  * @returns The server's words, or an empty string when the failure is not about the name.
  */
 function nameRejectionMessage(error: GraphFailure | undefined): string {
@@ -63,6 +65,7 @@ function scopesOf(areas: readonly TokenArea[], grants: Grants): string[] {
  * @returns The checkbox element.
  */
 function GrantBox({
+	ref,
 	area,
 	areaLabel,
 	access,
@@ -70,6 +73,7 @@ function GrantBox({
 	grants,
 	onGrant,
 }: {
+	ref?: Ref<HTMLSpanElement>
 	area: string
 	areaLabel: string
 	access: 'read' | 'write'
@@ -83,6 +87,7 @@ function GrantBox({
 	)
 	return (
 		<CheckboxControl
+			ref={ref}
 			className="alphone-tokens__grant"
 			label={label}
 			description={description}
@@ -93,17 +98,17 @@ function GrantBox({
 }
 
 /**
- * Renders the minted secret with the control copying it.
+ * Renders the secret of a new token with the control copying it.
  * @returns The secret panel.
  */
-function MintedSecret({ secret }: { secret: string }) {
-	const [copied, setCopied] = useState<boolean | null>(null)
-	const copy = async () => {
+function TokenSecret({ secret }: { secret: string }) {
+	const [isCopied, setIsCopied] = useState<boolean | null>(null)
+	const copySecret = async () => {
 		try {
 			await navigator.clipboard.writeText(secret)
-			setCopied(true)
+			setIsCopied(true)
 		} catch {
-			setCopied(false)
+			setIsCopied(false)
 		}
 	}
 
@@ -111,36 +116,47 @@ function MintedSecret({ secret }: { secret: string }) {
 		<Stack direction="column" gap="sm">
 			<Text>{__('Copy the secret now, it is never shown again.', 'alphone')}</Text>
 			<code>{secret}</code>
-			<Button variant="outline" aria-label={__('Copy secret', 'alphone')} onClick={() => void copy()}>
+			<Button variant="outline" aria-label={__('Copy secret', 'alphone')} onClick={() => void copySecret()}>
 				{__('Copy secret', 'alphone')}
 			</Button>
-			{copied === true ? <Text role="status">{__('Copied.', 'alphone')}</Text> : null}
-			{copied === false ? <Text role="alert">{__('Copy it by hand.', 'alphone')}</Text> : null}
+			{isCopied === true ? <Text role="status">{__('Copied.', 'alphone')}</Text> : null}
+			{isCopied === false ? <Text role="alert">{__('Copy it by hand.', 'alphone')}</Text> : null}
 		</Stack>
 	)
 }
 
 /**
- * Renders the form minting a scoped token, showing its secret exactly once.
+ * Renders the form creating a scoped token, showing its secret exactly once.
  * @returns The new token screen.
  */
 export function NewTokenScreen() {
 	const toaster = useToaster()
+	const formId = useId()
+	const firstAreaBoxRef = useRef<HTMLSpanElement>(null)
 	const [name, setName] = useState('')
 	const [grants, setGrants] = useState<Grants>({})
+	const [isMissingAreaMessageShown, setIsMissingAreaMessageShown] = useState(false)
 	const [lifetime, setLifetime] = useState(defaultLifetime)
 	const [secret, setSecret] = useState<string | null>(null)
-	const [{ fetching: isMinting }, runMint] = useGraphMutation(apiTokenCreateMutation)
+	const [{ fetching: isCreating }, runCreate] = useGraphMutation(apiTokenCreateMutation)
 	const rejectedName = useRejectedField(name)
-	const { ref: nameFieldRef, validity: nameValidity } = rejectedName
 	const areas = grantableAreas()
 	const scopes = scopesOf(areas, grants)
-	const submit = async () => {
-		const result = await runMint({ name, scopes, ttlDays: lifetimeDays(lifetime) })
-		if (result.data) {
-			setSecret(result.data.apiTokenCreate.secret)
-		} else if (!rejectedName.reject(nameRejectionMessage(result.error), name)) {
-			toaster.show(writeFailure(__('Could not create the token.', 'alphone'), result.error))
+	const changeGrants = (nextGrants: Grants) => {
+		setGrants(nextGrants)
+		setIsMissingAreaMessageShown(false)
+	}
+	const createToken = async () => {
+		if (scopes.length === 0) {
+			setIsMissingAreaMessageShown(true)
+			firstAreaBoxRef.current?.focus()
+			return
+		}
+		const createResult = await runCreate({ name, scopes, ttlDays: lifetimeDays(lifetime) })
+		if (createResult.data) {
+			setSecret(createResult.data.apiTokenCreate.secret)
+		} else if (!rejectedName.reject(nameRejectionMessage(createResult.error), name)) {
+			toaster.show(writeFailure(__('Could not create the token.', 'alphone'), createResult.error))
 		}
 	}
 	const breadcrumbs = (
@@ -154,36 +170,58 @@ export function NewTokenScreen() {
 	if (secret !== null) {
 		return (
 			<PageScreen title={__('New token', 'alphone')} breadcrumbs={breadcrumbs} headingLevel={2}>
-				<MintedSecret secret={secret} />
+				<TokenSecret secret={secret} />
 			</PageScreen>
 		)
 	}
 	return (
-		<PageScreen title={__('New token', 'alphone')} breadcrumbs={breadcrumbs} headingLevel={2}>
+		<PageScreen
+			title={__('New token', 'alphone')}
+			breadcrumbs={breadcrumbs}
+			headingLevel={2}
+			actions={
+				<Button type="submit" form={formId} size="compact" loading={isCreating}>
+					{__('Create token', 'alphone')}
+				</Button>
+			}
+		>
 			<form
+				id={formId}
 				className="godmin-form"
 				onSubmit={(event) => {
 					event.preventDefault()
-					void submit()
+					void createToken()
 				}}
 			>
-				<ValidatedInputControl
-					ref={nameFieldRef}
+				<RequiredField
 					label={__('Name', 'alphone')}
 					value={name}
-					customValidity={nameValidity}
+					rejectedField={rejectedName}
+					missingValueMessage={__('A token needs a name.', 'alphone')}
 					onChange={(event) => setName(event.target.value)}
 				/>
 				<Fieldset.Root>
 					<Fieldset.Legend>{__('Areas', 'alphone')}</Fieldset.Legend>
-					{areas.map((area) => (
+					{isMissingAreaMessageShown ? (
+						<Fieldset.Description
+							render={({ id }) => (
+								<ValidityIndicator
+									id={id}
+									type="invalid"
+									message={__('Choose at least one area the token reaches.', 'alphone')}
+								/>
+							)}
+						/>
+					) : null}
+					{areas.map((area, index) => (
 						<Stack key={area.value} direction="row" gap="sm">
 							<GrantBox
+								ref={index === 0 ? firstAreaBoxRef : undefined}
 								area={area.value}
 								areaLabel={area.label}
 								access="read"
 								grants={grants}
-								onGrant={setGrants}
+								onGrant={changeGrants}
 							/>
 							<GrantBox
 								area={area.value}
@@ -191,7 +229,7 @@ export function NewTokenScreen() {
 								access="write"
 								description={area.writeDescription}
 								grants={grants}
-								onGrant={setGrants}
+								onGrant={changeGrants}
 							/>
 						</Stack>
 					))}
@@ -206,13 +244,6 @@ export function NewTokenScreen() {
 						))}
 					</select>
 				</label>
-				<Button
-					type="submit"
-					disabled={name.trim() === '' || scopes.length === 0 || isMinting}
-					loading={isMinting}
-				>
-					{__('Create token', 'alphone')}
-				</Button>
 			</form>
 		</PageScreen>
 	)

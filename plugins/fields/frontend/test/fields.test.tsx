@@ -28,6 +28,9 @@ const REFUSED_WORDS = 'refused'
 /** ORDER_REFUSED is the toast of an order refused because the field list changed. */
 const ORDER_REFUSED = 'Could not order the fields. The field list just changed. The new order was not saved.'
 
+/** ORDER_SAVED_MESSAGE is what a screen reader hears once the last order was saved. */
+const ORDER_SAVED_MESSAGE = 'The fields order has been saved.'
+
 /** READ_FAILED is the answer of a read the server could not run. */
 const READ_FAILED = { data: null, errors: [{ message: 'internal error', extensions: { code: 'INTERNAL' } }] }
 
@@ -151,6 +154,17 @@ test('each body cell of a field row holds its first line in a cell box', async (
 	expect(within(boxes[1]).getByText('Date')).toBeInTheDocument()
 	expect(boxes[2].querySelector(':scope > code')).toHaveTextContent(/^birthDate$/)
 	expect(within(boxes[3]).getByRole('button', { name: 'Archive Birth date' })).toBeInTheDocument()
+})
+
+test('draws the Label of a field in the title cell of its row', async () => {
+	serveFieldCatalogue([birthDate])
+
+	renderScreen()
+
+	const table = await screen.findByRole('table')
+	const cells = within(within(table).getAllByRole('row')[1]).getAllByRole('cell')
+	expect(cells.map((cell) => cell.classList.contains('godmin-table__title'))).toEqual([true, false, false, false])
+	expect(cells[0]).toHaveTextContent(/^Birth date$/)
 })
 
 test('an empty catalogue invites the first field', async () => {
@@ -352,18 +366,34 @@ test('a label refused earlier shows nothing when typed again after a define succ
 
 test('a label refused after the reader edited it says so in a toast', async () => {
 	serveFieldCatalogue([])
-	const defining = hold('DefineField', refusal('VALIDATION', 'field_label_too_long'))
+	const defineAnswerGate = hold('DefineField', refusal('VALIDATION', 'field_label_too_long'))
 
 	renderScreen()
 	await submitField()
-	await waitFor(() => expect(defining.called).toHaveBeenCalledOnce())
+	await waitFor(() => expect(defineAnswerGate.called).toHaveBeenCalledOnce())
 	const label = screen.getByLabelText('Label')
 	await userEvent.type(label, 's')
-	defining.release()
+	defineAnswerGate.release()
 
 	expect(await screen.findByText(`Could not add the field. ${REFUSED_WORDS}`, TOAST)).toBeInTheDocument()
 	expect(label).toBeValid()
 	expect(label).toHaveValue('Birth dates')
+})
+
+test('keeps a label typed while a field is added once the field is added', async () => {
+	serveFieldCatalogue([])
+	const defineAnswerGate = hold('DefineField', { data: { defineField: birthDate } })
+
+	renderScreen()
+	await submitField()
+	await waitFor(() => expect(defineAnswerGate.called).toHaveBeenCalledOnce())
+	const labelField = screen.getByLabelText('Label')
+	await userEvent.clear(labelField)
+	await userEvent.type(labelField, 'Anniversary')
+	defineAnswerGate.release()
+
+	expect(await screen.findByText('Field added.', TOAST)).toBeInTheDocument()
+	expect(labelField).toHaveValue('Anniversary')
 })
 
 test('typing another label clears the label notice', async () => {
@@ -998,6 +1028,22 @@ test('a defined repeater clears its sub fields for the next one', async () => {
 	expect(screen.queryByRole('group', { name: 'Sub field 1' })).not.toBeInTheDocument()
 })
 
+test('keeps the sub fields edited while a repeater is added once the field is added', async () => {
+	serveFieldCatalogue([])
+	const defineAnswerGate = hold('DefineField', { data: { defineField: history } })
+
+	renderScreen()
+	await startRepeater()
+	await addSubField('Date', 'Date')
+	await userEvent.click(screen.getByRole('button', { name: 'Add field' }))
+	await waitFor(() => expect(defineAnswerGate.called).toHaveBeenCalledOnce())
+	await userEvent.type(within(screen.getByRole('group', { name: 'Sub field 1' })).getByLabelText('Label'), ' of visit')
+	defineAnswerGate.release()
+
+	expect(await screen.findByText('Field added.', TOAST)).toBeInTheDocument()
+	expect(within(screen.getByRole('group', { name: 'Sub field 1' })).getByLabelText('Label')).toHaveValue('Date of visit')
+})
+
 test('lays the label and the kind on one form row', async () => {
 	serveFieldCatalogue([])
 	server.use(graphql.mutation('DefineField', () => HttpResponse.error()))
@@ -1407,19 +1453,23 @@ test('a refused order drops the moves made while it was unanswered and shows the
 })
 
 test('an order lost after an earlier one was saved keeps the order the earlier one saved', async () => {
-	serveFieldCatalogue([birthDate, shoeSize, nickname])
-	const ordered = vi.fn()
-	let answerFirst = () => {}
-	const first = new Promise<void>((resolve) => {
-		answerFirst = resolve
+	let liveFields = [birthDate, shoeSize, nickname]
+	const sentOrders = vi.fn()
+	let answerFirstOrder = () => {}
+	const firstOrderGate = new Promise<void>((resolve) => {
+		answerFirstOrder = resolve
 	})
 	server.use(
+		graphql.query('FieldCatalogue', () =>
+			HttpResponse.json({ data: { fields: liveFields, every: liveFields, reservedFieldNames: RESERVED } }),
+		),
 		graphql.mutation('OrderFields', async ({ variables }) => {
-			ordered(variables)
-			if (ordered.mock.calls.length > 1) {
+			sentOrders(variables)
+			if (sentOrders.mock.calls.length > 1) {
 				return HttpResponse.error()
 			}
-			await first
+			await firstOrderGate
+			liveFields = [...liveFields].sort((one, other) => variables.ids.indexOf(one.id) - variables.ids.indexOf(other.id))
 			return HttpResponse.json(accepted)
 		}),
 	)
@@ -1428,17 +1478,62 @@ test('an order lost after an earlier one was saved keeps the order the earlier o
 	renderScreen(graph)
 	await userEvent.click(await screen.findByRole('button', { name: 'Move Birth date down' }))
 	await userEvent.click(screen.getByRole('button', { name: 'Move Birth date down' }))
-	await waitFor(() => expect(ordered).toHaveBeenCalledTimes(1))
-	answerFirst()
+	await waitFor(() => expect(sentOrders).toHaveBeenCalledTimes(1))
+	answerFirstOrder()
 
 	expect(await screen.findByText('Could not order the fields.', TOAST)).toBeInTheDocument()
 	expect(await shownLabels()).toEqual(['Shoe size', 'Birth date', 'Nickname'])
-	expect(ordered).toHaveBeenCalledTimes(2)
+	expect(sentOrders).toHaveBeenCalledTimes(2)
 	await userEvent.click(screen.getByRole('button', { name: 'Move Nickname up' }))
-	await waitFor(() => expect(ordered).toHaveBeenCalledTimes(3))
+	await waitFor(() => expect(sentOrders).toHaveBeenCalledTimes(3))
 	await settle()
 	expect(await shownLabels()).toEqual(['Shoe size', 'Birth date', 'Nickname'])
-	expect(graph.refetch).not.toHaveBeenCalled()
+	expect(graph.refetch).toHaveBeenCalledTimes(2)
+	expect(graph.refetch).toHaveBeenCalledWith(['FieldCatalogue'])
+})
+
+test('a rejected order after an earlier one was saved shows the order the earlier one saved at once', async () => {
+	speakTemplates()
+	const catalogueReads = vi.fn()
+	let releaseCatalogueRead = () => {}
+	const catalogueReadGate = new Promise<void>((resolve) => {
+		releaseCatalogueRead = resolve
+	})
+	const sentOrders = vi.fn()
+	let answerFirstOrder = () => {}
+	const firstOrderGate = new Promise<void>((resolve) => {
+		answerFirstOrder = resolve
+	})
+	server.use(
+		graphql.query('FieldCatalogue', async () => {
+			catalogueReads()
+			if (catalogueReads.mock.calls.length > 1) {
+				await catalogueReadGate
+			}
+			const liveFields = [birthDate, shoeSize, nickname]
+			return HttpResponse.json({ data: { fields: liveFields, every: liveFields, reservedFieldNames: RESERVED } })
+		}),
+		graphql.mutation('OrderFields', async ({ variables }) => {
+			sentOrders(variables)
+			if (sentOrders.mock.calls.length > 1) {
+				return HttpResponse.json(refusal('CONFLICT', 'field_order_incomplete'))
+			}
+			await firstOrderGate
+			return HttpResponse.json(accepted)
+		}),
+	)
+
+	renderScreen()
+	await userEvent.click(await screen.findByRole('button', { name: 'Move Birth date down' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Move Birth date down' }))
+	await waitFor(() => expect(sentOrders).toHaveBeenCalledTimes(1))
+	answerFirstOrder()
+
+	expect(await screen.findByText(ORDER_REFUSED, TOAST)).toBeInTheDocument()
+	expect(sentOrders).toHaveBeenLastCalledWith({ ids: [shoeSize.id, nickname.id, birthDate.id] })
+	await waitFor(() => expect(catalogueReads).toHaveBeenCalledTimes(2))
+	expect(await shownLabels()).toEqual(['Shoe size', 'Birth date', 'Nickname'])
+	releaseCatalogueRead()
 })
 
 test('a field archived while an order is unanswered leaves the list and the next order', async () => {
@@ -1489,6 +1584,41 @@ test('a saved order reads the catalogue again and shows what the server answers'
 	await waitFor(() => expect(graph.refetch).toHaveBeenCalledWith(['FieldCatalogue']))
 	await waitFor(async () => expect(await shownLabels()).toEqual(['Nickname', 'Shoe size', 'Birth date']))
 	expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('says aloud that the order was saved once the last order worked', async () => {
+	serveFieldCatalogue([birthDate, shoeSize])
+	capture('OrderFields', accepted)
+
+	renderScreen()
+	await userEvent.click(await screen.findByRole('button', { name: 'Move Birth date down' }))
+
+	await waitFor(() => expect(getAnnouncement()).toContain(ORDER_SAVED_MESSAGE))
+})
+
+test('says nothing aloud about the order while a later order is still on its way', async () => {
+	serveFieldCatalogue([birthDate, shoeSize, nickname])
+	const sentOrders = vi.fn()
+	const orderReleases: (() => void)[] = []
+	server.use(
+		graphql.mutation('OrderFields', async ({ variables }) => {
+			sentOrders(variables)
+			await new Promise<void>((resolve) => orderReleases.push(resolve))
+			return HttpResponse.json(accepted)
+		}),
+	)
+
+	renderScreen()
+	await userEvent.click(await screen.findByRole('button', { name: 'Move Birth date down' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Move Birth date down' }))
+	await waitFor(() => expect(sentOrders).toHaveBeenCalledTimes(1))
+	orderReleases[0]()
+	await waitFor(() => expect(sentOrders).toHaveBeenCalledTimes(2))
+	await settle()
+
+	expect(getAnnouncement()).not.toContain(ORDER_SAVED_MESSAGE)
+	orderReleases[1]()
+	await waitFor(() => expect(getAnnouncement()).toContain(ORDER_SAVED_MESSAGE))
 })
 
 test('a failed order puts the rows back and says so', async () => {
@@ -1557,7 +1687,7 @@ test('a refused order reads the catalogue again', async () => {
 	await waitFor(() => expect(graph.refetch).toHaveBeenCalledWith(['FieldCatalogue']))
 })
 
-test('an order lost on the way puts the rows back without reading the catalogue again', async () => {
+test('an order lost on the way puts the rows back and reads the catalogue again', async () => {
 	serveFieldCatalogue([birthDate, shoeSize])
 	server.use(graphql.mutation('OrderFields', () => HttpResponse.error()))
 	const { graph } = fakeGraphClient([plugin])
@@ -1567,7 +1697,7 @@ test('an order lost on the way puts the rows back without reading the catalogue 
 
 	expect(await screen.findByText('Could not order the fields.', TOAST)).toBeInTheDocument()
 	expect(await shownLabels()).toEqual(['Birth date', 'Shoe size'])
-	expect(graph.refetch).not.toHaveBeenCalled()
+	await waitFor(() => expect(graph.refetch).toHaveBeenCalledWith(['FieldCatalogue']))
 })
 
 test('the pressed arrow keeps focus and scrolls into view as its row moves', async () => {
@@ -2089,16 +2219,16 @@ test('a restore that fails puts focus on the field list', async () => {
 
 test('a restore that fails leaves a focus the reader moved', async () => {
 	serveRevivingStore([birthDate, shoeSize])
-	const defining = hold('DefineField', refusal('CONFLICT', 'field_name_taken'))
+	const defineAnswerGate = hold('DefineField', refusal('CONFLICT', 'field_name_taken'))
 
 	renderScreen()
 	await archiveField('Shoe size')
 	await waitFor(() => expect(screen.queryByText('Shoe size')).not.toBeInTheDocument())
 	await undoArchive('Shoe size')
-	await waitFor(() => expect(defining.called).toHaveBeenCalledOnce())
+	await waitFor(() => expect(defineAnswerGate.called).toHaveBeenCalledOnce())
 	const label = screen.getByLabelText('Label')
 	await userEvent.click(label)
-	defining.release()
+	defineAnswerGate.release()
 
 	await screen.findByText(/^Could not restore the field\./, TOAST)
 	await settle()
@@ -2107,14 +2237,14 @@ test('a restore that fails leaves a focus the reader moved', async () => {
 
 test('a restore that fails after the reader left Fields says so and throws nothing', async () => {
 	serveRevivingStore([birthDate, shoeSize])
-	const defining = hold('DefineField', refusal('CONFLICT', 'field_name_taken'))
+	const defineAnswerGate = hold('DefineField', refusal('CONFLICT', 'field_name_taken'))
 
 	const { rehost } = renderScreen()
 	await archiveGone('Shoe size')
 	await undoArchive('Shoe size')
-	await waitFor(() => expect(defining.called).toHaveBeenCalledOnce())
+	await waitFor(() => expect(defineAnswerGate.called).toHaveBeenCalledOnce())
 	rehost(<p>Contacts</p>)
-	defining.release()
+	defineAnswerGate.release()
 
 	expect(await screen.findByText(/^Could not restore the field\./, TOAST)).toBeInTheDocument()
 	await settle()

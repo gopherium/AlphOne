@@ -26,7 +26,7 @@ import type { AnyRouter } from '@tanstack/react-router'
 import { act, render } from '@testing-library/react'
 import { Badge, Button, ButtonLink, Text } from '@wordpress/ui'
 import { graphql as mswGraphql } from 'msw/graphql'
-import type { ComponentProps, ReactElement } from 'react'
+import type { ComponentProps, ComponentType, ReactElement } from 'react'
 import { Client, fetchExchange, subscriptionExchange } from 'urql'
 import { vi } from 'vitest'
 
@@ -206,6 +206,15 @@ export function buttonLinkClasses(
 			probe
 		</ButtonLink>,
 	)
+}
+
+/**
+ * Returns the classes the given part of a card renders with.
+ * @param CardPart - The card part to sample.
+ * @returns The class names, in order.
+ */
+export function cardClasses(CardPart: ComponentType): string[] {
+	return classesOf(<CardPart />)
 }
 
 /**

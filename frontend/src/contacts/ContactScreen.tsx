@@ -10,6 +10,7 @@ import {
 	LogItem,
 	LogList,
 	PageScreen,
+	RequiredField,
 	SectionTitle,
 	SelectControl,
 	Text,
@@ -24,6 +25,7 @@ import {
 	sprintf,
 	graphExtensions,
 	rejectionMessage,
+	serverFailureMessage,
 	trash,
 	useConnection,
 	useGraph,
@@ -34,9 +36,10 @@ import {
 } from '@alphone/frontend-sdk'
 import type { ConnectionResult, DialogAnswer, GraphFailure, RejectedField } from '@alphone/frontend-sdk'
 import { getRouteApi } from '@tanstack/react-router'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
+import { SaveFailedNotice } from '../SaveFailedNotice'
 import { ContactTasks } from '../tasks/ContactTasks'
 import type { ListedTask } from '../tasks/TaskList'
 import { ContactBreadcrumbs } from './ContactBreadcrumbs'
@@ -123,33 +126,18 @@ function UnloadedContact({ children }: { children: ReactNode }) {
 }
 
 /**
- * Renders a loaded contact: its tasks and plugin panels as the main work, its name, identities and creation date as
- * the details, and the Save button of its name in the page header.
+ * Renders a loaded contact: the notice of a failed save, its tasks and plugin panels as the main work, its name,
+ * identities and creation date as the details, and the Save changes button of its name in the page header.
  * @param props - The contact and its tasks.
  * @returns The contact's page.
  */
 function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: ConnectionResult<ListedTask> }) {
-	const refreshContact = useContactRefresh()
-	const toaster = useToaster()
 	const identitiesHeadingId = useId()
 	const addIdentityFormId = useId()
 	const nameFormId = useId()
-	const [draft, setDraft] = useState<string | null>(null)
-	const [{ fetching: isRenaming }, runRename] = useGraphMutation(renameContactMutation)
-	const name = draft ?? contact.name
-	const rejectedName = useRejectedField(name)
-	const isNameChanged = draft !== null && draft !== contact.name
-	const isNameBlank = name.trim() === ''
-	const submitRename = async () => {
-		const result = await runRename({ id: contact.id, name })
-		if (result.data) {
-			setDraft(null)
-			toaster.show(__('Name updated.', 'alphone'))
-			refreshContact()
-		} else if (!rejectedName.reject(rejectionMessage(result.error), name)) {
-			toaster.show(writeFailure(__('Could not save the contact.', 'alphone'), result.error))
-		}
-	}
+	const saveButtonRef = useRef<HTMLButtonElement>(null)
+	const { name, setNameDraft, rejectedName, isNameChanged, isNameBlank, isSaving, saveFailureMessage, saveName } =
+		useContactNameDraft(contact)
 
 	return (
 		<PageScreen
@@ -158,28 +146,29 @@ function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: Conn
 			breadcrumbs={<ContactBreadcrumbs />}
 			actions={
 				<Button
+					ref={saveButtonRef}
 					type="submit"
 					form={nameFormId}
 					size="compact"
-					disabled={!isNameChanged || isNameBlank || isRenaming}
-					loading={isRenaming}
+					disabled={!isNameChanged || isSaving}
+					loading={isSaving}
+					loadingAnnouncement={__('Saving changes', 'alphone')}
 				>
-					{__('Save', 'alphone')}
+					{__('Save changes', 'alphone')}
 				</Button>
 			}
 			aside={
 				<>
 					<NameForm
-						id={nameFormId}
+						formId={nameFormId}
 						name={name}
-						isSaving={isRenaming}
 						rejectedName={rejectedName}
-						onEdit={(editedName) => setDraft(editedName === contact.name ? null : editedName)}
-						onSubmit={() => void submitRename()}
+						onEdit={(editedName) => setNameDraft(editedName === contact.name ? null : editedName)}
+						onSubmit={() => void saveName()}
 					/>
 					<SectionTitle id={identitiesHeadingId}>{__('Identities', 'alphone')}</SectionTitle>
 					<IdentityList contact={contact} labelledBy={identitiesHeadingId} addFormId={addIdentityFormId} />
-					<AddIdentityForm contact={contact} id={addIdentityFormId} />
+					<AddIdentityForm contact={contact} formId={addIdentityFormId} />
 					<Text className="alphone-contacts__created">
 						{sprintf(__('Created %(date)s', 'alphone'), { date: formatDate(contact.createdAt) })}
 					</Text>
@@ -187,17 +176,64 @@ function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: Conn
 			}
 			asideLabel={__('Contact details', 'alphone')}
 		>
+			<SaveFailedNotice failureMessage={saveFailureMessage} saveButtonRef={saveButtonRef} />
 			<ContactTasks contactId={contact.id} tasks={tasks} />
 			<ContactPanels contactId={contact.id} panels={contactPanels} />
 			<UnsavedChangesDialog
-				when={isNameChanged}
+				isDirty={isNameChanged}
 				title={__('Discard changes?', 'alphone')}
 				description={__('The name is not saved.', 'alphone')}
 				discardLabel={__('Discard', 'alphone')}
 				keepLabel={__('Keep editing', 'alphone')}
+				isSaving={isSaving}
 			/>
 		</PageScreen>
 	)
+}
+
+/**
+ * Returns the draft of a contact's name and its save, keeping a name typed while the rename runs.
+ * @param contact - The contact whose name the page edits.
+ * @returns The name, the draft setter, the name's rejection, whether it changed, is blank or saves, the server's
+ * words about a failed save, and the rename.
+ */
+function useContactNameDraft(contact: ContactDetail) {
+	const refreshContact = useContactRefresh()
+	const toaster = useToaster()
+	const [nameDraft, setNameDraft] = useState<string | null>(null)
+	const [isSaving, setIsSaving] = useState(false)
+	const [saveFailureMessage, setSaveFailureMessage] = useState<string>()
+	const [, runRename] = useGraphMutation(renameContactMutation)
+	const name = nameDraft ?? contact.name
+	const rejectedName = useRejectedField(name)
+	const isNameChanged = nameDraft !== null && nameDraft !== contact.name
+	const isNameBlank = name.trim() === ''
+	if (saveFailureMessage !== undefined && !isNameChanged) {
+		setSaveFailureMessage(undefined)
+	}
+	const saveName = async () => {
+		if (!isNameChanged || isSaving) {
+			return
+		}
+		const sentName = name
+		const storedName = contact.name
+		setIsSaving(true)
+		setSaveFailureMessage(undefined)
+		const renameResult = await runRename({ id: contact.id, name: sentName })
+		setIsSaving(false)
+		if (renameResult.data) {
+			setNameDraft((currentNameDraft) => {
+				const typedName = currentNameDraft ?? storedName
+				return typedName === sentName ? null : typedName
+			})
+			toaster.show(__('Name updated.', 'alphone'))
+			refreshContact()
+		} else if (!rejectedName.reject(rejectionMessage(renameResult.error), sentName)) {
+			setSaveFailureMessage(serverFailureMessage(renameResult.error))
+		}
+	}
+
+	return { name, setNameDraft, rejectedName, isNameChanged, isNameBlank, isSaving, saveFailureMessage, saveName }
 }
 
 /**
@@ -381,43 +417,43 @@ function RemoveIdentityDialog({
  * @param props - The contact and the form's id.
  * @returns The add identity form.
  */
-function AddIdentityForm({ contact, id }: { contact: ContactDetail; id: string }) {
+function AddIdentityForm({ contact, formId }: { contact: ContactDetail; formId: string }) {
 	const refreshContact = useContactRefresh()
 	const toaster = useToaster()
 	const [channel, setChannel] = useState('email')
 	const [identifier, setIdentifier] = useState('')
 	const [label, setLabel] = useState('')
-	const [{ fetching: isAdding }, runAdd] = useGraphMutation(addContactIdentityMutation)
+	const [{ fetching: isAddingIdentity }, runAddIdentity] = useGraphMutation(addContactIdentityMutation)
 	const identityKey = `${channel}:${identifier}`
 	const rejectedIdentifier = useRejectedField(identityKey)
 	const { ref: identifierFieldRef, validity: identifierValidity } = rejectedIdentifier
 	const channels = channelItems()
-	const submitIdentity = async () => {
-		const result = await runAdd({
+	const addIdentity = async () => {
+		const addIdentityResult = await runAddIdentity({
 			contactId: contact.id,
 			identity: { channel, identifier, displayName: label },
 		})
-		if (result.data) {
-			setIdentifier('')
-			setLabel('')
+		if (addIdentityResult.data) {
+			setIdentifier((typedIdentifier) => (typedIdentifier === identifier ? '' : typedIdentifier))
+			setLabel((typedLabel) => (typedLabel === label ? '' : typedLabel))
 			toaster.show(__('Identity added.', 'alphone'))
 			refreshContact()
 			return
 		}
-		const failure = identityError(result.error)
-		const isChannelReason = channelReasons.includes(graphExtensions(result.error).reason)
-		if (isChannelReason || !rejectedIdentifier.reject(rejectionMessage(failure), identityKey)) {
-			toaster.show(writeFailure(__('Could not add the identity.', 'alphone'), failure))
+		const identityFailure = identityError(addIdentityResult.error)
+		const isChannelReason = channelReasons.includes(graphExtensions(addIdentityResult.error).reason)
+		if (isChannelReason || !rejectedIdentifier.reject(rejectionMessage(identityFailure), identityKey)) {
+			toaster.show(writeFailure(__('Could not add the identity.', 'alphone'), identityFailure))
 		}
 	}
 
 	return (
 		<form
-			id={id}
+			id={formId}
 			className="godmin-form godmin-form--inline"
 			onSubmit={(event) => {
 				event.preventDefault()
-				void submitIdentity()
+				void addIdentity()
 			}}
 		>
 			<div className="godmin-form__row">
@@ -439,53 +475,50 @@ function AddIdentityForm({ contact, id }: { contact: ContactDetail; id: string }
 					value={label}
 					onChange={(event) => setLabel(event.target.value)}
 				/>
-				<Button
-					type="submit"
-					disabled={identifier.trim() === '' || isAdding}
-					loading={isAdding}
-				>
-					{__('Add identity', 'alphone')}
-				</Button>
 			</div>
+			<Button
+				type="submit"
+				disabled={identifier.trim() === '' || isAddingIdentity}
+				loading={isAddingIdentity}
+			>
+				{__('Add identity', 'alphone')}
+			</Button>
 		</form>
 	)
 }
 
 /**
- * Renders the name field in the form the page's Save button submits.
- * @param props - The form's id, the name shown, whether it is saving, the hook result and the two callbacks.
+ * Renders the name field in the form the page's Save changes button submits.
+ * @param props - The form's id, the name shown, the hook result and the two callbacks.
  * @returns The name form.
  */
 function NameForm({
-	id,
+	formId,
 	name,
-	isSaving,
-	rejectedName: { ref, validity },
+	rejectedName,
 	onEdit,
 	onSubmit,
 }: {
-	id: string
+	formId: string
 	name: string
-	isSaving: boolean
 	rejectedName: RejectedField
 	onEdit: (name: string) => void
 	onSubmit: () => void
 }) {
 	return (
 		<form
-			id={id}
+			id={formId}
 			className="godmin-form"
 			onSubmit={(event) => {
 				event.preventDefault()
 				onSubmit()
 			}}
 		>
-			<ValidatedInputControl
-				ref={ref}
+			<RequiredField
 				label={__('Name', 'alphone')}
 				value={name}
-				readOnly={isSaving}
-				customValidity={validity}
+				rejectedField={rejectedName}
+				missingValueMessage={__('A contact needs a name.', 'alphone')}
 				onChange={(event) => onEdit(event.target.value)}
 			/>
 		</form>

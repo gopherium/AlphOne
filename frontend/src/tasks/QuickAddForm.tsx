@@ -19,55 +19,66 @@ import { createTaskMutation, taskListReads } from './operations'
 import { PrioritySelect } from './PrioritySelect'
 
 /**
- * Renders the one row form that adds a task, starting on the given day at normal priority.
+ * Returns what a field holds once an add lands: its empty value while it holds what was sent, else the newer value.
+ * @param currentValue - The value the field holds when the add lands.
+ * @param sentValue - The value the add sent.
+ * @param emptyValue - The value the field starts the next task from.
+ * @returns The value the field holds next.
+ */
+function valueAfterAdd<T>(currentValue: T, sentValue: T, emptyValue: T): T {
+	return currentValue === sentValue ? emptyValue : currentValue
+}
+
+/**
+ * Renders the form adding a task, its fields on one row and Add task under it, from the shown day at normal priority.
  * @returns The quick add form.
  */
 export function QuickAddForm({
-	day,
+	shownDay,
 	contactId,
 	className,
 	viewDay,
 }: {
-	day: string
+	shownDay: string
 	contactId?: string
 	className?: string
-	viewDay?: (date: string) => void
+	viewDay?: (dueOn: string) => void
 }) {
 	const graph = useGraph()
 	const toaster = useToaster()
-	const titleInput = useRef<HTMLInputElement>(null)
+	const titleInputRef = useRef<HTMLInputElement>(null)
 	const [title, setTitle] = useState('')
-	const [dueOnChoice, setDueOnChoice] = useState<{ day: string; date: string } | null>(null)
-	const [time, setTime] = useState('')
+	const [dueOnChoice, setDueOnChoice] = useState<{ shownDay: string; dueOn: string } | null>(null)
+	const [dueTime, setDueTime] = useState('')
 	const [priority, setPriority] = useState(0)
-	const [{ fetching: isAdding }, runAdd] = useGraphMutation(createTaskMutation)
+	const [{ fetching: isAddingTask }, runAddTask] = useGraphMutation(createTaskMutation)
 	const rejectedTitle = useRejectedField(title)
 	const { ref: titleFieldRef, validity: titleValidity } = rejectedTitle
 	const attachTitleInput = useCallback((element: HTMLInputElement | null) => {
-		titleInput.current = element
+		titleInputRef.current = element
 		titleFieldRef(element)
 	}, [titleFieldRef])
-	const shownDay = useRef(day)
+	const shownDayRef = useRef(shownDay)
 	useLayoutEffect(() => {
-		shownDay.current = day
+		shownDayRef.current = shownDay
 	})
-	const dueOn = dueOnChoice !== null && dueOnChoice.day === day ? dueOnChoice.date : day
-	const submitAdd = async () => {
-		const result = await runAdd({ input: { title, dueOn, ...timeInput(time), priority, contactId } })
-		if (result.data) {
-			setTitle('')
-			setDueOnChoice(null)
-			setTime('')
-			setPriority(0)
-			if (viewDay === undefined || dueOn === shownDay.current) {
+	const dueOn = dueOnChoice !== null && dueOnChoice.shownDay === shownDay ? dueOnChoice.dueOn : shownDay
+	const addTask = async () => {
+		const addTaskResult = await runAddTask({ input: { title, dueOn, ...timeInput(dueTime), priority, contactId } })
+		if (addTaskResult.data) {
+			setTitle((typedTitle) => valueAfterAdd(typedTitle, title, ''))
+			setDueOnChoice((pickedDueOnChoice) => valueAfterAdd(pickedDueOnChoice, dueOnChoice, null))
+			setDueTime((typedTime) => valueAfterAdd(typedTime, dueTime, ''))
+			setPriority((pickedPriority) => valueAfterAdd(pickedPriority, priority, 0))
+			if (viewDay === undefined || dueOn === shownDayRef.current) {
 				toaster.show(__('Task added.', 'alphone'))
 			} else {
 				toaster.show(addedMessage(dueOn), { label: _x('View', 'toast action', 'alphone'), onAct: () => viewDay(dueOn) })
 			}
 			graph.refetch(taskListReads)
-			titleInput.current?.focus()
-		} else if (!rejectedTitle.reject(titleRejectionMessage(result.error), title)) {
-			toaster.show(writeFailure(__('Could not add the task.', 'alphone'), result.error))
+			titleInputRef.current?.focus()
+		} else if (!rejectedTitle.reject(titleRejectionMessage(addTaskResult.error), title)) {
+			toaster.show(writeFailure(__('Could not add the task.', 'alphone'), addTaskResult.error))
 		}
 	}
 
@@ -76,7 +87,7 @@ export function QuickAddForm({
 			className={`godmin-form godmin-form--inline alphone-tasks__add${className === undefined ? '' : ` ${className}`}`}
 			onSubmit={(event) => {
 				event.preventDefault()
-				void submitAdd()
+				void addTask()
 			}}
 		>
 			<div className="godmin-form__row">
@@ -93,23 +104,23 @@ export function QuickAddForm({
 					label={__('Due date', 'alphone')}
 					type="date"
 					value={dueOn}
-					onChange={(event) => setDueOnChoice({ day, date: event.target.value })}
+					onChange={(event) => setDueOnChoice({ shownDay, dueOn: event.target.value })}
 				/>
 				<InputControl
 					label={__('Time', 'alphone')}
 					type="time"
-					value={time}
-					onChange={(event) => setTime(event.target.value)}
+					value={dueTime}
+					onChange={(event) => setDueTime(event.target.value)}
 				/>
 				<PrioritySelect value={priority} onChange={setPriority} />
-				<Button
-					type="submit"
-					disabled={title.trim() === '' || !isValidDate(dueOn) || isAdding}
-					loading={isAdding}
-				>
-					{__('Add task', 'alphone')}
-				</Button>
 			</div>
+			<Button
+				type="submit"
+				disabled={title.trim() === '' || !isValidDate(dueOn) || isAddingTask}
+				loading={isAddingTask}
+			>
+				{__('Add task', 'alphone')}
+			</Button>
 		</form>
 	)
 }

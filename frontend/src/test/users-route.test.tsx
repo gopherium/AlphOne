@@ -166,20 +166,22 @@ test('shows an empty state with a solid add button at its default size when no a
 
 	renderAt('/users')
 
-	const title = await screen.findByRole('heading', { level: 3, name: 'No users yet' })
-	const add = within(title.closest('.godmin-empty') as HTMLElement).getByRole('link', { name: 'Add User' })
-	expect(add).toHaveAttribute('href', '/users/new')
-	expect(add).toHaveClass(...buttonClasses('solid').slice(-3))
-	expect(add).not.toHaveClass(...compactClasses())
+	const heading = await screen.findByRole('heading', { level: 3, name: 'No users yet' })
+	const addUserLink = within(heading.closest('.godmin-empty') as HTMLElement).getByRole('link', { name: 'Add User' })
+	expect(addUserLink).toHaveAttribute('href', '/users/new')
+	expect(addUserLink).toHaveClass(...buttonClasses('solid').slice(-3))
+	expect(addUserLink).not.toHaveClass(...compactClasses())
 })
 
 test('says no result came back when a search finds no account, and offers no add button', async () => {
 	renderAt('/users?search=nobody')
 
-	const title = await screen.findByRole('heading', { level: 3, name: 'No results found' })
-	const empty = within(title.closest('.godmin-empty') as HTMLElement)
-	expect(empty.getByText("Try adjusting your search or filters to find what you're looking for.")).toBeInTheDocument()
-	expect(empty.queryByRole('link')).not.toBeInTheDocument()
+	const heading = await screen.findByRole('heading', { level: 3, name: 'No results found' })
+	const emptyState = within(heading.closest('.godmin-empty') as HTMLElement)
+	expect(
+		emptyState.getByText("Try adjusting your search or filters to find what you're looking for."),
+	).toBeInTheDocument()
+	expect(emptyState.queryByRole('link')).not.toBeInTheDocument()
 	expect(screen.queryByText('No users yet')).not.toBeInTheDocument()
 })
 
@@ -614,10 +616,10 @@ test('says in a toast that the invitation could not be sent when the failure is 
 })
 
 test('says in a toast that the invitation failed once the reader left the form for the list', async () => {
-	const answer = gate()
+	const inviteAnswerGate = gate()
 	server.use(
 		graphql.mutation('Invite', async () => {
-			await answer.held
+			await inviteAnswerGate.held
 			return HttpResponse.json({
 				data: null,
 				errors: [{ message: 'name too long', extensions: { code: 'VALIDATION', reason: 'name_too_long' } }],
@@ -629,7 +631,7 @@ test('says in a toast that the invitation failed once the reader left the form f
 	await submitNewUser()
 	await userEvent.click(await usersBreadcrumb())
 	await screen.findByRole('heading', { level: 2, name: 'Users' })
-	answer.release()
+	inviteAnswerGate.release()
 
 	expect(
 		await screen.findByText('Could not send the invitation. This name is too long.', { selector: '.godmin-toast' }),
@@ -646,9 +648,9 @@ test('drops the session when the users request is unauthorized', async () => {
 		),
 	)
 
-	const client = renderAt('/users')
+	const queryClient = renderAt('/users')
 
-	await waitFor(() => expect(client.getQueryData(sessionQueryKey)).toBeNull())
+	await waitFor(() => expect(queryClient.getQueryData(sessionQueryKey)).toBeNull())
 })
 
 test('keeps the session when the users request fails for other reasons', async () => {
@@ -658,8 +660,8 @@ test('keeps the session when the users request fails for other reasons', async (
 		),
 	)
 
-	const client = renderAt('/users')
+	const queryClient = renderAt('/users')
 
 	expect(await screen.findByRole('alert')).toHaveTextContent('Users could not be loaded.')
-	expect(client.getQueryData(sessionQueryKey)).not.toBeNull()
+	expect(queryClient.getQueryData(sessionQueryKey)).not.toBeNull()
 })

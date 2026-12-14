@@ -211,6 +211,9 @@ msgstr ""
 msgid "The fields could not be loaded."
 msgstr ""
 
+msgid "The fields order has been saved."
+msgstr ""
+
 msgid "This action cannot be undone."
 msgstr ""
 

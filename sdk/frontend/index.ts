@@ -79,6 +79,7 @@ export {
 	TextareaControl,
 	Tooltip,
 	ValidatedInputControl,
+	ValidityIndicator,
 	VisuallyHidden,
 } from '@wordpress/ui'
 export {
@@ -149,6 +150,7 @@ export {
 	useBulkRun,
 	useDialogRun,
 	useListRun,
+	useRowOrder,
 	useServerPaging,
 	useToaster,
 	useUnsavedText,
@@ -170,6 +172,8 @@ export type {
 	PaginationInfo,
 	RenameDialogProps,
 	RowLabels,
+	RowOrder,
+	RowOrderOptions,
 	RunSettled,
 	ServedPage,
 	ServedSize,
@@ -185,6 +189,8 @@ export { ValidationError, validationMessage } from './errors'
 export { useLastAnswer } from './lastAnswer'
 export { useRejectedField } from './rejectedField'
 export type { RejectedField, RejectedValidity } from './rejectedField'
+export { RequiredField } from './RequiredField'
+export type { RequiredFieldProps } from './RequiredField'
 export { MANAGE_USERS, useSession } from './session'
 export { can } from '@gopherium/react-auth'
 export type { Capability, Role, Session } from './session'
@@ -197,6 +203,7 @@ export {
 	graphKeysOf,
 	reasonText,
 	rejectionMessage,
+	serverFailureMessage,
 	writeFailure,
 } from './graph'
 export type { ErrorCopy, StoredReason } from './graph'

@@ -11,7 +11,7 @@ import { renderHosted } from './harness'
 
 test('titles an empty catalogue under the page, describes it and draws the list glyph of its sidebar row', async () => {
 	const { container, unmount } = render(list)
-	const drawing = container.querySelector('svg')?.innerHTML
+	const listIconDrawing = container.querySelector('svg')?.innerHTML
 	unmount()
 	server.use(
 		graphql.query('FieldCatalogue', () =>
@@ -21,9 +21,9 @@ test('titles an empty catalogue under the page, describes it and draws the list 
 
 	renderHosted(<FieldsScreen />, fakeGraphClient([plugin]).graph)
 
-	const title = await screen.findByRole('heading', { level: 3, name: 'No fields yet' })
-	const empty = title.closest('.godmin-empty')
-	expect(empty?.querySelector('svg')?.innerHTML).toBe(drawing)
-	expect(empty).toHaveTextContent('Add a field to store more about every contact.')
+	const heading = await screen.findByRole('heading', { level: 3, name: 'No fields yet' })
+	const emptyState = heading.closest('.godmin-empty')
+	expect(emptyState?.querySelector('svg')?.innerHTML).toBe(listIconDrawing)
+	expect(emptyState).toHaveTextContent('Add a field to store more about every contact.')
 	expect(plugin.nav[0].icon).toBe(list)
 })

@@ -23,6 +23,7 @@ import {
 	useDialogRun,
 	useListRun,
 	useListView,
+	useRowOrder,
 	useToaster,
 	useUnsavedText,
 	viewNarrows,
@@ -40,6 +41,8 @@ import type {
 	ListSearch,
 	ListView,
 	RenameDialogProps,
+	RowOrder,
+	RowOrderOptions,
 	RunSettled,
 	ToasterHandle,
 	UnsavedChangesDialogProps,
@@ -134,6 +137,19 @@ test('hands plugins the store that keeps what a failed write left unsaved, the v
 
 	expectGodminOwn([useUnsavedText, markLatest], [godmin.useUnsavedText, godmin.markLatest])
 	expect(unsaved.get('contact')).toBe('Maria Perez')
+})
+
+test('hands plugins the hook that saves the order of a list, the very one godmin ships', () => {
+	const rowOrderOptions: Pick<RowOrderOptions<{ id: string }>, 'successMessage'> = {
+		successMessage: 'The fields order has been saved.',
+	}
+	const rowOrder: Pick<RowOrder<{ id: string }>, 'rows'> = { rows: [{ id: 'birthDate' }] }
+
+	expectGodminOwn([useRowOrder], [godmin.useRowOrder])
+	expect([rowOrderOptions.successMessage, rowOrder.rows[0].id]).toEqual([
+		'The fields order has been saved.',
+		'birthDate',
+	])
 })
 
 test('hands plugins the types the list kit is written in', () => {

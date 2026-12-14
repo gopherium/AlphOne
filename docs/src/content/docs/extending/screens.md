@@ -296,30 +296,62 @@ A record that is still loading, or that failed to load, keeps its
 breadcrumbs and has no `aside`. Its title names the kind of record, such as
 Invoice.
 
-Put navigation and creation controls in `actions`. A form's submit
-button belongs at the bottom of the form, not in the header.
+Put navigation and creation controls in `actions`. The button that sends
+the form of a page goes there too, last in the row, on a page with an
+`aside` or without.
 
-A page with an `aside` is the exception. Its title stays in view, so it
-takes one compact **Save**, last in `actions`, for the record's fields in
-both columns:
+A page that edits a record takes one compact **Save changes** for the
+record's fields, in both columns when it has an `aside`:
 
 ```tsx
 <Button
 	type="submit"
 	form={formId}
 	size="compact"
-	disabled={!changed || saving}
-	loading={saving}
+	disabled={!hasChanges || isSaving}
+	loading={isSaving}
+	loadingAnnouncement={__('Saving changes', 'acme-billing')}
 >
-	Save
+	{__('Save changes', 'acme-billing')}
 </Button>
 ```
 
 `form` holds the `id` of the form the button submits, so Enter in a field
-still saves. Name `saving` in `disabled` too, since `loading` alone does not
-turn off a button that has `disabled`. A row added to a list keeps its own
-button, and so does a contact panel, since a panel cannot reach the page
-header.
+still saves. Name `isSaving` in `disabled` too, since `loading` alone does not
+turn off a button that has `disabled`. `loadingAnnouncement` is what a screen
+reader hears while the record saves.
+
+A page that creates a record names what it adds on the button, such as
+**Add invoice**. That button is on before the first edit, so it takes
+`loading` and no `disabled`.
+
+A field that fails its check never turns either button off. Draw a field the
+form needs with `RequiredField`, which takes the words for a missing value
+as `missingValueMessage`. Its label ends in "(Required)", and a value of
+spaces only counts as missing. A press on the button then shows the words
+under the field, moves the focus to it and sends nothing:
+
+```tsx
+<RequiredField
+	label={__('Name', 'acme-billing')}
+	value={name}
+	rejectedField={rejectedName}
+	missingValueMessage={__('An invoice needs a name.', 'acme-billing')}
+	onChange={(event) => setName(event.target.value)}
+/>
+```
+
+`rejectedField` is optional. Pass it what `useRejectedField` returns, as
+[Failures in forms](#failures-in-forms) shows, and a server message about
+the value shows in the same place.
+
+Keep the fields editable while the record saves. After the save, drop from
+your draft only the edits that still hold what the save sent, so an edit
+made meanwhile stays unsaved. A failed save shows in a notice, as
+[Failures in forms](#failures-in-forms) says, and a page with unsaved work
+asks before the reader leaves, as [Dialogs](#dialogs) says. A row added to
+a list keeps its own button, and so does a contact panel, since a panel
+cannot reach the page header.
 
 Your screen renders in two shells without doing anything. On a wide
 viewport it sits beside the sidebar. Below 1024px the sidebar
@@ -440,7 +472,7 @@ page sideways.
 		</thead>
 		<tbody>
 			<tr>
-				<td>
+				<td className="godmin-table__title">
 					<div className="godmin-table__cell">{invoice.number}</div>
 					<Text variant="body-sm">{invoice.note}</Text>
 				</td>
@@ -482,6 +514,12 @@ nothing scrolls sideways. So keep the name of the record in the first
 cell, and mark the cell of the row's buttons `godmin-table__actions`.
 At 640px and wider the table keeps its columns.
 
+A table draws the text of its body cells in grey, as a DataViews table
+does. Give the cell that names the record the class `godmin-table__title`,
+as the example does, and its text stays dark, the first line bold. In a region
+narrower than 640px the first line of a row and its buttons are 24px
+tall, and a note after the box of a cell takes a line of its own.
+
 The region measures its own width to pick a layout. Put it in a parent
 that stretches it, such as a page section, a record page column or a
 column `Stack` with no `align`. In a parent that sizes it to its
@@ -490,6 +528,9 @@ content, such as a row `Stack`, the region shrinks to almost nothing.
 Form fields go inside `godmin-form`, which stacks them and keeps the
 column readable. A form inside a dialog is `FormDialog` instead, or
 `RenameDialog` for one new name, as [Dialogs](#dialogs) shows.
+
+Fields that share one line go in a `godmin-form__row`. Its fields line up
+at their top, so put the button of the form after the row, not in it.
 
 For a list read with `useConnection`, `LoadMore` renders the next page
 button and hides itself once every page is loaded. The first press reads
@@ -523,6 +564,36 @@ select: (data) =>
 		})),
 	},
 ```
+
+When the reader puts the rows of a list in order, such as with a move
+up and a move down button on each row, use `useRowOrder`. Hand it the
+rows in the order the server holds them and a `saveOrder` that sends the
+ids in their new order. It returns `rows`, the order to show, and
+`move`, which takes the id of a row and how many places to move it. A
+move shows the new order at once, and the hook saves one order at a
+time. When a save fails, the rows go back to the order before it and
+`onError` gets the error the save answered with. Say so in a toast and
+read the list again there too, since a failed save may still have
+reached the server. A connection can drop after the server stored the
+order and before its answer arrives. `onSuccess` runs once the last
+save worked, so read the list again there as well. A screen reader
+hears `successMessage` at that moment too.
+
+```tsx
+const invoiceOrder = useRowOrder(invoices, {
+	saveOrder: (ids) => orderInvoices({ ids }),
+	successMessage: __('The invoices order has been saved.', 'acme-billing'),
+	onSuccess: reloadInvoices,
+	onError: (error) => {
+		toaster.show(writeFailure(__('Could not order the invoices.', 'acme-billing'), error))
+		reloadInvoices()
+	},
+})
+```
+
+Draw `invoiceOrder.rows`, and call `invoiceOrder.move(invoice.id, -1)`
+from the move up button. Each row needs a string `id`, or pass
+`getItemId` to read the id another way.
 
 ## Lists with DataViews
 
@@ -988,12 +1059,13 @@ typed still there.
 
 A page that holds unsaved work, such as a form the reader is filling
 in, asks before a move in the app leaves it. Render
-`UnsavedChangesDialog` with `when` set while the work is unsaved, and
-your words for the question:
+`UnsavedChangesDialog` with `isDirty` set while the work is unsaved,
+`isSaving` set while a save runs, and your words for the question:
 
 ```tsx
 <UnsavedChangesDialog
-	when={changed}
+	isDirty={hasUnsavedInvoice}
+	isSaving={isSaving}
 	title={__('Discard changes?', 'acme-billing')}
 	description={__('The invoice is not saved.', 'acme-billing')}
 	discardLabel={__('Discard', 'acme-billing')}
@@ -1003,9 +1075,20 @@ your words for the question:
 
 It asks when the reader follows a link, uses the sidebar, or presses
 Back or Forward. A reload or a closed tab still shows the browser's
-own box. A handler that saves
-and then leaves in one go passes `ignoreBlocker: true` to its
-`navigate`, since the page counts as unsaved until the save has drawn.
+own box. A move while a save runs waits for the save. It then goes on
+with no question when nothing is still unsaved, and asks when the save
+failed or an edit made meanwhile is still unsaved.
+
+Turn `isSaving` off in the same code that updates your draft after the
+save, with no `await` between the two, so React draws both changes at once.
+Otherwise the page draws once with no save running and the old draft, and
+the question shows for a moment. Keep `isSaving` in a state of your own,
+since the `fetching` flag of `useGraphMutation` turns off before the code
+after your `await` runs.
+
+A handler that saves and then leaves in one go passes
+`ignoreBlocker: true` to its `navigate`, so the move does not wait on
+a page that counts as unsaved until the save has drawn.
 
 ### Channel names
 
@@ -1169,13 +1252,23 @@ render: ({ item }) => listDate(item.createdAt)
 
 ## Failures in forms
 
-A failed write shows in one of two places, and the reader's edits stay in
+A failed write shows in one of three places, and the reader's edits stay in
 the fields.
 
 A server message about one field goes under that field. `useRejectedField`
 holds the words, and the field, such as a `ValidatedInputControl`, takes the
 hook's `ref` and `validity`. The focus moves to the field, and a screen reader
 hears the words at once. The words go as the reader edits.
+
+A record page whose save failed shows a notice at the top of its content,
+with the server's words and a **Try again** button. Draw it with the `Notice`
+parts, inside a `Notice.List` that is on the page before the save fails, so
+a screen reader hears it. `serverFailureMessage` returns the server's words
+alone, or an empty string when it sent none. Try again sends the form again,
+so the checks run first. Then move the focus to **Save changes**, but only
+while the focus is still on Try again or on the page body. A field that
+failed its check then keeps the focus. The code is in
+[The notice of a failed save](#the-notice-of-a-failed-save).
 
 Anything else goes in a toast. `writeFailure` returns what failed, then the
 server's words when it named a reason or rejected the values. A form in a
@@ -1186,10 +1279,10 @@ dialog that stays open shows it inside the dialog instead, as
 const rejectedName = useRejectedField(name)
 const { ref: nameFieldRef, validity: nameValidity } = rejectedName
 
-const save = async () => {
-	const result = await runSave({ name })
+const createInvoice = async () => {
+	const result = await runCreate({ name })
 	if (!result.data && !rejectedName.reject(rejectionMessage(result.error), name)) {
-		toaster.show(writeFailure(__('Could not save the invoice.', 'acme-billing'), result.error))
+		toaster.show(writeFailure(__('Could not create the invoice.', 'acme-billing'), result.error))
 	}
 }
 
@@ -1253,11 +1346,11 @@ const managing = { ...adminSession, capabilities: ['invoices.manage_invoices'] }
 const nameTooLongError = { message: 'That name is too long.', extensions: { code: 'VALIDATION' } }
 
 test('says aloud what the server said about the name', async () => {
-	server.use(graphql.mutation('SaveInvoice', () => HttpResponse.json({ errors: [nameTooLongError] })))
+	server.use(graphql.mutation('CreateInvoice', () => HttpResponse.json({ errors: [nameTooLongError] })))
 	renderPluginAt(plugin, '/invoices/new', { session: managing })
 
 	await userEvent.type(await screen.findByLabelText('Name'), 'Maria Perez')
-	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+	await userEvent.click(screen.getByRole('button', { name: 'Add invoice' }))
 
 	await waitFor(() => expect(getAnnouncement('assertive')).toContain(nameTooLongError.message))
 })
@@ -1269,8 +1362,9 @@ screen. The screen still shows `ErrorNotice` for that read, and frees anything
 that was waiting for it.
 
 A check before sending stays under its field. `ErrorNotice` is for a failed
-load. A failure in a dialog that stays open shows inside it, and a run over
-list rows says how it went in a toast, as [Dialogs](#dialogs) says.
+load. A record page whose save failed draws a `Notice` with **Try again**. A
+failure in a dialog that stays open shows inside it, and a run over list
+rows says how it went in a toast, as [Dialogs](#dialogs) says.
 
 `validationMessage` shows a backend validation message verbatim and falls back
 to your own copy for anything else. Throw `ValidationError` from your API layer
@@ -1295,6 +1389,48 @@ function invoiceReasons(): Record<string, string> {
 const shown =
 	invoice.reason === null ? '' : reasonText(invoice.reason, invoiceReasons(), invoice.reason.code)
 ```
+
+### The notice of a failed save
+
+Draw the notice as the first child of the record page's `PageScreen`.
+`failureMessage` is undefined while no save failed. Set it to
+`serverFailureMessage(result.error)` when a save fails and `reject` answers
+false, and back to undefined when the next save starts or once the record
+holds no unsaved edit. `saveButtonRef` is the `ref` of **Save changes**:
+
+```tsx
+const retrySave = (event: MouseEvent<HTMLButtonElement>) => {
+	const retryButton = event.currentTarget
+	saveButtonRef.current?.form?.requestSubmit()
+	const { activeElement, body } = retryButton.ownerDocument
+	if (activeElement === retryButton || activeElement === body) {
+		saveButtonRef.current?.focus()
+	}
+}
+
+<Notice.List style={failureMessage === undefined ? { display: 'contents' } : undefined}>
+	{failureMessage !== undefined && (
+		<Notice.Root intent="error">
+			<Notice.Title>{__('Your changes couldn’t be saved.', 'acme-billing')}</Notice.Title>
+			{failureMessage !== '' && <Notice.Description>{failureMessage}</Notice.Description>}
+			<Notice.Actions>
+				<Notice.ActionButton onClick={retrySave}>{__('Try again', 'acme-billing')}</Notice.ActionButton>
+			</Notice.Actions>
+		</Notice.Root>
+	)}
+</Notice.List>
+```
+
+`requestSubmit` sends the form as a press on **Save changes** does, so the
+checks run before anything is sent. The list stays on the page while it is
+empty, so a screen reader hears the first notice, and `display: contents`
+keeps the empty list from taking room. `serverFailureMessage` comes from
+`@alphone/frontend-sdk`, as `rejectionMessage` does.
+
+The list adds a hidden `status` region and a hidden `alert` region to the
+page, so a test that expects one `status` or one `alert` on the page meets
+one more. Look the element up by its text, or inside the part of the page
+that holds it.
 
 ## Threads, recipients and attachments
 
@@ -1586,7 +1722,7 @@ last one is a convention a reviewer will hold you to.
 | Draw an empty list with `EmptyState` | `ListEmpty` | source invariant |
 | Leave a table outside the scrolling region | Wrap it in `godmin-table-scroll` | source invariant |
 | Let a screen spill sideways on a phone | Keep it inside the canvas | end to end fit sweep |
-| Put failure copy in a plain `Text` | `ErrorNotice` for a failed load, `useRejectedField` for a message about one field, the dialog itself for a failure in a dialog that stays open, a toast for any other failed write | screen tests assert the alert role, the field's description, the dialog's words or the toast |
+| Put failure copy in a plain `Text` | `ErrorNotice` for a failed load, `useRejectedField` for a message about one field, the dialog itself for a failure in a dialog that stays open, a notice with Try again for a failed save of a record page, a toast for any other failed write | screen tests assert the alert role, the field's description, the dialog's words, the notice or the toast |
 | Cap the page width yourself | Let the page span the canvas | end to end geometry test |
 | Hand roll a load more button | `LoadMore` | convention |
 

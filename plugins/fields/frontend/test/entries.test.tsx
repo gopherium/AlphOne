@@ -6,15 +6,15 @@ import {
 	HttpResponse,
 	adminSession,
 	buttonClasses,
+	cardClasses,
 	graphql,
 	http,
 	paging,
 	server,
 	textClasses,
 } from '@alphone/frontend-sdk/testing'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ComponentType } from 'react'
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 
 import {
@@ -48,14 +48,14 @@ import { entriesOf } from '../entries'
 import { useEntryActions } from '../useEntryActions'
 import type { Removal } from '../useEntryActions'
 
-/** added is the body a successful add answers. */
-const added = { data: { addContactFieldEntry: { id: ID3, comment: 'x' } } }
+/** addAnswer is the body a successful add answers. */
+const addAnswer = { data: { addContactFieldEntry: { id: ID3, comment: 'x' } } }
 
-/** removed is the body a successful removal answers. */
-const removed = { data: { deleteContactFieldEntry: true } }
+/** removeAnswer is the body a successful removal answers. */
+const removeAnswer = { data: { deleteContactFieldEntry: true } }
 
-/** updated is the body a successful edit answers. */
-const updated = { data: { updateContactFieldEntry: { id: ID2, comment: 'Edited.' } } }
+/** updateAnswer is the body a successful edit answers. */
+const updateAnswer = { data: { updateContactFieldEntry: { id: ID2, comment: 'Edited.' } } }
 
 /** TOAST reads a text inside a toast. */
 const TOAST = { selector: '.godmin-toast' }
@@ -323,18 +323,6 @@ test('sets the Fields heading and a repeater heading a size above the field labe
 	expect([...repeater.classList]).toEqual(expect.arrayContaining(textClasses('heading-md')))
 })
 
-/**
- * Returns the classes the given part of a card renders with.
- * @param Part - The card part to sample.
- * @returns The class names, in order.
- */
-function cardClasses(Part: ComponentType) {
-	const { container, unmount } = render(<Part />)
-	const classes = [...(container.firstElementChild as Element).classList]
-	unmount()
-	return classes
-}
-
 test('frames a repeater in a card, its name in the header and its add form and entries in the content', async () => {
 	serveCatalogue([history, jobTitle])
 	serveValues({ history: [firstCall], jobTitle: null })
@@ -442,10 +430,10 @@ test('Add stays off while the typed cells hold only white space', async () => {
 	serveValues({ history: null })
 
 	renderPanel()
-	const comment = (await addForm()).getByLabelText('Comment')
-	await userEvent.type(comment, '   ')
+	const commentCell = (await addForm()).getByLabelText('Comment')
+	await userEvent.type(commentCell, '   ')
 	expect(addButton()).toHaveAttribute('aria-disabled', 'true')
-	await userEvent.type(comment, 'x')
+	await userEvent.type(commentCell, 'x')
 
 	expect(addButton()).not.toHaveAttribute('aria-disabled', 'true')
 })
@@ -465,28 +453,28 @@ test('a picked date alone turns Add on', async () => {
 test('adding sends only that entry, never the field values', async () => {
 	serveCatalogue([history])
 	serveValues({ history: null })
-	const adding = capture('AddContactFieldEntry', added)
-	const written = captureWrite()
+	const addCalls = capture('AddContactFieldEntry', addAnswer)
+	const writeCalls = captureWrite()
 
 	renderPanel()
 	await userEvent.type((await addForm()).getByLabelText('Comment'), 'Called back.{Enter}Agreed on a date.')
 	await userEvent.click(addButton())
 
 	await waitFor(() =>
-		expect(adding).toHaveBeenCalledWith({
+		expect(addCalls).toHaveBeenCalledWith({
 			contactId: contactID,
 			field: 'history',
 			entry: { date: today, comment: 'Called back.\nAgreed on a date.' },
 		}),
 	)
-	expect(written).not.toHaveBeenCalled()
+	expect(writeCalls).not.toHaveBeenCalled()
 })
 
 test('a field value typed and not saved stays on screen after an entry is added', async () => {
 	serveCatalogue([jobTitle, history])
 	const store = serveChangingValues({ jobTitle: null, history: null })
-	capture('AddContactFieldEntry', added)
-	const written = captureWrite()
+	capture('AddContactFieldEntry', addAnswer)
+	const writeCalls = captureWrite()
 
 	renderPanel()
 	await userEvent.type(await screen.findByLabelText('Job title'), 'Rear Admiral')
@@ -497,13 +485,13 @@ test('a field value typed and not saved stays on screen after an entry is added'
 	expect(await screen.findByText(firstCall.comment)).toBeInTheDocument()
 	expect(screen.getByLabelText('Job title')).toHaveValue('Rear Admiral')
 	expect(screen.getByRole('button', { name: 'Save fields' })).not.toHaveAttribute('aria-disabled', 'true')
-	expect(written).not.toHaveBeenCalled()
+	expect(writeCalls).not.toHaveBeenCalled()
 })
 
 test('a picked date is sent in place of today', async () => {
 	serveCatalogue([history])
 	serveValues({ history: null })
-	const adding = capture('AddContactFieldEntry', added)
+	const addCalls = capture('AddContactFieldEntry', addAnswer)
 
 	renderPanel()
 	const form = await addForm()
@@ -512,14 +500,14 @@ test('a picked date is sent in place of today', async () => {
 	await userEvent.type(form.getByLabelText('Comment'), 'x')
 	await userEvent.click(addButton())
 
-	await waitFor(() => expect(adding).toHaveBeenCalledOnce())
-	expect(adding.mock.calls[0][0].entry.date).toBe('2026-09-20')
+	await waitFor(() => expect(addCalls).toHaveBeenCalledOnce())
+	expect(addCalls.mock.calls[0][0].entry.date).toBe('2026-09-20')
 })
 
 test('a cleared date is sent as null', async () => {
 	serveCatalogue([history])
 	serveValues({ history: null })
-	const adding = capture('AddContactFieldEntry', added)
+	const addCalls = capture('AddContactFieldEntry', addAnswer)
 
 	renderPanel()
 	const form = await addForm()
@@ -527,14 +515,14 @@ test('a cleared date is sent as null', async () => {
 	await userEvent.type(form.getByLabelText('Comment'), 'Left a message.')
 	await userEvent.click(addButton())
 
-	await waitFor(() => expect(adding).toHaveBeenCalledOnce())
-	expect(adding.mock.calls[0][0].entry).toEqual({ date: null, comment: 'Left a message.' })
+	await waitFor(() => expect(addCalls).toHaveBeenCalledOnce())
+	expect(addCalls.mock.calls[0][0].entry).toEqual({ date: null, comment: 'Left a message.' })
 })
 
 test('a cell holding only white space is sent as null', async () => {
 	serveCatalogue([history])
 	serveValues({ history: null })
-	const adding = capture('AddContactFieldEntry', added)
+	const addCalls = capture('AddContactFieldEntry', addAnswer)
 
 	renderPanel()
 	const form = await addForm()
@@ -543,74 +531,167 @@ test('a cell holding only white space is sent as null', async () => {
 	await userEvent.type(form.getByLabelText('Comment'), '  ')
 	await userEvent.click(addButton())
 
-	await waitFor(() => expect(adding).toHaveBeenCalledOnce())
-	expect(adding.mock.calls[0][0].entry).toEqual({ date: '2026-09-20', comment: null })
+	await waitFor(() => expect(addCalls).toHaveBeenCalledOnce())
+	expect(addCalls.mock.calls[0][0].entry).toEqual({ date: '2026-09-20', comment: null })
 })
 
 test('a number cell is sent as a number', async () => {
 	serveCatalogue([visits])
 	serveValues({ visits: null })
-	const adding = capture('AddContactFieldEntry', added)
+	const addCalls = capture('AddContactFieldEntry', addAnswer)
 
 	renderPanel()
 	await userEvent.type((await addForm('Visits')).getByLabelText('Minutes'), '45')
 	await userEvent.click(addButton('Visits'))
 
-	await waitFor(() => expect(adding).toHaveBeenCalledOnce())
-	expect(adding.mock.calls[0][0].entry).toEqual(expect.objectContaining({ minutes: 45, paid: null }))
+	await waitFor(() => expect(addCalls).toHaveBeenCalledOnce())
+	expect(addCalls.mock.calls[0][0].entry).toEqual(expect.objectContaining({ minutes: 45, paid: null }))
 })
 
 test('a yes or no cell is sent as a boolean', async () => {
 	serveCatalogue([visits])
 	serveValues({ visits: null })
-	const adding = capture('AddContactFieldEntry', added)
+	const addCalls = capture('AddContactFieldEntry', addAnswer)
 
 	renderPanel()
 	await userEvent.click((await addForm('Visits')).getByRole('checkbox', { name: 'Paid' }))
 	await userEvent.click(addButton('Visits'))
 
-	await waitFor(() => expect(adding).toHaveBeenCalledOnce())
-	expect(adding.mock.calls[0][0].entry).toEqual(expect.objectContaining({ paid: true }))
+	await waitFor(() => expect(addCalls).toHaveBeenCalledOnce())
+	expect(addCalls.mock.calls[0][0].entry).toEqual(expect.objectContaining({ paid: true }))
 })
 
 test('Add shows it is busy while the add runs', async () => {
 	serveCatalogue([history])
 	serveValues({ history: null })
-	const adding = hold('AddContactFieldEntry', added)
+	const addAnswerGate = hold('AddContactFieldEntry', addAnswer)
 
 	renderPanel()
 	await userEvent.type((await addForm()).getByLabelText('Comment'), 'x')
 	await userEvent.click(addButton())
-	await waitFor(() => expect(adding.called).toHaveBeenCalledOnce())
+	await waitFor(() => expect(addAnswerGate.called).toHaveBeenCalledOnce())
 
 	expect(addButton()).toHaveAttribute('aria-disabled', 'true')
 	expect(addButton().className).toMatch(/is-loading/)
-	adding.release()
+	addAnswerGate.release()
 	await waitFor(() => expect(addButton().className).not.toMatch(/is-loading/))
 })
 
-test('the add form locks its cells while the add runs', async () => {
+test('the add form keeps its cells editable while the add runs', async () => {
 	serveCatalogue([visits])
 	serveValues({ visits: null })
-	const adding = hold('AddContactFieldEntry', added)
+	const addAnswerGate = hold('AddContactFieldEntry', addAnswer)
 
 	renderPanel()
 	const form = await addForm('Visits')
 	await userEvent.type(form.getByLabelText('Note'), 'Paid in cash.')
 	await userEvent.click(addButton('Visits'))
-	await waitFor(() => expect(adding.called).toHaveBeenCalledOnce())
+	await waitFor(() => expect(addAnswerGate.called).toHaveBeenCalledOnce())
 
-	expect(form.getByLabelText('Note')).toBeDisabled()
-	expect(form.getByLabelText('Minutes')).toBeDisabled()
-	expect(form.getByRole('checkbox', { name: 'Paid' })).toHaveAttribute('aria-disabled', 'true')
-	adding.release()
-	await waitFor(() => expect(form.getByLabelText('Note')).toBeEnabled())
+	expect(form.getByLabelText('Date')).toBeEnabled()
+	expect(form.getByLabelText('Note')).toBeEnabled()
+	expect(form.getByLabelText('Minutes')).toBeEnabled()
+	expect(form.getByRole('checkbox', { name: 'Paid' })).not.toHaveAttribute('aria-disabled', 'true')
+	expect(addButton('Visits')).toHaveAttribute('aria-disabled', 'true')
+	addAnswerGate.release()
+	await waitFor(() => expect(form.getByLabelText('Note')).toHaveValue(''))
+})
+
+test('a cell typed in while the add runs keeps its text once the entry is added', async () => {
+	serveCatalogue([history])
+	serveValues({ history: null })
+	const addAnswerGate = hold('AddContactFieldEntry', addAnswer)
+
+	renderPanel()
+	const commentCell = (await addForm()).getByLabelText('Comment')
+	await userEvent.type(commentCell, 'Called back.')
+	await userEvent.click(addButton())
+	await waitFor(() => expect(addAnswerGate.called).toHaveBeenCalledOnce())
+	await userEvent.type(commentCell, ' Agreed on a date.')
+	addAnswerGate.release()
+
+	expect(await screen.findByText('Entry added.')).toBeInTheDocument()
+	expect(commentCell).toHaveValue('Called back. Agreed on a date.')
+	expect(addAnswerGate.called).toHaveBeenCalledWith(
+		expect.objectContaining({ entry: { date: today, comment: 'Called back.' } }),
+	)
+})
+
+test('a cell that still holds what was sent is emptied beside a cell typed in while the add ran', async () => {
+	serveCatalogue([visits])
+	serveValues({ visits: null })
+	const addAnswerGate = hold('AddContactFieldEntry', addAnswer)
+
+	renderPanel()
+	const form = await addForm('Visits')
+	await userEvent.type(form.getByLabelText('Note'), 'Paid in cash.')
+	await userEvent.click(addButton('Visits'))
+	await waitFor(() => expect(addAnswerGate.called).toHaveBeenCalledOnce())
+	await userEvent.type(form.getByLabelText('Minutes'), '45')
+	addAnswerGate.release()
+
+	await waitFor(() => expect(form.getByLabelText('Note')).toHaveValue(''))
+	expect(form.getByLabelText('Minutes')).toHaveValue(45)
+	expect(form.getByLabelText('Date')).toHaveValue(today)
+})
+
+test('Add stays on after an add when a cell typed in while it ran holds text', async () => {
+	serveCatalogue([history])
+	serveValues({ history: null })
+	const addAnswerGate = hold('AddContactFieldEntry', addAnswer)
+
+	renderPanel()
+	const commentCell = (await addForm()).getByLabelText('Comment')
+	await userEvent.type(commentCell, 'Called back.')
+	await userEvent.click(addButton())
+	await waitFor(() => expect(addAnswerGate.called).toHaveBeenCalledOnce())
+	await userEvent.type(commentCell, ' Agreed on a date.')
+	addAnswerGate.release()
+
+	await waitFor(() => expect(addButton().className).not.toMatch(/is-loading/))
+	expect(addButton()).not.toHaveAttribute('aria-disabled', 'true')
+})
+
+test('an add answered while the reader types in a cell leaves the focus in that cell', async () => {
+	serveCatalogue([visits])
+	serveValues({ visits: null })
+	const addAnswerGate = hold('AddContactFieldEntry', addAnswer)
+
+	renderPanel()
+	const noteCell = (await addForm('Visits')).getByLabelText('Note')
+	await userEvent.type(noteCell, 'Paid in cash.{Enter}')
+	await waitFor(() => expect(addAnswerGate.called).toHaveBeenCalledOnce())
+	await userEvent.type(noteCell, ' Card next time.')
+	addAnswerGate.release()
+
+	expect(await screen.findByText('Entry added.')).toBeInTheDocument()
+	await act(async () => {})
+	expect(noteCell).toHaveFocus()
+	expect(noteCell).toHaveValue('Paid in cash. Card next time.')
+})
+
+test('Enter in a cell while the add runs sends one add', async () => {
+	serveCatalogue([visits])
+	serveValues({ visits: null })
+	const addAnswerGate = hold('AddContactFieldEntry', addAnswer)
+
+	renderPanel()
+	const noteCell = (await addForm('Visits')).getByLabelText('Note')
+	await userEvent.type(noteCell, 'Paid in cash.')
+	await userEvent.click(addButton('Visits'))
+	await waitFor(() => expect(addAnswerGate.called).toHaveBeenCalledOnce())
+	await userEvent.type(noteCell, '{Enter}')
+	addAnswerGate.release()
+
+	expect(await screen.findByText('Entry added.')).toBeInTheDocument()
+	await act(async () => {})
+	expect(addAnswerGate.called).toHaveBeenCalledOnce()
 })
 
 test('an added entry resets the form to today and shows on top', async () => {
 	serveCatalogue([history])
 	const change = serveChangingValues({ history: [firstCall] })
-	capture('AddContactFieldEntry', added)
+	capture('AddContactFieldEntry', addAnswer)
 
 	const { graph } = renderPanel()
 	await screen.findByRole('listitem', { name: firstCallName })
@@ -631,7 +712,7 @@ test('an added entry resets the form to today and shows on top', async () => {
 test('an add returns focus to the first cell', async () => {
 	serveCatalogue([history])
 	serveValues({ history: null })
-	capture('AddContactFieldEntry', added)
+	capture('AddContactFieldEntry', addAnswer)
 
 	renderPanel()
 	const form = await addForm()
@@ -646,39 +727,39 @@ test('an add answered while a removal is asked leaves focus on Cancel', async ()
 	layOut()
 	serveCatalogue([history])
 	serveValues({ history: [firstCall] })
-	const adding = hold('AddContactFieldEntry', added)
+	const addAnswerGate = hold('AddContactFieldEntry', addAnswer)
 
 	renderPanel()
-	const comment = (await addForm()).getByLabelText('Comment')
-	await userEvent.type(comment, 'x')
+	const commentCell = (await addForm()).getByLabelText('Comment')
+	await userEvent.type(commentCell, 'x')
 	await userEvent.click(addButton())
-	await waitFor(() => expect(adding.called).toHaveBeenCalledOnce())
-	const cancel = (await askRemoval(firstCallName)).getByRole('button', { name: 'Cancel' })
-	await waitFor(() => expect(cancel).toHaveFocus())
-	adding.release()
+	await waitFor(() => expect(addAnswerGate.called).toHaveBeenCalledOnce())
+	const cancelButton = (await askRemoval(firstCallName)).getByRole('button', { name: 'Cancel' })
+	await waitFor(() => expect(cancelButton).toHaveFocus())
+	addAnswerGate.release()
 
-	await waitFor(() => expect(comment).toHaveValue(''))
-	expect(cancel).toHaveFocus()
+	await waitFor(() => expect(commentCell).toHaveValue(''))
+	expect(cancelButton).toHaveFocus()
 })
 
 test('an add pressed without focus and answered while a removal is asked leaves focus on Cancel', async () => {
 	layOut()
 	serveCatalogue([history])
 	serveValues({ history: [firstCall] })
-	const adding = hold('AddContactFieldEntry', added)
+	const addAnswerGate = hold('AddContactFieldEntry', addAnswer)
 
 	renderPanel()
-	const comment = (await addForm()).getByLabelText('Comment')
-	await userEvent.type(comment, 'x')
-	act(() => comment.blur())
+	const commentCell = (await addForm()).getByLabelText('Comment')
+	await userEvent.type(commentCell, 'x')
+	act(() => commentCell.blur())
 	act(() => addButton().click())
-	await waitFor(() => expect(adding.called).toHaveBeenCalledOnce())
-	const cancel = (await askRemoval(firstCallName)).getByRole('button', { name: 'Cancel' })
-	await waitFor(() => expect(cancel).toHaveFocus())
-	adding.release()
+	await waitFor(() => expect(addAnswerGate.called).toHaveBeenCalledOnce())
+	const cancelButton = (await askRemoval(firstCallName)).getByRole('button', { name: 'Cancel' })
+	await waitFor(() => expect(cancelButton).toHaveFocus())
+	addAnswerGate.release()
 
-	await waitFor(() => expect(comment).toHaveValue(''))
-	expect(cancel).toHaveFocus()
+	await waitFor(() => expect(commentCell).toHaveValue(''))
+	expect(cancelButton).toHaveFocus()
 })
 
 test('a refused add shows the reason in a toast and keeps the draft with Add on', async () => {
@@ -781,35 +862,35 @@ test('an add that fails otherwise says only that it failed', async () => {
 test('Enter in the add form adds the entry and never sends the field values', async () => {
 	serveCatalogue([history, jobTitle])
 	serveValues({ history: null, jobTitle: null })
-	const adding = capture('AddContactFieldEntry', added)
-	const written = captureWrite()
+	const addCalls = capture('AddContactFieldEntry', addAnswer)
+	const writeCalls = captureWrite()
 
 	renderPanel()
 	const form = await addForm()
 	await userEvent.type(form.getByLabelText('Comment'), 'x')
 	await userEvent.type(form.getByLabelText('Date'), '{Enter}')
 
-	await waitFor(() => expect(adding).toHaveBeenCalledOnce())
-	expect(written).not.toHaveBeenCalled()
+	await waitFor(() => expect(addCalls).toHaveBeenCalledOnce())
+	expect(writeCalls).not.toHaveBeenCalled()
 })
 
 test('Enter in an untouched add form sends nothing', async () => {
 	serveCatalogue([history])
 	serveValues({ history: null })
-	const adding = capture('AddContactFieldEntry', added)
+	const addCalls = capture('AddContactFieldEntry', addAnswer)
 
 	renderPanel()
 	await userEvent.type((await addForm()).getByLabelText('Date'), '{Enter}')
 
 	await act(async () => {})
-	expect(adding).not.toHaveBeenCalled()
+	expect(addCalls).not.toHaveBeenCalled()
 })
 
 test('Remove asks first in a red confirm and puts focus on Cancel', async () => {
 	layOut()
 	serveCatalogue([history])
 	serveValues({ history: [offerSent, firstCall] })
-	const removing = capture('DeleteContactFieldEntry', removed)
+	const removeCalls = capture('DeleteContactFieldEntry', removeAnswer)
 
 	renderPanel()
 	await userEvent.click(await screen.findByRole('button', { name: `Remove entry: ${firstCallName}` }))
@@ -821,17 +902,17 @@ test('Remove asks first in a red confirm and puts focus on Cancel', async () => 
 		}),
 	)
 	expect(confirm.getByRole('button', { name: 'Remove' }).className).toMatch(/irreversible/)
-	const cancel = confirm.getByRole('button', { name: 'Cancel' })
-	expect([...cancel.classList]).toEqual(buttonClasses('minimal', undefined, 'neutral'))
-	await waitFor(() => expect(cancel).toHaveFocus())
-	expect(removing).not.toHaveBeenCalled()
+	const cancelButton = confirm.getByRole('button', { name: 'Cancel' })
+	expect([...cancelButton.classList]).toEqual(buttonClasses('minimal', undefined, 'neutral'))
+	await waitFor(() => expect(cancelButton).toHaveFocus())
+	expect(removeCalls).not.toHaveBeenCalled()
 })
 
 test('Cancel keeps the entry, sends nothing and puts focus back on Remove entry', async () => {
 	layOut()
 	serveCatalogue([history])
 	serveValues({ history: [firstCall] })
-	const removing = capture('DeleteContactFieldEntry', removed)
+	const removeCalls = capture('DeleteContactFieldEntry', removeAnswer)
 
 	renderPanel()
 	const confirm = await askRemoval(firstCallName)
@@ -840,7 +921,7 @@ test('Cancel keeps the entry, sends nothing and puts focus back on Remove entry'
 	await confirmGone()
 	expect(screen.getByRole('listitem', { name: firstCallName })).toBeInTheDocument()
 	await waitFor(() => expect(screen.getByRole('button', { name: `Remove entry: ${firstCallName}` })).toHaveFocus())
-	expect(removing).not.toHaveBeenCalled()
+	expect(removeCalls).not.toHaveBeenCalled()
 })
 
 test('Remove closes an editor open on another row', async () => {
@@ -857,13 +938,13 @@ test('Remove closes an editor open on another row', async () => {
 test('confirming a removal sends the entry id, reads the list again and closes once it ends', async () => {
 	serveCatalogue([history])
 	serveValues({ history: [firstCall] })
-	const removing = capture('DeleteContactFieldEntry', removed)
+	const removeCalls = capture('DeleteContactFieldEntry', removeAnswer)
 
 	const { graph } = renderPanel()
 	await removeEntry(firstCallName)
 
 	await waitFor(() =>
-		expect(removing).toHaveBeenCalledWith({ contactId: contactID, field: 'history', entryId: ID1 }),
+		expect(removeCalls).toHaveBeenCalledWith({ contactId: contactID, field: 'history', entryId: ID1 }),
 	)
 	await waitFor(() => expect(graph.refetch).toHaveBeenCalledWith(['ContactFieldValues']))
 	expect(await screen.findByText('Entry removed.', TOAST)).toBeInTheDocument()
@@ -873,11 +954,11 @@ test('confirming a removal sends the entry id, reads the list again and closes o
 test('a removal in flight holds its confirm busy past Escape and locks every row', async () => {
 	serveCatalogue([history])
 	serveValues({ history: [offerSent, firstCall] })
-	const removing = hold('DeleteContactFieldEntry', removed)
+	const removeAnswerGate = hold('DeleteContactFieldEntry', removeAnswer)
 
 	renderPanel()
 	await removeEntry(firstCallName)
-	await waitFor(() => expect(removing.called).toHaveBeenCalledOnce())
+	await waitFor(() => expect(removeAnswerGate.called).toHaveBeenCalledOnce())
 	await userEvent.keyboard('{Escape}')
 
 	const confirm = within(screen.getByRole('alertdialog', { name: 'Remove this entry?' }))
@@ -888,22 +969,22 @@ test('a removal in flight holds its confirm busy past Escape and locks every row
 		'aria-disabled',
 		'true',
 	)
-	removing.release()
+	removeAnswerGate.release()
 	await confirmGone()
 })
 
 test('a removed entry stays disabled until the graph stops answering it', async () => {
 	serveCatalogue([history])
 	const change = serveChangingValues({ history: [offerSent, firstCall] })
-	capture('DeleteContactFieldEntry', removed)
+	capture('DeleteContactFieldEntry', removeAnswer)
 
 	const { graph } = renderPanel()
 	await removeEntry(firstCallName)
 	await waitFor(() => expect(graph.refetch).toHaveBeenCalled())
 	await confirmGone()
 
-	const settling = screen.getByRole('button', { name: `Remove entry: ${firstCallName}` })
-	expect(settling).toHaveAttribute('aria-disabled', 'true')
+	const removeEntryButton = screen.getByRole('button', { name: `Remove entry: ${firstCallName}` })
+	expect(removeEntryButton).toHaveAttribute('aria-disabled', 'true')
 	change({ history: [offerSent] })
 	act(() => graph.refetch(['ContactFieldValues']))
 	await waitFor(() => expect(screen.queryByRole('listitem', { name: firstCallName })).not.toBeInTheDocument())
@@ -912,7 +993,7 @@ test('a removed entry stays disabled until the graph stops answering it', async 
 test('a removal moves focus to the next entry', async () => {
 	serveCatalogue([history])
 	serveValues({ history: [offerSent, firstCall] })
-	capture('DeleteContactFieldEntry', removed)
+	capture('DeleteContactFieldEntry', removeAnswer)
 
 	renderPanel()
 	await removeEntry(offerSentName)
@@ -925,15 +1006,15 @@ test('a removal moves focus to the next entry though the reader tabbed to Cancel
 	layOut()
 	serveCatalogue([history])
 	serveValues({ history: [offerSent, firstCall] })
-	const removing = hold('DeleteContactFieldEntry', removed)
+	const removeAnswerGate = hold('DeleteContactFieldEntry', removeAnswer)
 
 	renderPanel()
 	const confirm = await askRemoval(offerSentName)
 	await userEvent.click(confirm.getByRole('button', { name: 'Remove' }))
-	await waitFor(() => expect(removing.called).toHaveBeenCalledOnce())
+	await waitFor(() => expect(removeAnswerGate.called).toHaveBeenCalledOnce())
 	await userEvent.tab({ shift: true })
 	expect(confirm.getByRole('button', { name: 'Cancel' })).toHaveFocus()
-	removing.release()
+	removeAnswerGate.release()
 
 	await confirmGone()
 	await waitFor(() => expect(firstButton(screen.getByRole('listitem', { name: firstCallName }))).toHaveFocus())
@@ -942,7 +1023,7 @@ test('a removal moves focus to the next entry though the reader tabbed to Cancel
 test('a removal moves focus to the next entry though a click on Remove left the focus on the page', async () => {
 	serveCatalogue([history])
 	serveValues({ history: [offerSent, firstCall] })
-	capture('DeleteContactFieldEntry', removed)
+	capture('DeleteContactFieldEntry', removeAnswer)
 
 	renderPanel()
 	const confirm = await askRemoval(offerSentName)
@@ -957,7 +1038,7 @@ test('a removal moves focus to the next entry though a click on Remove left the 
 test('removing the oldest entry moves focus to the one above it', async () => {
 	serveCatalogue([history])
 	serveValues({ history: [offerSent, firstCall] })
-	capture('DeleteContactFieldEntry', removed)
+	capture('DeleteContactFieldEntry', removeAnswer)
 
 	renderPanel()
 	await removeEntry(firstCallName)
@@ -968,7 +1049,7 @@ test('removing the oldest entry moves focus to the one above it', async () => {
 test('a removal passes over an entry that is still leaving', async () => {
 	serveCatalogue([history])
 	serveValues({ history: [offerSent, firstCall] })
-	capture('DeleteContactFieldEntry', removed)
+	capture('DeleteContactFieldEntry', removeAnswer)
 
 	renderPanel()
 	await removeEntry(firstCallName)
@@ -981,24 +1062,24 @@ test('a removal passes over an entry that is still leaving', async () => {
 test('a removal answered after the focus left its confirm leaves the focus where it went', async () => {
 	serveCatalogue([history])
 	serveValues({ history: [offerSent, firstCall] })
-	const removing = hold('DeleteContactFieldEntry', removed)
+	const removeAnswerGate = hold('DeleteContactFieldEntry', removeAnswer)
 
 	renderPanel()
-	const comment = (await addForm()).getByLabelText('Comment')
+	const commentCell = (await addForm()).getByLabelText('Comment')
 	await removeEntry(firstCallName)
-	await waitFor(() => expect(removing.called).toHaveBeenCalledOnce())
-	act(() => comment.focus())
-	removing.release()
+	await waitFor(() => expect(removeAnswerGate.called).toHaveBeenCalledOnce())
+	act(() => commentCell.focus())
+	removeAnswerGate.release()
 
 	await confirmGone()
 	expect(screen.getByRole('button', { name: `Remove entry: ${firstCallName}` })).toBeInTheDocument()
-	expect(comment).toHaveFocus()
+	expect(commentCell).toHaveFocus()
 })
 
 test('removing the last entry moves focus to the add form', async () => {
 	serveCatalogue([history])
 	const change = serveChangingValues({ history: [firstCall] })
-	capture('DeleteContactFieldEntry', removed)
+	capture('DeleteContactFieldEntry', removeAnswer)
 
 	renderPanel()
 	await screen.findByRole('listitem', { name: firstCallName })
@@ -1054,8 +1135,8 @@ type EntryActions = ReturnType<typeof useEntryActions>
 /** storedFirstCall is the history the probe holds: the first call alone. */
 const storedFirstCall = entriesOf([firstCall])
 
-/** onGone is the report of a repeater gone the probe hands its actions. */
-const onGone = vi.fn()
+/** onMissingRepeater is the report of a missing repeater the probe hands its actions. */
+const onMissingRepeater = vi.fn()
 
 /**
  * Renders nothing and hands on the entry actions of the history repeater holding the first call.
@@ -1063,7 +1144,15 @@ const onGone = vi.fn()
  * @returns Nothing.
  */
 function ActionsProbe({ onRender }: { onRender: (actions: EntryActions) => void }) {
-	onRender(useEntryActions({ contactId: contactID, field: history, entries: storedFirstCall, firstPage: 10, onGone }))
+	onRender(
+		useEntryActions({
+			contactId: contactID,
+			field: history,
+			entries: storedFirstCall,
+			firstPageSize: 10,
+			onMissingRepeater,
+		}),
+	)
 	return null
 }
 
@@ -1099,25 +1188,25 @@ function recordSignals() {
 }
 
 test('a removal past its time limit stops its request, rejects with the reason and frees every row', async () => {
-	const removing = hold('DeleteContactFieldEntry', removed)
+	const removeAnswerGate = hold('DeleteContactFieldEntry', removeAnswer)
 	const signals = recordSignals()
 	const actions = hostEntryActions()
-	act(() => actions().on.remove(ID1))
-	const timing = new AbortController()
+	act(() => actions().entryHandlers.remove(ID1))
+	const timeLimitController = new AbortController()
 	const reason = new DOMException('The write ran out of time.', 'TimeoutError')
 
-	let confirming: Promise<DialogAnswer | undefined> = Promise.resolve(undefined)
+	let confirmResult: Promise<DialogAnswer | undefined> = Promise.resolve(undefined)
 	act(() => {
-		confirming = (actions().removal as Removal).confirm(timing.signal)
+		confirmResult = (actions().removal as Removal).confirm(timeLimitController.signal)
 	})
-	await waitFor(() => expect(removing.called).toHaveBeenCalledOnce())
-	act(() => timing.abort(reason))
+	await waitFor(() => expect(removeAnswerGate.called).toHaveBeenCalledOnce())
+	act(() => timeLimitController.abort(reason))
 
 	expect(signals).toHaveLength(1)
 	expect(signals[0].aborted).toBe(true)
-	removing.release()
-	await act(() => expect(confirming).rejects.toBe(reason))
-	expect(actions().rowOf(ID1)).toMatchObject({ pending: false, locked: false })
+	removeAnswerGate.release()
+	await act(() => expect(confirmResult).rejects.toBe(reason))
+	expect(actions().rowStateOf(ID1)).toMatchObject({ isWriting: false, isLocked: false })
 	expect(screen.queryByText('Entry removed.')).not.toBeInTheDocument()
 })
 
@@ -1142,7 +1231,7 @@ test('a removal from a repeater archived elsewhere reads the catalogue again and
 test('saving fields never sends a repeater', async () => {
 	serveCatalogue([history, jobTitle])
 	serveValues({ history: [firstCall], jobTitle: null })
-	const written = captureWrite()
+	const writeCalls = captureWrite()
 
 	renderPanel()
 	await userEvent.type(await screen.findByLabelText('Job title'), 'Rear Admiral')
@@ -1150,7 +1239,7 @@ test('saving fields never sends a repeater', async () => {
 	await userEvent.click(save)
 
 	await waitFor(() =>
-		expect(written).toHaveBeenCalledWith({ contactId: contactID, values: { jobTitle: 'Rear Admiral' } }),
+		expect(writeCalls).toHaveBeenCalledWith({ contactId: contactID, values: { jobTitle: 'Rear Admiral' } }),
 	)
 	expect(save.closest('form')).not.toContainElement(screen.getByRole('group', { name: 'History' }))
 })
@@ -1242,9 +1331,9 @@ test('Edit opens the entry prefilled in its own row', async () => {
 	const editor = await editEntry(offerSentName)
 
 	expect(editor.getByLabelText('Date')).toHaveValue('2026-09-10')
-	const comment = editor.getByRole('textbox', { name: 'Comment' })
-	expect(comment).toBeInstanceOf(HTMLTextAreaElement)
-	expect(comment).toHaveValue(offerSent.comment)
+	const commentCell = editor.getByRole('textbox', { name: 'Comment' })
+	expect(commentCell).toBeInstanceOf(HTMLTextAreaElement)
+	expect(commentCell).toHaveValue(offerSent.comment)
 	const item = within(screen.getByRole('listitem', { name: offerSentName }))
 	expect(item.queryByRole('button', { name: /^(Edit|Remove) entry/ })).not.toBeInTheDocument()
 })
@@ -1275,7 +1364,7 @@ test('only one editor opens at a time', async () => {
 test('Cancel sends nothing and puts focus back on Edit entry', async () => {
 	serveCatalogue([history])
 	serveValues({ history: [offerSent] })
-	const updating = capture('UpdateContactFieldEntry', updated)
+	const updateCalls = capture('UpdateContactFieldEntry', updateAnswer)
 
 	renderPanel()
 	const editor = await editEntry(offerSentName)
@@ -1284,13 +1373,13 @@ test('Cancel sends nothing and puts focus back on Edit entry', async () => {
 
 	expect(screen.queryByRole('form', { name: /^Edit entry/ })).not.toBeInTheDocument()
 	expect(screen.getByRole('button', { name: `Edit entry: ${offerSentName}` })).toHaveFocus()
-	expect(updating).not.toHaveBeenCalled()
+	expect(updateCalls).not.toHaveBeenCalled()
 })
 
 test('Save stays off while every cell of the entry is blank', async () => {
 	serveCatalogue([history])
 	serveValues({ history: [offerSent] })
-	const updating = capture('UpdateContactFieldEntry', updated)
+	const updateCalls = capture('UpdateContactFieldEntry', updateAnswer)
 
 	renderPanel()
 	const editor = await editEntry(offerSentName)
@@ -1301,13 +1390,13 @@ test('Save stays off while every cell of the entry is blank', async () => {
 	expect(editor.getByRole('button', { name: 'Save entry' })).toHaveAttribute('aria-disabled', 'true')
 	await userEvent.type(editor.getByLabelText('Date'), '{Enter}')
 	await act(async () => {})
-	expect(updating).not.toHaveBeenCalled()
+	expect(updateCalls).not.toHaveBeenCalled()
 })
 
 test('saving sends the entry id and every typed cell', async () => {
 	serveCatalogue([visits])
 	serveValues({ visits: [{ id: ID1, note: 'Called.', minutes: 30, paid: false }] })
-	const updating = capture('UpdateContactFieldEntry', updated)
+	const updateCalls = capture('UpdateContactFieldEntry', updateAnswer)
 
 	renderPanel()
 	const editor = await editEntry('Called.')
@@ -1317,8 +1406,8 @@ test('saving sends the entry id and every typed cell', async () => {
 	await userEvent.clear(editor.getByLabelText('Note'))
 	await userEvent.click(editor.getByRole('button', { name: 'Save entry' }))
 
-	await waitFor(() => expect(updating).toHaveBeenCalledOnce())
-	expect(updating).toHaveBeenCalledWith({
+	await waitFor(() => expect(updateCalls).toHaveBeenCalledOnce())
+	expect(updateCalls).toHaveBeenCalledWith({
 		contactId: contactID,
 		field: 'visits',
 		entryId: ID1,
@@ -1329,41 +1418,111 @@ test('saving sends the entry id and every typed cell', async () => {
 test('Enter in a cell during a save in flight sends one update', async () => {
 	serveCatalogue([history])
 	serveValues({ history: [offerSent] })
-	const updating = hold('UpdateContactFieldEntry', updated)
+	const updateAnswerGate = hold('UpdateContactFieldEntry', updateAnswer)
 
 	renderPanel()
 	const editor = await editEntry(offerSentName)
 	await userEvent.click(editor.getByRole('button', { name: 'Save entry' }))
-	await waitFor(() => expect(updating.called).toHaveBeenCalledOnce())
+	await waitFor(() => expect(updateAnswerGate.called).toHaveBeenCalledOnce())
 	await userEvent.type(editor.getByLabelText('Date'), '{Enter}')
-	updating.release()
+	updateAnswerGate.release()
 
 	await waitFor(() => expect(screen.queryByRole('form', { name: /^Edit entry/ })).not.toBeInTheDocument())
-	expect(updating.called).toHaveBeenCalledOnce()
+	expect(updateAnswerGate.called).toHaveBeenCalledOnce()
 })
 
-test('a save in flight locks its cells, Save, Cancel and every other row', async () => {
+test('a save in flight keeps its cells editable and locks Save entry, Cancel and every other row', async () => {
 	serveCatalogue([history])
 	serveValues({ history: [offerSent, firstCall] })
-	const updating = hold('UpdateContactFieldEntry', updated)
+	const updateAnswerGate = hold('UpdateContactFieldEntry', updateAnswer)
 
 	renderPanel()
 	const editor = await editEntry(offerSentName)
 	await userEvent.click(editor.getByRole('button', { name: 'Save entry' }))
-	await waitFor(() => expect(updating.called).toHaveBeenCalledOnce())
+	await waitFor(() => expect(updateAnswerGate.called).toHaveBeenCalledOnce())
 
-	expect(editor.getByLabelText('Date')).toBeDisabled()
-	expect(editor.getByLabelText('Comment')).toBeDisabled()
+	expect(editor.getByLabelText('Date')).toBeEnabled()
+	expect(editor.getByLabelText('Comment')).toBeEnabled()
 	expect(editor.getByRole('button', { name: 'Save entry' })).toHaveAttribute('aria-disabled', 'true')
 	expect(editor.getByRole('button', { name: 'Cancel' })).toHaveAttribute('aria-disabled', 'true')
 	expect(screen.getByRole('button', { name: `Edit entry: ${firstCallName}` })).toHaveAttribute('aria-disabled', 'true')
-	updating.release()
+	updateAnswerGate.release()
+})
+
+test('an entry edited while its save runs keeps its editor open with the newer text', async () => {
+	serveCatalogue([history])
+	serveValues({ history: [offerSent] })
+	const updateAnswerGate = hold('UpdateContactFieldEntry', updateAnswer)
+
+	renderPanel()
+	const editor = await editEntry(offerSentName)
+	await userEvent.click(editor.getByRole('button', { name: 'Save entry' }))
+	await waitFor(() => expect(updateAnswerGate.called).toHaveBeenCalledOnce())
+	await userEvent.type(editor.getByLabelText('Comment'), ' Asked for a call back.')
+	updateAnswerGate.release()
+
+	await screen.findByText('Entry saved.', TOAST)
+	expect(screen.getByRole('form', { name: `Edit entry: ${offerSentName}` })).toBeInTheDocument()
+	expect(editor.getByLabelText('Comment')).toHaveValue(`${offerSent.comment} Asked for a call back.`)
+})
+
+test('an entry edited while its save runs still says Entry saved and reads the list again', async () => {
+	serveCatalogue([history])
+	serveValues({ history: [offerSent] })
+	const updateAnswerGate = hold('UpdateContactFieldEntry', updateAnswer)
+
+	const { graph } = renderPanel()
+	const editor = await editEntry(offerSentName)
+	await userEvent.click(editor.getByRole('button', { name: 'Save entry' }))
+	await waitFor(() => expect(updateAnswerGate.called).toHaveBeenCalledOnce())
+	await userEvent.type(editor.getByLabelText('Comment'), ' Asked for a call back.')
+	updateAnswerGate.release()
+
+	expect(await screen.findByText('Entry saved.', TOAST)).toBeInTheDocument()
+	expect(graph.refetch).toHaveBeenCalledWith(['ContactFieldValues'])
+	expect(screen.getByRole('form', { name: `Edit entry: ${offerSentName}` })).toBeInTheDocument()
+})
+
+test('an entry edited while its save runs leaves the focus in its editor', async () => {
+	serveCatalogue([visits])
+	serveValues({ visits: [{ id: ID1, note: 'Called.', minutes: 30, paid: false }] })
+	const updateAnswerGate = hold('UpdateContactFieldEntry', updateAnswer)
+
+	renderPanel()
+	const editor = await editEntry('Called.')
+	const noteCell = editor.getByLabelText('Note')
+	await userEvent.type(noteCell, ' Paid in cash.{Enter}')
+	await waitFor(() => expect(updateAnswerGate.called).toHaveBeenCalledOnce())
+	await userEvent.type(noteCell, ' Card next time.')
+	updateAnswerGate.release()
+
+	await screen.findByText('Entry saved.', TOAST)
+	expect(noteCell).toHaveFocus()
+	expect(noteCell).toHaveValue('Called. Paid in cash. Card next time.')
+})
+
+test('Save entry turns on again once a save lands under an editor that stayed open', async () => {
+	serveCatalogue([history])
+	serveValues({ history: [offerSent] })
+	const updateAnswerGate = hold('UpdateContactFieldEntry', updateAnswer)
+
+	renderPanel()
+	const editor = await editEntry(offerSentName)
+	const saveButton = editor.getByRole('button', { name: 'Save entry' })
+	await userEvent.click(saveButton)
+	await waitFor(() => expect(updateAnswerGate.called).toHaveBeenCalledOnce())
+	await userEvent.type(editor.getByLabelText('Comment'), ' Asked for a call back.')
+	expect(saveButton).toHaveAttribute('aria-disabled', 'true')
+	updateAnswerGate.release()
+
+	await waitFor(() => expect(saveButton).not.toHaveAttribute('aria-disabled', 'true'))
+	expect(saveButton).toBeInTheDocument()
 })
 
 test('a saved entry closes the editor, reads the list again and puts focus on Edit entry', async () => {
 	serveCatalogue([history])
 	serveValues({ history: [offerSent] })
-	capture('UpdateContactFieldEntry', updated)
+	capture('UpdateContactFieldEntry', updateAnswer)
 
 	const { graph } = renderPanel()
 	const editor = await editEntry(offerSentName)
@@ -1477,7 +1636,7 @@ test('the editor of a sub field named after a built-in member starts blank', asy
 test('a removal puts focus on the next entry Edit entry', async () => {
 	serveCatalogue([history])
 	serveValues({ history: [offerSent, firstCall] })
-	capture('DeleteContactFieldEntry', removed)
+	capture('DeleteContactFieldEntry', removeAnswer)
 
 	renderPanel()
 	await removeEntry(offerSentName)
@@ -1488,18 +1647,18 @@ test('a removal puts focus on the next entry Edit entry', async () => {
 test('an add answered while an editor is open leaves focus in the editor', async () => {
 	serveCatalogue([history])
 	serveValues({ history: [offerSent] })
-	const adding = hold('AddContactFieldEntry', added)
+	const addAnswerGate = hold('AddContactFieldEntry', addAnswer)
 
 	renderPanel()
-	const comment = (await addForm()).getByLabelText('Comment')
-	await userEvent.type(comment, 'x')
+	const commentCell = (await addForm()).getByLabelText('Comment')
+	await userEvent.type(commentCell, 'x')
 	await userEvent.click(addButton())
-	await waitFor(() => expect(adding.called).toHaveBeenCalledOnce())
+	await waitFor(() => expect(addAnswerGate.called).toHaveBeenCalledOnce())
 	const editor = await editEntry(offerSentName)
 	await userEvent.click(editor.getByLabelText('Comment'))
-	adding.release()
+	addAnswerGate.release()
 
-	await waitFor(() => expect(comment).toHaveValue(''))
+	await waitFor(() => expect(commentCell).toHaveValue(''))
 	expect(editor.getByLabelText('Comment')).toHaveFocus()
 })
 
@@ -1601,7 +1760,7 @@ test('an added entry keeps the pages already open', async () => {
 	paging([2, 4], 2)
 	serveCatalogue([history])
 	const change = serveChangingValues({ history: calls(3) })
-	capture('AddContactFieldEntry', added)
+	capture('AddContactFieldEntry', addAnswer)
 
 	renderPanel()
 	await loadMore()
@@ -1617,7 +1776,7 @@ test('an added entry leaves an open editor on the page with what it holds', asyn
 	paging([2, 4], 2)
 	serveCatalogue([history])
 	const change = serveChangingValues({ history: calls(3) })
-	capture('AddContactFieldEntry', added)
+	capture('AddContactFieldEntry', addAnswer)
 
 	renderPanel()
 	const editor = await editEntry('Call 2.')
@@ -1672,7 +1831,7 @@ test('saving an entry that one added elsewhere pushes down keeps its row on the 
 	paging([2, 4], 2)
 	serveCatalogue([history])
 	const change = serveChangingValues({ history: calls(3) })
-	capture('UpdateContactFieldEntry', updated)
+	capture('UpdateContactFieldEntry', updateAnswer)
 
 	renderPanel()
 	const editor = await editEntry('Call 2.')
@@ -1723,7 +1882,7 @@ test('Load more entries opens a whole page past a closed editor that was pushed 
 
 test('removing an entry that was pushed down keeps on the page the neighbour taking the focus', async () => {
 	const { editor, change } = await pushSecondCallDown()
-	capture('DeleteContactFieldEntry', removed)
+	capture('DeleteContactFieldEntry', removeAnswer)
 	await userEvent.click(editor.getByRole('button', { name: 'Cancel' }))
 	change({ history: [followUp, offerSent, calls(5)[0], ...calls(5).slice(2)] })
 
@@ -1752,7 +1911,7 @@ test('removing the last drawn entry moves focus to the one above it, never to on
 	paging([2, 4], 2)
 	serveCatalogue([history])
 	const change = serveChangingValues({ history: [followUp, offerSent, firstCall] })
-	capture('DeleteContactFieldEntry', removed)
+	capture('DeleteContactFieldEntry', removeAnswer)
 
 	renderPanel()
 	await screen.findByRole('listitem', { name: offerSentName })
@@ -1767,7 +1926,7 @@ test('a removal that leaves no drawn entry moves focus to the add form', async (
 	paging([2, 4], 2)
 	serveCatalogue([history])
 	serveValues({ history: [followUp, offerSent, firstCall] })
-	capture('DeleteContactFieldEntry', removed)
+	capture('DeleteContactFieldEntry', removeAnswer)
 
 	renderPanel()
 	await removeEntry(offerSentName)

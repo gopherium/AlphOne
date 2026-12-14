@@ -17,7 +17,7 @@ import {
 	useToaster,
 } from '@alphone/frontend-sdk'
 import type { AdminSettingsRead, GraphFailure } from '@alphone/frontend-sdk'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { EntryCells } from './cells'
 import { draftCells, entriesOf, holdsInput, localDay, typedEntry } from './entries'
@@ -27,52 +27,52 @@ import { EntryRow } from './EntryRow'
 import { focusFirstControl } from './focus'
 import { addContactFieldEntryMutation } from './operations'
 import { useEntryActions } from './useEntryActions'
-import type { GoneHandler, Removal } from './useEntryActions'
+import type { MissingRepeaterHandler, Removal } from './useEntryActions'
 
 /**
  * Returns how many entries a first page draws: none until the page size arrives, every one when it cannot be read.
- * @param sizing - The read of the admin settings.
- * @param total - The entries the repeater holds.
+ * @param settingsRead - The read of the admin settings.
+ * @param entryCount - The entries the repeater holds.
  * @returns The count to draw.
  */
-function firstPageOf({ settings, failed }: AdminSettingsRead, total: number) {
+function firstPageSizeOf({ settings, failed }: AdminSettingsRead, entryCount: number) {
 	if (settings === undefined) {
-		return failed ? total : 0
+		return failed ? entryCount : 0
 	}
 	return settings.listPageSize
 }
 
 /**
  * Renders one repeater of a contact as a card: its heading in the header, one add form and a page of its entries.
- * @param props - The contact, the repeater, its stored value and the report of a repeater gone.
+ * @param props - The contact, the repeater, its stored value and the report of a missing repeater.
  * @returns The repeater card.
  */
 export function RepeaterEntries({
 	contactId,
 	field,
-	stored,
-	onGone,
+	storedValue,
+	onMissingRepeater,
 }: {
 	contactId: string
 	field: RepeaterRow
-	stored: unknown
-	onGone: GoneHandler
+	storedValue: unknown
+	onMissingRepeater: MissingRepeaterHandler
 }) {
-	const heading = useId()
-	const entries = useMemo(() => entriesOf(stored), [stored])
-	const firstPage = firstPageOf(useAdminSettings(), entries.length)
-	const actions = useEntryActions({ contactId, field, entries, firstPage, onGone })
-	const listed = actions.listed
-	const more = {
-		hasNextPage: listed.length > 0 && listed.length < entries.length,
+	const headingId = useId()
+	const entries = useMemo(() => entriesOf(storedValue), [storedValue])
+	const firstPageSize = firstPageSizeOf(useAdminSettings(), entries.length)
+	const actions = useEntryActions({ contactId, field, entries, firstPageSize, onMissingRepeater })
+	const drawnEntries = actions.drawnEntries
+	const loadMoreQuery = {
+		hasNextPage: drawnEntries.length > 0 && drawnEntries.length < entries.length,
 		isFetchingNextPage: false,
 		fetchNextPage: async () => actions.loadMore(),
 	}
 
 	return (
-		<Card.Root role="group" aria-labelledby={heading}>
+		<Card.Root role="group" aria-labelledby={headingId}>
 			<Card.Header>
-				<SectionTitle level={3} id={heading}>
+				<SectionTitle level={3} id={headingId}>
 					{field.label}
 				</SectionTitle>
 			</Card.Header>
@@ -81,25 +81,25 @@ export function RepeaterEntries({
 					<AddEntryForm
 						contactId={contactId}
 						field={field}
-						focusCount={actions.addFocus}
-						onAdded={actions.added}
-						onGone={onGone}
+						focusCount={actions.addFormFocusCount}
+						onAddDone={actions.focusAddFormAfterAdd}
+						onMissingRepeater={onMissingRepeater}
 					/>
 					{entries.length === 0 && <Text role="status">{__('No entries yet.', 'alphone-fields')}</Text>}
-					{listed.length > 0 && (
-						<LogList aria-labelledby={heading}>
-							{listed.map((entry) => (
+					{drawnEntries.length > 0 && (
+						<LogList aria-labelledby={headingId}>
+							{drawnEntries.map((entry) => (
 								<EntryRow
 									key={entry.id}
 									entry={entry}
 									subFields={field.subFields}
-									row={actions.rowOf(entry.id)}
-									on={actions.on}
+									rowState={actions.rowStateOf(entry.id)}
+									entryHandlers={actions.entryHandlers}
 								/>
 							))}
 						</LogList>
 					)}
-					<LoadMore query={more}>{__('Load more entries', 'alphone-fields')}</LoadMore>
+					<LoadMore query={loadMoreQuery}>{__('Load more entries', 'alphone-fields')}</LoadMore>
 				</Stack>
 				{actions.removal ? <RemoveEntryDialog removal={actions.removal} /> : null}
 			</Card.Content>
@@ -128,30 +128,31 @@ function RemoveEntryDialog({ removal }: { removal: Removal }) {
 
 /**
  * Renders the form adding one entry, its dates starting on today.
- * @param props - The contact, the repeater, the count of focus requests, and what runs on an add and a repeater gone.
+ * @param props - The contact, the repeater, the count of focus requests and what runs on an add or a missing repeater.
  * @returns The add form.
  */
 function AddEntryForm({
 	contactId,
 	field,
 	focusCount,
-	onAdded,
-	onGone,
+	onAddDone,
+	onMissingRepeater,
 }: {
 	contactId: string
 	field: RepeaterRow
 	focusCount: number
-	onAdded: (from: Element | null) => void
-	onGone: GoneHandler
+	onAddDone: (focusedElement: Element | null) => void
+	onMissingRepeater: MissingRepeaterHandler
 }) {
-	const [picked, setPicked] = useState<ReadonlyMap<string, string>>(() => new Map())
-	const [add, runAdd] = useGraphMutation(addContactFieldEntryMutation)
+	const [editedCells, setEditedCells] = useState<ReadonlyMap<string, string>>(() => new Map())
+	const editedCellsRef = useRef(editedCells)
+	const [{ fetching: isAddingEntry }, runAddEntry] = useGraphMutation(addContactFieldEntryMutation)
 	const graph = useGraph()
 	const toaster = useToaster()
 	const formRef = useRef<HTMLFormElement>(null)
-	const shown = draftCells(field.subFields, picked, localDay(new Date()))
-	const label = sprintf(__('Add an entry to %(label)s', 'alphone-fields'), { label: field.label })
-	const failed = __('Could not add the entry.', 'alphone-fields')
+	const entryDraft = draftCells(field.subFields, editedCells, localDay(new Date()))
+	const addEntryLabel = sprintf(__('Add an entry to %(label)s', 'alphone-fields'), { label: field.label })
+	const addFailureSummary = __('Could not add the entry.', 'alphone-fields')
 
 	useEffect(() => {
 		if (focusCount > 0) {
@@ -159,19 +160,30 @@ function AddEntryForm({
 		}
 	}, [focusCount])
 
-	const submit = async () => {
-		const from = document.activeElement
-		const result = await runAdd({ contactId, field: field.name, entry: typedEntry(field.subFields, shown) })
-		refetchAfter(graph, result.error)
-		const outcome = outcomeOf(result.error)
+	useLayoutEffect(() => {
+		editedCellsRef.current = editedCells
+	})
+
+	const addEntry = async () => {
+		const focusedElement = document.activeElement
+		const sentCells = editedCells
+		const addEntryResult = await runAddEntry({
+			contactId,
+			field: field.name,
+			entry: typedEntry(field.subFields, entryDraft),
+		})
+		refetchAfter(graph, addEntryResult.error)
+		const outcome = outcomeOf(addEntryResult.error)
 		if (outcome === 'done') {
-			setPicked(new Map())
+			setEditedCells((cells) => cellsEditedSince(cells, sentCells))
 			toaster.show(__('Entry added.', 'alphone-fields'))
-			onAdded(from)
+			if (cellsEditedSince(editedCellsRef.current, sentCells).size === 0) {
+				onAddDone(focusedElement)
+			}
 		} else if (outcome === 'field-gone') {
-			onGone(entryMessage(result.error as GraphFailure, failed), from)
+			onMissingRepeater(entryMessage(addEntryResult.error as GraphFailure, addFailureSummary), focusedElement)
 		} else {
-			toaster.show(entryFailure(failed, result.error as GraphFailure))
+			toaster.show(entryFailure(addFailureSummary, addEntryResult.error as GraphFailure))
 		}
 	}
 
@@ -179,25 +191,37 @@ function AddEntryForm({
 		<form
 			ref={formRef}
 			className="godmin-form"
-			aria-label={label}
+			aria-label={addEntryLabel}
 			onSubmit={(event) => {
 				event.preventDefault()
-				void submit()
+				void addEntry()
 			}}
 		>
 			<EntryCells
 				subFields={field.subFields}
-				draft={shown}
-				disabled={add.fetching}
-				onChange={(name, text) => setPicked((held) => new Map(held).set(name, text))}
+				draft={entryDraft}
+				onChange={(name, text) => setEditedCells((cells) => new Map(cells).set(name, text))}
 			/>
 			<Button
 				type="submit"
-				disabled={!holdsInput(field.subFields, picked) || add.fetching}
-				loading={add.fetching}
+				disabled={!holdsInput(field.subFields, editedCells) || isAddingEntry}
+				loading={isAddingEntry}
 			>
-				{label}
+				{addEntryLabel}
 			</Button>
 		</form>
 	)
+}
+
+/**
+ * Returns the cells whose text changed since a send.
+ * @param editedCells - The cells the reader changed, as they are when the send is answered.
+ * @param sentCells - The cells the reader changed, as they were when the send left.
+ * @returns The cells whose text differs from what was sent.
+ */
+function cellsEditedSince(
+	editedCells: ReadonlyMap<string, string>,
+	sentCells: ReadonlyMap<string, string>,
+): ReadonlyMap<string, string> {
+	return new Map([...editedCells].filter(([name, text]) => sentCells.get(name) !== text))
 }

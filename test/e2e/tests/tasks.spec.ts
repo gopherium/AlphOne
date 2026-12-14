@@ -34,6 +34,12 @@ const badgeDay = '2125-09-22'
 /** baselineDay is the day the phone time baseline check lists its tasks on, kept clear of the days other tests fill. */
 const baselineDay = '2125-10-20'
 
+/** enterSaveDay is the day the check saving with Enter adds its task on, kept clear of the days other tests fill. */
+const enterSaveDay = '2125-11-17'
+
+/** enterCreateDay is the day the check creating with Enter adds a task on, kept clear of the days other tests fill. */
+const enterCreateDay = '2125-12-15'
+
 /** ListedRow is a task row as the time checks read it, its title beside the text of its time column. */
 type ListedRow = { title: string | null; time: string }
 
@@ -284,14 +290,17 @@ async function contactPlacement(page: Page, title: string) {
  */
 async function expectLevelRows(page: Page, pair: LinkedPair, lines: number) {
 	const placement = await contactPlacement(page, pair.linked)
-	const linked = await rowGeometry(page, pair.linked)
-	const unlinked = await rowGeometry(page, pair.unlinked)
-	const ownLine = placement.ownLine ? placement.outer : 0
+	const rowWithContact = await rowGeometry(page, pair.linked)
+	const rowWithoutContact = await rowGeometry(page, pair.unlinked)
+	const contactLineHeight = placement.ownLine ? placement.outer : 0
 
-	expect(linked.lines, 'the linked title wraps as asked').toBe(lines)
-	expect(unlinked.lines, 'the unlinked title wraps as asked').toBe(lines)
-	expect(linked.height, 'the contact name grows the row past its own line').toBeCloseTo(unlinked.height + ownLine, 0)
-	expect(linked.titleTop, 'the contact name moves the title').toBeCloseTo(unlinked.titleTop, 0)
+	expect(rowWithContact.lines, 'the linked title wraps as asked').toBe(lines)
+	expect(rowWithoutContact.lines, 'the unlinked title wraps as asked').toBe(lines)
+	expect(rowWithContact.height, 'the contact name grows the row past its own line').toBeCloseTo(
+		rowWithoutContact.height + contactLineHeight,
+		0,
+	)
+	expect(rowWithContact.titleTop, 'the contact name moves the title').toBeCloseTo(rowWithoutContact.titleTop, 0)
 	expect(placement.nameShift, 'the contact name drifts from its icon').toBeCloseTo(0, 0)
 	return placement
 }
@@ -345,8 +354,8 @@ test('carries work left over from an earlier day into today', async ({ page }) =
 
 	await page.getByRole('link', { name: 'Today' }).click()
 
-	const overdue = page.getByRole('list', { name: 'Overdue tasks' })
-	await expect(overdue.getByRole('link', { name: title })).toBeVisible()
+	const overdueTasks = page.getByRole('list', { name: 'Overdue tasks' })
+	await expect(overdueTasks.getByRole('link', { name: title })).toBeVisible()
 
 	await page
 		.getByRole('listitem', { name: title })
@@ -481,8 +490,8 @@ test('lines the overdue titles up behind one time column, due dates after them, 
 }) => {
 	const stamp = Date.now()
 	const pair = { timed: `Chase the unpaid invoice ${stamp}`, untimed: `Renew the shop domain ${stamp}` }
-	const timed = await createTask(request, { title: pair.timed, dueOn: overdueDay, dueTime: '08:45' })
-	const untimed = await createTask(request, { title: pair.untimed, dueOn: overdueDay })
+	const timedTask = await createTask(request, { title: pair.timed, dueOn: overdueDay, dueTime: '08:45' })
+	const untimedTask = await createTask(request, { title: pair.untimed, dueOn: overdueDay })
 
 	try {
 		for (const size of [
@@ -491,9 +500,9 @@ test('lines the overdue titles up behind one time column, due dates after them, 
 		]) {
 			await page.setViewportSize(size)
 			await page.goto('/tasks')
-			const overdue = page.getByRole('list', { name: 'Overdue tasks', exact: true })
-			await expect(overdue.getByRole('listitem', { name: pair.untimed, exact: true })).toBeVisible()
-			await expect(overdue.getByRole('listitem', { name: pair.timed, exact: true })).toBeVisible()
+			const overdueTasks = page.getByRole('list', { name: 'Overdue tasks', exact: true })
+			await expect(overdueTasks.getByRole('listitem', { name: pair.untimed, exact: true })).toBeVisible()
+			await expect(overdueTasks.getByRole('listitem', { name: pair.timed, exact: true })).toBeVisible()
 			await expectLevelTimes(page, pair, size.width)
 			for (const title of [pair.timed, pair.untimed]) {
 				expect(await dueLabel(page, title), `the due date follows the title at ${size.width}`).toEqual({
@@ -503,7 +512,7 @@ test('lines the overdue titles up behind one time column, due dates after them, 
 			}
 		}
 	} finally {
-		for (const task of [timed, untimed]) {
+		for (const task of [timedTask, untimedTask]) {
 			await graph(
 				request,
 				'mutation($id: UUID!, $input: UpdateTaskInput!) { updateTask(id: $id, input: $input) { id } }',
@@ -569,28 +578,28 @@ test('holds a half typed time back from a save and from the quick add, sending n
 	request,
 }) => {
 	const stamp = Date.now()
-	const saved = `Pack the samples ${stamp}`
-	const added = `Label the samples ${stamp}`
-	const created = await createTask(request, { title: saved, dueOn: halfDay, dueTime: '09:30' })
+	const detailTitle = `Pack the samples ${stamp}`
+	const quickAddTitle = `Label the samples ${stamp}`
+	const task = await createTask(request, { title: detailTitle, dueOn: halfDay, dueTime: '09:30' })
 	const writes = taskWrites(page)
 
-	await page.goto(`/tasks/${created.id}`)
+	await page.goto(`/tasks/${task.id}`)
 	await expect(page.getByLabel('Time', { exact: true })).toHaveValue('09:30')
 	await halfTypeTime(page, '09:30')
-	await page.getByRole('button', { name: 'Save', exact: true }).click()
+	await page.getByRole('button', { name: 'Save changes', exact: true }).click()
 	await page.getByLabel('Time', { exact: true }).fill('09:45')
-	await page.getByRole('button', { name: 'Save', exact: true }).click()
+	await page.getByRole('button', { name: 'Save changes', exact: true }).click()
 	await expect(page.locator('.godmin-toasts').getByText('Task saved.', { exact: true })).toBeVisible()
 	expect(writes.map((body) => JSON.parse(body).variables.input.dueTime)).toEqual(['09:45'])
 
 	await page.goto(`/tasks?date=${halfDay}`)
-	await page.getByRole('textbox', { name: 'Task title', exact: true }).fill(added)
+	await page.getByRole('textbox', { name: 'Task title', exact: true }).fill(quickAddTitle)
 	await halfTypeTime(page, '')
 	await page.getByRole('button', { name: 'Add task', exact: true }).click()
 	await page.getByRole('textbox', { name: 'Task title', exact: true }).press('Enter')
 	await page.getByLabel('Time', { exact: true }).fill('14:30')
 	await page.getByRole('button', { name: 'Add task', exact: true }).click()
-	await expect(page.getByRole('listitem', { name: added, exact: true }).locator('time')).toHaveText('14:30')
+	await expect(page.getByRole('listitem', { name: quickAddTitle, exact: true }).locator('time')).toHaveText('14:30')
 	expect(writes.map((body) => JSON.parse(body).variables.input.dueTime)).toEqual(['09:45', '14:30'])
 })
 
@@ -613,7 +622,7 @@ test('adds a task at a time from the tasks screen, shows it on the row and clear
 	await expect(page.getByRole('heading', { name: title })).toBeVisible()
 	await expect(page.getByLabel('Time', { exact: true })).toHaveValue('14:30')
 	await page.getByLabel('Time', { exact: true }).fill('')
-	await page.getByRole('button', { name: 'Save', exact: true }).click()
+	await page.getByRole('button', { name: 'Save changes', exact: true }).click()
 	await expect(page.locator('.godmin-toasts').getByText('Task saved.', { exact: true })).toBeVisible()
 
 	await page.goto(`/tasks?date=${formDay}`)
@@ -768,17 +777,49 @@ test('opens a task from the day list', async ({ page }) => {
 	await expect(page.getByRole('heading', { name: `${title} today` })).toBeVisible()
 })
 
+test('saves the task with Enter in the Title field', async ({ page, request }) => {
+	const title = `Confirm the delivery ${Date.now()}`
+	const task = await createTask(request, { title, dueOn: enterSaveDay })
+	const writes = taskWrites(page)
+
+	await page.goto(`/tasks/${task.id}`)
+	const titleField = page.getByRole('textbox', { name: 'Title' })
+	await expect(titleField).toHaveValue(title)
+	await titleField.fill(`${title} today`)
+	await titleField.press('Enter')
+
+	await expect(page.getByRole('heading', { name: `${title} today` })).toBeVisible()
+	await expect(page.locator('.godmin-toasts').getByText('Task saved.', { exact: true })).toBeVisible()
+	expect(writes.map((body) => JSON.parse(body).variables.input.title)).toEqual([`${title} today`])
+})
+
+test('creates a task from the new task page with Enter in the Title field', async ({ page }) => {
+	const title = `Order more boxes ${Date.now()}`
+	const writes = taskWrites(page)
+
+	await page.goto(`/tasks/new?date=${enterCreateDay}`)
+	const titleField = page.getByRole('textbox', { name: 'Title' })
+	await titleField.fill(title)
+	await titleField.press('Enter')
+
+	await expect(page.getByRole('heading', { name: title })).toBeVisible()
+	await expect(page.locator('.godmin-toasts').getByText('Task added.', { exact: true })).toBeVisible()
+	expect(writes.map((body) => JSON.parse(body).variables.input)).toEqual([
+		expect.objectContaining({ title, dueOn: enterCreateDay }),
+	])
+})
+
 test('adds a task from a contact and links it back', async ({ page }) => {
 	const stamp = Date.now()
-	const contact = `Customer ${stamp}`
-	const title = `Call ${contact}`
+	const contactName = `Customer ${stamp}`
+	const title = `Call ${contactName}`
 
 	await page.goto('/')
 	await page.getByRole('link', { name: 'Contacts' }).click()
 	await page.getByRole('link', { name: 'Add Contact' }).first().click()
-	await page.getByLabel('Name').fill(contact)
+	await page.getByLabel('Name').fill(contactName)
 	await page.getByRole('button', { name: 'Create contact' }).click()
-	await expect(page.getByRole('heading', { name: contact })).toBeVisible()
+	await expect(page.getByRole('heading', { name: contactName })).toBeVisible()
 
 	await page.getByRole('textbox', { name: 'Task title' }).fill(title)
 	await page.getByRole('button', { name: 'Add task' }).click()
@@ -789,36 +830,36 @@ test('adds a task from a contact and links it back', async ({ page }) => {
 	await contactTasks.getByRole('link', { name: title }).click()
 
 	await expect(page.getByRole('heading', { name: title })).toBeVisible()
-	await expect(page.getByRole('link', { name: contact })).toBeVisible()
+	await expect(page.getByRole('link', { name: contactName })).toBeVisible()
 })
 
 test('adds a task from a contact on a chosen day', async ({ page }) => {
 	const stamp = Date.now()
-	const contact = `Customer ${stamp}`
-	const title = `Follow up with ${contact}`
-	const chosen = new Date()
-	chosen.setDate(chosen.getDate() + 3)
-	const due = chosen.toLocaleDateString('en-CA')
-	const label = `Due ${due.split('-').reverse().join('/')}`
+	const contactName = `Customer ${stamp}`
+	const title = `Follow up with ${contactName}`
+	const dueDay = new Date()
+	dueDay.setDate(dueDay.getDate() + 3)
+	const dueOn = dueDay.toLocaleDateString('en-CA')
+	const dueLabelText = `Due ${dueOn.split('-').reverse().join('/')}`
 
 	await page.goto('/')
 	await page.getByRole('link', { name: 'Contacts' }).click()
 	await page.getByRole('link', { name: 'Add Contact' }).first().click()
-	await page.getByLabel('Name').fill(contact)
+	await page.getByLabel('Name').fill(contactName)
 	await page.getByRole('button', { name: 'Create contact' }).click()
-	await expect(page.getByRole('heading', { name: contact })).toBeVisible()
+	await expect(page.getByRole('heading', { name: contactName })).toBeVisible()
 
 	await page.getByRole('textbox', { name: 'Task title' }).fill(title)
-	await page.getByLabel('Due date', { exact: true }).fill(due)
+	await page.getByLabel('Due date', { exact: true }).fill(dueOn)
 	await page.getByRole('button', { name: 'Add task' }).click()
 
 	const row = page.getByRole('list', { name: 'Contact tasks' }).getByRole('listitem', { name: title })
-	await expect(row).toContainText(label)
+	await expect(row).toContainText(dueLabelText)
 	const browserToday = await page.evaluate(() => new Date().toLocaleDateString('en-CA'))
 	await expect(page.getByLabel('Due date', { exact: true })).toHaveValue(browserToday)
 
 	await row.getByRole('link', { name: title }).click()
 
 	await expect(page.getByRole('heading', { name: title })).toBeVisible()
-	await expect(page.getByLabel('Due date', { exact: true })).toHaveValue(due)
+	await expect(page.getByLabel('Due date (Required)', { exact: true })).toHaveValue(dueOn)
 })
