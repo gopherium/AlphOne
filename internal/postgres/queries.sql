@@ -139,7 +139,21 @@ FROM core.tasks t
 WHERE t.tenant_id = @tenant_id
     AND t.assignee_id = @assignee_id::uuid
     AND t.due_on = @due_on::date
-    AND (@status::text = 'all' OR t.status = @status::text)
+    AND t.status = @status::text
+    AND (CASE WHEN t.status = 'open' THEN -t.priority ELSE 0 END, t.due_on,
+        CASE WHEN t.status = 'open' THEN COALESCE(t.due_time, '24:00'::time) ELSE '24:00'::time END, t.id)
+        > (@after_rank::integer, @after_due_on::date, @after_clock::time, @after_id::uuid)
+ORDER BY CASE WHEN t.status = 'open' THEN -t.priority ELSE 0 END, t.due_on,
+    CASE WHEN t.status = 'open' THEN COALESCE(t.due_time, '24:00'::time) ELSE '24:00'::time END, t.id
+LIMIT @row_limit;
+
+-- name: ListAllTasksForDay :many
+SELECT id, assignee_id, contact_id, title, status, priority, due_on,
+    origin_source, origin_event_id, created_at, tenant_id, due_time
+FROM core.tasks t
+WHERE t.tenant_id = @tenant_id
+    AND t.assignee_id = @assignee_id::uuid
+    AND t.due_on = @due_on::date
     AND (CASE WHEN t.status = 'open' THEN -t.priority ELSE 0 END, t.due_on,
         CASE WHEN t.status = 'open' THEN COALESCE(t.due_time, '24:00'::time) ELSE '24:00'::time END, t.id)
         > (@after_rank::integer, @after_due_on::date, @after_clock::time, @after_id::uuid)
