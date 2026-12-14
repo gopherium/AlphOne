@@ -99,7 +99,7 @@ func TestAPluginEventStaysInsideTheCallersTenant(t *testing.T) {
 	acme := uuid.Must(uuid.NewV7())
 	near := hub.Subscribe(uuid.Must(uuid.NewV7()), acme)
 	far := hub.Subscribe(uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()))
-	publisher := pluginPublisher{publisher: nudgingPublisher{
+	publisher := pluginPublisher{plugin: "probe", publisher: nudgingPublisher{
 		dispatcher: webhook.NewDispatcher(emptyQueue{}, logger),
 		worker:     webhook.NewWorker(emptyQueue{}, logger, webhook.AddressGuard{}, webhook.DefaultPayloadAge),
 		hub:        hub,
@@ -127,7 +127,7 @@ func TestAHeadlessPluginPublishLandsInTheDefaultTenant(t *testing.T) {
 	logger := slog.New(slog.DiscardHandler)
 	hub := event.NewHub()
 	elsewhere := hub.Subscribe(uuid.Must(uuid.NewV7()), sdk.DefaultTenantID)
-	publisher := pluginPublisher{publisher: nudgingPublisher{
+	publisher := pluginPublisher{plugin: "probe", publisher: nudgingPublisher{
 		dispatcher: webhook.NewDispatcher(emptyQueue{}, logger),
 		worker:     webhook.NewWorker(emptyQueue{}, logger, webhook.AddressGuard{}, webhook.DefaultPayloadAge),
 		hub:        hub,

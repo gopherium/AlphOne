@@ -4,10 +4,13 @@ package graphroot_test
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/gopherium/framework/pluginkit"
 
 	"github.com/gopherium/alphone/internal/graphroot"
 	"github.com/gopherium/alphone/sdk"
@@ -40,6 +43,35 @@ func idsOf(plugins []sdk.Plugin) []string {
 		ids = append(ids, plugin.ID())
 	}
 	return ids
+}
+
+// TestRegisterPassesEachManifestIDToForID verifies registrations receive dependencies for their own manifest IDs.
+func TestRegisterPassesEachManifestIDToForID(t *testing.T) {
+	t.Parallel()
+
+	expectedURLsByID := map[string]string{"left": "left dependencies", "right": "right dependencies"}
+	receivedURLsByID := make(map[string]string)
+	var registrations []pluginkit.Registration[sdk.Deps, sdk.Plugin]
+	for id := range expectedURLsByID {
+		registrations = append(registrations, pluginkit.Registration[sdk.Deps, sdk.Plugin]{
+			ID: id,
+			Register: func(deps sdk.Deps) (sdk.Plugin, error) {
+				receivedURLsByID[id] = deps.PublicURL
+				return nil, nil
+			},
+		})
+	}
+
+	_, err := graphroot.Register(registrations, func(id string) sdk.Deps {
+		return sdk.Deps{PublicURL: expectedURLsByID[id]}
+	})
+
+	if err != nil {
+		t.Fatalf("Register() error = %v, want nil", err)
+	}
+	if !maps.Equal(receivedURLsByID, expectedURLsByID) {
+		t.Errorf("Register() handed out %v, want %v", receivedURLsByID, expectedURLsByID)
+	}
 }
 
 func TestAllRegistersEveryPlugin(t *testing.T) {

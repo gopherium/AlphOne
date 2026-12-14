@@ -85,6 +85,13 @@ func (n Name) Declared() bool {
 	return declared
 }
 
+// DeclaredBy reports whether plugin declared the name, rejecting an empty plugin ID.
+func (n Name) DeclaredBy(plugin string) bool {
+	catalog.RLock()
+	defer catalog.RUnlock()
+	return plugin != "" && catalog.owners[n] == plugin
+}
+
 // Declare records that owner publishes the named events, refusing the whole declaration on one bad name.
 func Declare(owner string, names ...string) error {
 	owner = strings.TrimSpace(owner)

@@ -31,12 +31,14 @@ func (n nudgingPublisher) Publish(ctx context.Context, frame event.Frame, data m
 type pluginPublisher struct {
 	publisher nudgingPublisher
 	logger    *slog.Logger
+	plugin    string
 }
 
 // Publish announces an event a plugin declared in the caller's tenant, dropping a core or undeclared name.
 func (p pluginPublisher) Publish(ctx context.Context, name string, data map[string]any) {
-	if !event.Name(name).Declared() {
-		p.logger.ErrorContext(ctx, "a plugin published an event it never declared", "event", name)
+	if !event.Name(name).DeclaredBy(p.plugin) {
+		p.logger.ErrorContext(ctx, "a plugin published an event it never declared",
+			"plugin", p.plugin, "event", name)
 		return
 	}
 	p.publisher.Publish(ctx, event.Frame{
