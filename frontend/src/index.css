@@ -345,6 +345,11 @@
 	min-width: 0;
 }
 
+/* The title gives up room to the badge and wraps its words; the badge keeps its width. */
+.alphone-tasks__priority {
+	flex: none;
+}
+
 .alphone-tasks__title--done {
 	color: var(--wpds-color-foreground-content-neutral-weak);
 }
