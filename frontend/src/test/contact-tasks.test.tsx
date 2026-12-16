@@ -248,7 +248,7 @@ test('leaves the contact name off the tasks on their own contact page', async ()
 	expect(within(contactTasksList).getAllByRole('link')).toHaveLength(2)
 })
 
-test('keeps the High badge of a task inside its lead after the title, so Postpone stays on the title line', async () => {
+test('keeps the High badge inside the task lead, so Postpone stays on the title line', async () => {
 	tasks = [{ ...taskRow(callID, 'Call her back', today), priority: 1 }]
 	renderAt(`/contacts/${contactID}`)
 	await screen.findByRole('list', { name: 'Contact tasks' })
