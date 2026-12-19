@@ -19,7 +19,7 @@ import {
 	serveAnaGarcia,
 } from './contactScreen'
 import { gate } from './gate'
-import { busyClasses, compactClasses, renderAt, renderRoutedAt } from './render'
+import { busyClasses, compactClasses, renderAt, renderWithRouterAt } from './render'
 import { failureNoticeTitle } from './saveFailedNotice'
 
 /**
@@ -717,7 +717,7 @@ test('follows the name field in the title and falls back on Contact while it is 
 
 test('stays on the contact with the typed name when the reader keeps editing', async () => {
 	serveEmptyList()
-	const { router } = renderRoutedAt(`/contacts/${anaID}`)
+	const { router } = renderWithRouterAt(`/contacts/${anaID}`)
 	await userEvent.type(await screen.findByLabelText('Name (Required)'), ' Ltd')
 
 	await userEvent.click(contactsCrumb())
@@ -733,7 +733,7 @@ test('stays on the contact with the typed name when the reader keeps editing', a
 
 test('stays on the contact with the typed name when the reader presses Escape on the question', async () => {
 	serveEmptyList()
-	const { router } = renderRoutedAt(`/contacts/${anaID}`)
+	const { router } = renderWithRouterAt(`/contacts/${anaID}`)
 	await userEvent.type(await screen.findByLabelText('Name (Required)'), ' Ltd')
 
 	await userEvent.click(contactsCrumb())
@@ -747,7 +747,7 @@ test('stays on the contact with the typed name when the reader presses Escape on
 
 test('leaves the contact when the reader discards an unsaved name', async () => {
 	serveEmptyList()
-	const { router } = renderRoutedAt(`/contacts/${anaID}`)
+	const { router } = renderWithRouterAt(`/contacts/${anaID}`)
 	await userEvent.type(await screen.findByLabelText('Name (Required)'), ' Ltd')
 
 	await userEvent.click(contactsCrumb())
@@ -757,7 +757,7 @@ test('leaves the contact when the reader discards an unsaved name', async () => 
 })
 
 test('asks before the sidebar leaves an unsaved name', async () => {
-	const { router } = renderRoutedAt(`/contacts/${anaID}`)
+	const { router } = renderWithRouterAt(`/contacts/${anaID}`)
 	await userEvent.type(await screen.findByLabelText('Name (Required)'), ' Ltd')
 
 	await userEvent.click(within(screen.getByRole('region', { name: 'Navigation' })).getByRole('link', { name: 'Tasks' }))
@@ -768,7 +768,7 @@ test('asks before the sidebar leaves an unsaved name', async () => {
 
 test('never asks before leaving a clean contact', async () => {
 	serveEmptyList()
-	const { router } = renderRoutedAt(`/contacts/${anaID}`)
+	const { router } = renderWithRouterAt(`/contacts/${anaID}`)
 	await screen.findByRole('heading', { name: 'Ana García' })
 
 	await userEvent.click(contactsCrumb())
@@ -780,7 +780,7 @@ test('never asks before leaving a clean contact', async () => {
 test('never asks before leaving a saved name', async () => {
 	serveEmptyList()
 	serveRenames()
-	const { router } = renderRoutedAt(`/contacts/${anaID}`)
+	const { router } = renderWithRouterAt(`/contacts/${anaID}`)
 	await userEvent.type(await screen.findByLabelText('Name (Required)'), ' Ltd')
 	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 	await screen.findByText('Name updated.')
@@ -801,7 +801,7 @@ test('drops an unsaved name when the reader discards it to move on to another co
 			}),
 		),
 	)
-	const { router } = renderRoutedAt(`/contacts/${anaID}`)
+	const { router } = renderWithRouterAt(`/contacts/${anaID}`)
 	await userEvent.type(await screen.findByLabelText('Name (Required)'), ' Ltd')
 
 	void router.navigate({ to: '/contacts/$contactId', params: { contactId: brunoID } })
@@ -837,7 +837,7 @@ function watchForQuestion(): () => boolean {
  */
 async function pressContactsCrumbWhileRenaming(addedText = ' Ltd') {
 	serveEmptyList()
-	const { router } = renderRoutedAt(`/contacts/${anaID}`)
+	const { router } = renderWithRouterAt(`/contacts/${anaID}`)
 	const nameField = await screen.findByLabelText('Name (Required)')
 	const saveButton = screen.getByRole('button', { name: 'Save changes' })
 	await userEvent.type(nameField, addedText)

@@ -11,7 +11,7 @@ import { beforeEach, expect, onTestFinished, test } from 'vitest'
 
 import { sessionQueryKey } from '@gopherium/react-auth'
 import { gate } from './gate'
-import { buttonClasses, compactClasses, renderAt, renderRoutedAt } from './render'
+import { buttonClasses, compactClasses, renderAt, renderWithRouterAt } from './render'
 
 const taskID = '0198c000-0000-7000-8000-000000000201'
 const contactID = '0198c000-0000-7000-8000-000000000202'
@@ -113,24 +113,24 @@ test('keeps the page chrome while the task is on its way', async () => {
 
 test('leads the breadcrumb to the list while the task is on its way', async () => {
 	server.use(graphql.query('TaskDetail', () => new Promise(() => {})))
-	const { router } = renderRoutedAt(`/tasks/${taskID}`)
-	const tasks = await tasksBreadcrumb()
+	const { router } = renderWithRouterAt(`/tasks/${taskID}`)
+	const tasksLink = await tasksBreadcrumb()
 
-	expect(tasks).toHaveAttribute('href', '/tasks')
-	expect(tasks).not.toHaveAttribute('aria-current')
-	await userEvent.click(tasks)
+	expect(tasksLink).toHaveAttribute('href', '/tasks')
+	expect(tasksLink).not.toHaveAttribute('aria-current')
+	await userEvent.click(tasksLink)
 
 	await waitFor(() => expect(router.state.location.pathname).toBe('/tasks'))
 })
 
 test('leads the breadcrumb back to the day of the task', async () => {
-	const { router } = renderRoutedAt(`/tasks/${taskID}`)
+	const { router } = renderWithRouterAt(`/tasks/${taskID}`)
 	await screen.findByRole('heading', { level: 2, name: 'Call the supplier' })
-	const tasks = await tasksBreadcrumb()
+	const tasksLink = await tasksBreadcrumb()
 
-	expect(tasks).toHaveAttribute('href', '/tasks?date=2026-08-10')
-	expect(tasks).not.toHaveAttribute('aria-current')
-	await userEvent.click(tasks)
+	expect(tasksLink).toHaveAttribute('href', '/tasks?date=2026-08-10')
+	expect(tasksLink).not.toHaveAttribute('aria-current')
+	await userEvent.click(tasksLink)
 
 	expect(await screen.findByRole('heading', { level: 2, name: 'Tasks' })).toBeInTheDocument()
 	expect(router.state.location.search).toEqual({ date: '2026-08-10' })

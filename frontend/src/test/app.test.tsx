@@ -68,7 +68,7 @@ function serveAccounts(account: Account | null) {
 	server.use(
 		graphql.query('Me', () => HttpResponse.json(signedIn === null ? NO_SESSION : { data: { me: signedIn } })),
 		graphql.mutation('Login', ({ variables }) => {
-			signedIn = ACCOUNTS.find((each) => each.email === variables.email) ?? null
+			signedIn = ACCOUNTS.find(({ email }) => email === variables.email) ?? null
 			return HttpResponse.json({ data: { login: { me: signedIn } } })
 		}),
 		graphql.mutation('Logout', () => {

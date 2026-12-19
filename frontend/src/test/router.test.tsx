@@ -5,10 +5,10 @@ import { expect, test } from 'vitest'
 
 import { createAppRouter } from '../router'
 import { everyMenuItem, fullAccessSession } from './navSession'
-import { renderAt, renderRoutedAt } from './render'
+import { renderAt, renderWithRouterAt } from './render'
 
 test('sends the root path to the day of tasks', async () => {
-	const { router } = renderRoutedAt('/')
+	const { router } = renderWithRouterAt('/')
 
 	expect(await screen.findByRole('heading', { level: 2, name: 'Tasks' })).toBeInTheDocument()
 	expect(router.state.location.pathname).toBe('/tasks')

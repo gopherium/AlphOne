@@ -7,7 +7,6 @@ import {
 	badgeClasses,
 	buttonClasses,
 	buttonLinkClasses,
-	graphql,
 	http,
 	server,
 } from '@alphone/frontend-sdk/testing'
@@ -101,25 +100,22 @@ export function liveStream() {
  * Renders the app at one route with a seeded session, below the app toaster.
  * @param path - The route the memory history starts on.
  * @param user - The signed-in account, or null for an anonymous caller.
- * @param version - The version the graph answers, or null to make it fail.
  * @returns The query client the render used.
  */
 export function renderAt(
 	path: string,
 	user: (User & { role?: string }) | null = adminSession,
-	version: string | null = '0.1.0',
 ) {
-	return renderRoutedAt(path, user, version).client
+	return renderWithRouterAt(path, user).client
 }
 
 /**
  * Builds the app at one route with a seeded session, below the app toaster.
  * @param path - The route the memory history starts on.
  * @param user - The signed-in account, or null for an anonymous caller.
- * @param version - The version the graph answers, or null to make it fail.
  * @returns The tree to render, the query client and the router.
  */
-function appAt(path: string, user: (User & { role?: string }) | null, version: string | null) {
+function appAt(path: string, user: (User & { role?: string }) | null) {
 	const client = createAuthQueryClient({
 		queries: { retry: false, staleTime: Infinity },
 	})
@@ -128,13 +124,6 @@ function appAt(path: string, user: (User & { role?: string }) | null, version: s
 		onSessionExpired: () => client.setQueryData(sessionQueryKey, null),
 		keys: graphKeysOf(plugins),
 	})
-	server.use(
-		graphql.query('Version', () =>
-			version === null
-				? HttpResponse.json({ data: null, errors: [{ message: 'the version is unavailable' }] })
-				: HttpResponse.json({ data: { version } }),
-		),
-	)
 	const router = createAppRouter(
 		createMemoryHistory({ initialEntries: [path] }),
 	)
@@ -154,15 +143,13 @@ function appAt(path: string, user: (User & { role?: string }) | null, version: s
  * Renders the app at one route with a seeded session and returns the query client and the router behind it.
  * @param path - The route the memory history starts on.
  * @param user - The signed-in account, or null for an anonymous caller.
- * @param version - The version the graph answers, or null to make it fail.
  * @returns The query client and the router.
  */
-export function renderRoutedAt(
+export function renderWithRouterAt(
 	path: string,
 	user: (User & { role?: string }) | null = adminSession,
-	version: string | null = '0.1.0',
 ) {
-	const { tree, client, router } = appAt(path, user, version)
+	const { tree, client, router } = appAt(path, user)
 	render(tree)
 	return { client, router }
 }
@@ -172,8 +159,8 @@ export function renderRoutedAt(
  * @param path - The route the memory history starts on.
  * @param writeTimeout - How long in milliseconds a busy dialog waits on its write.
  */
-export function renderLimitedAt(path: string, writeTimeout: number) {
-	renderAdmin(appAt(path, adminSession, '0.1.0').tree, { writeTimeout })
+export function renderWithWriteTimeoutAt(path: string, writeTimeout: number) {
+	renderAdmin(appAt(path, adminSession).tree, { writeTimeout })
 }
 
 /**
