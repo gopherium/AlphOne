@@ -20,7 +20,7 @@ import {
 } from './contactScreen'
 import type { IdentityRow } from './contactScreen'
 import { gate } from './gate'
-import { busyClasses, renderAt, renderLimitedAt, signalsOf } from './render'
+import { busyClasses, renderAt, renderWithWriteTimeoutAt, signalsOf } from './render'
 
 /** identityID3 is the id of the third identity a removal test serves. */
 const identityID3 = '0198c000-0000-7000-8000-000000000013'
@@ -576,7 +576,7 @@ const shortLimit = 50
 test('stops a removal past the time limit and says inside the question that the server gave no answer', async () => {
 	server.use(graphql.mutation('DeleteContactIdentity', () => new Promise(() => {})))
 	const signals = signalsOf('DeleteContactIdentity')
-	renderLimitedAt(`/contacts/${anaID}`, shortLimit)
+	renderWithWriteTimeoutAt(`/contacts/${anaID}`, shortLimit)
 	await screen.findByRole('heading', { name: 'Ana García' })
 	const removeDialog = await askToRemove('184467235')
 	const removeButton = within(removeDialog).getByRole('button', { name: 'Remove' })

@@ -631,9 +631,6 @@ msgstr ""
 msgid "Your role does not allow %(capability)s."
 msgstr ""
 
-msgid "v%(version)s"
-msgstr ""
-
 msgctxt "admin section"
 msgid "API tokens"
 msgstr ""

@@ -596,10 +596,6 @@ msgid "This link is no longer valid. Ask for a new one."
 msgstr "Este enlace ya no es válido. Pide uno nuevo."
 
 #, fuzzy
-msgid "v%(version)s"
-msgstr "v%(version)s"
-
-#, fuzzy
 msgid "Postpone"
 msgstr "Posponer"
 

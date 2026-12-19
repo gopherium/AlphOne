@@ -12,7 +12,7 @@ import { configureAppErrorText } from '../i18n/errors'
 import { startAppLocale } from '../i18n/start'
 import { plugins } from '../plugins'
 import { gate } from './gate'
-import { compactClasses, renderAt, renderRoutedAt } from './render'
+import { compactClasses, renderAt, renderWithRouterAt } from './render'
 
 const secret = 'a1_dGVzdHNlY3JldHZhbHVlZm9ydGhlbWludGZvcm0'
 
@@ -151,12 +151,12 @@ test('sets Create token last in the page header, compact, naming the form of the
 })
 
 test('leads the breadcrumb back to the token list', async () => {
-	const { router } = renderRoutedAt('/users/tokens/new')
-	const tokens = await tokensBreadcrumb()
+	const { router } = renderWithRouterAt('/users/tokens/new')
+	const tokensLink = await tokensBreadcrumb()
 
-	expect(tokens).toHaveAttribute('href', '/users/tokens')
-	expect(tokens).not.toHaveAttribute('aria-current')
-	await userEvent.click(tokens)
+	expect(tokensLink).toHaveAttribute('href', '/users/tokens')
+	expect(tokensLink).not.toHaveAttribute('aria-current')
+	await userEvent.click(tokensLink)
 
 	await waitFor(() => expect(router.state.location.pathname).toBe('/users/tokens'))
 })

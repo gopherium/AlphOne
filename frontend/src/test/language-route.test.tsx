@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test } from 'vitest'
 
 import { gate } from './gate'
-import { busyClasses, compactClasses, renderAt, renderRoutedAt } from './render'
+import { busyClasses, compactClasses, renderAt, renderWithRouterAt } from './render'
 import { failureTitle } from './saveFailedNotice'
 
 /** unservedLocaleMessage is the words the server rejects the picked language with. */
@@ -409,7 +409,7 @@ test('keeps a saved language as the stored one once the page is left and opened 
 			return HttpResponse.json({ data: { setLocale: storedLocale } })
 		}),
 	)
-	const { router } = renderRoutedAt('/language')
+	const { router } = renderWithRouterAt('/language')
 	await userEvent.click(await screen.findByRole('combobox', { name: 'Language' }))
 	await userEvent.click(await screen.findByRole('option', { name: 'es-ES' }))
 	await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))

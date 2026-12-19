@@ -20,7 +20,7 @@ import {
 	buttonClasses,
 	buttonLinkClasses,
 	renderAt,
-	renderLimitedAt,
+	renderWithWriteTimeoutAt,
 	signalsOf,
 } from './render'
 
@@ -1153,7 +1153,7 @@ const shortLimit = 50
 test('stops a rename past the time limit and says the name was not updated, the typed name kept', async () => {
 	server.use(graphql.mutation('RenameContact', () => new Promise(() => {})))
 	const signals = signalsOf('RenameContact')
-	renderLimitedAt('/contacts', shortLimit)
+	renderWithWriteTimeoutAt('/contacts', shortLimit)
 	const dialog = await openRename()
 
 	await renameTo(dialog, 'Zoe Lopez')
