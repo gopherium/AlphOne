@@ -44,7 +44,6 @@ test('keeps the main menu, the footer and the open screen until the WhatsApp sid
 	await sidebarChunk.requested
 
 	expect(within(nav).getByRole('link', { name: 'Tasks' })).toBeInTheDocument()
-	expect(within(nav).getByText('v0.1.0')).toHaveClass('godmin-sidebar__footer-note')
 	expect(within(nav).getByRole('button', { name: 'Log out' })).toBeInTheDocument()
 	expect(screen.getByRole('heading', { level: 2, name: 'Tasks' })).toBeInTheDocument()
 	expect(screen.queryByText('No conversation selected')).toBeNull()

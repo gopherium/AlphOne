@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeAll, beforeEach, expect, onTestFinished, test } from 'vitest'
 
 import { startAppLocale } from '../i18n/start'
-import { busyClasses, compactClasses, renderAt, renderRoutedAt } from './render'
+import { busyClasses, compactClasses, renderAt, renderWithRouterAt } from './render'
 
 /** emptyEmailWords is what Add User says under an empty Email, as WordPress says it. */
 const emptyEmailWords = 'Please enter an email address.'
@@ -20,7 +20,7 @@ const undeliveredToastAfterUnmount =
 	'No mail server is configured. Use Resend invitation in Users to get an activation link.'
 
 /** AppRouter is the router the app renders under test. */
-type AppRouter = ReturnType<typeof renderRoutedAt>['router']
+type AppRouter = ReturnType<typeof renderWithRouterAt>['router']
 
 /** serverInvitationLimitMessage is the server's own message for an invitation past the invitation limit. */
 const serverInvitationLimitMessage = 'the invitation limit is reached, try again later'
@@ -333,7 +333,7 @@ test('still moves to the list once the invitation went out when React strict mod
 	configure({ reactStrictMode: true })
 	onTestFinished(() => configure({ reactStrictMode: false }))
 	deliveredInvites()
-	const { router } = renderRoutedAt('/users/new')
+	const { router } = renderWithRouterAt('/users/new')
 	await fillAccount()
 
 	await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
@@ -344,7 +344,7 @@ test('still moves to the list once the invitation went out when React strict mod
 
 test('keeps the reader where they went once Add User closed, and says the invitation went out', async () => {
 	const releaseInviteAnswer = pauseInviteAnswer({ delivered: true, activationLink: null })
-	const { router } = renderRoutedAt('/users/new')
+	const { router } = renderWithRouterAt('/users/new')
 	await fillAccount()
 	await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
 
@@ -357,7 +357,7 @@ test('keeps the reader where they went once Add User closed, and says the invita
 
 test('points to Resend invitation when an undelivered invitation comes back after Add User closed', async () => {
 	const releaseInviteAnswer = pauseInviteAnswer({ delivered: false, activationLink: '/activate?token=t-7' })
-	const { router } = renderRoutedAt('/users/new')
+	const { router } = renderWithRouterAt('/users/new')
 	await fillAccount()
 	await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
 
@@ -372,7 +372,7 @@ test('points to Resend invitation when an undelivered invitation comes back afte
 test('reads in Spanish the toast of an undelivered invitation that comes back after Add User closed', async () => {
 	await readInSpanish()
 	const releaseInviteAnswer = pauseInviteAnswer({ delivered: false, activationLink: '/activate?token=t-7' })
-	const { router } = renderRoutedAt('/users/new')
+	const { router } = renderWithRouterAt('/users/new')
 	await userEvent.type(await screen.findByLabelText(/^Correo electrónico/), 'maria@example.com')
 	await userEvent.type(screen.getByLabelText(/^Nombre/), 'Maria Perez')
 	await userEvent.click(screen.getByRole('button', { name: 'Enviar invitación' }))

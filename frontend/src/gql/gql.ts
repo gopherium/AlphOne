@@ -43,7 +43,6 @@ type Documents = {
     "\n\tquery ApiTokens {\n\t\tapiTokens {\n\t\t\tid\n\t\t\tname\n\t\t\tscopes\n\t\t\tcreatedAt\n\t\t\tlastUsedAt\n\t\t\texpiresAt\n\t\t}\n\t}\n": typeof types.ApiTokensDocument,
     "\n\tmutation ApiTokenCreate($name: String!, $scopes: [String!]!, $ttlDays: Int) {\n\t\tapiTokenCreate(name: $name, scopes: $scopes, ttlDays: $ttlDays) {\n\t\t\tsecret\n\t\t\ttoken {\n\t\t\t\tid\n\t\t\t\tname\n\t\t\t\tscopes\n\t\t\t\tcreatedAt\n\t\t\t\tlastUsedAt\n\t\t\t\texpiresAt\n\t\t\t}\n\t\t}\n\t}\n": typeof types.ApiTokenCreateDocument,
     "\n\tmutation ApiTokenRevoke($id: UUID!) {\n\t\tapiTokenRevoke(id: $id)\n\t}\n": typeof types.ApiTokenRevokeDocument,
-    "\n\tquery Version {\n\t\tversion\n\t}\n": typeof types.VersionDocument,
 };
 const documents: Documents = {
     "\n\tquery Me {\n\t\tme {\n\t\t\tid\n\t\t\temail\n\t\t\tname\n\t\t\trole\n\t\t\tcapabilities\n\t\t\tgrantable\n\t\t}\n\t}\n": types.MeDocument,
@@ -75,7 +74,6 @@ const documents: Documents = {
     "\n\tquery ApiTokens {\n\t\tapiTokens {\n\t\t\tid\n\t\t\tname\n\t\t\tscopes\n\t\t\tcreatedAt\n\t\t\tlastUsedAt\n\t\t\texpiresAt\n\t\t}\n\t}\n": types.ApiTokensDocument,
     "\n\tmutation ApiTokenCreate($name: String!, $scopes: [String!]!, $ttlDays: Int) {\n\t\tapiTokenCreate(name: $name, scopes: $scopes, ttlDays: $ttlDays) {\n\t\t\tsecret\n\t\t\ttoken {\n\t\t\t\tid\n\t\t\t\tname\n\t\t\t\tscopes\n\t\t\t\tcreatedAt\n\t\t\t\tlastUsedAt\n\t\t\t\texpiresAt\n\t\t\t}\n\t\t}\n\t}\n": types.ApiTokenCreateDocument,
     "\n\tmutation ApiTokenRevoke($id: UUID!) {\n\t\tapiTokenRevoke(id: $id)\n\t}\n": types.ApiTokenRevokeDocument,
-    "\n\tquery Version {\n\t\tversion\n\t}\n": types.VersionDocument,
 };
 
 /**
@@ -208,10 +206,6 @@ export function graphql(source: "\n\tmutation ApiTokenCreate($name: String!, $sc
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n\tmutation ApiTokenRevoke($id: UUID!) {\n\t\tapiTokenRevoke(id: $id)\n\t}\n"): (typeof documents)["\n\tmutation ApiTokenRevoke($id: UUID!) {\n\t\tapiTokenRevoke(id: $id)\n\t}\n"];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
-export function graphql(source: "\n\tquery Version {\n\t\tversion\n\t}\n"): (typeof documents)["\n\tquery Version {\n\t\tversion\n\t}\n"];
 
 export function graphql(source: string) {
   return (documents as any)[source] ?? {};

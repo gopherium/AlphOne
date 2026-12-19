@@ -5,7 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 
-import { renderAt, renderRoutedAt } from './render'
+import { renderAt, renderWithRouterAt } from './render'
 
 vi.mock('../plugins', async () => ({ plugins: [(await import('./sectionPlugin')).sectionPlugin] }))
 
@@ -58,7 +58,7 @@ test('slides the section in from its row and puts focus on Back', async () => {
 })
 
 test('slides the main menu back in with focus on the section row', async () => {
-	const { router } = renderRoutedAt('/tasks')
+	const { router } = renderWithRouterAt('/tasks')
 	await openSection()
 
 	await userEvent.click(await within(await sidebar()).findByRole('link', { name: 'Back' }))
@@ -70,7 +70,7 @@ test('slides the main menu back in with focus on the section row', async () => {
 })
 
 test('sends Back on a section opened at its own address to the day of tasks', async () => {
-	const { router } = renderRoutedAt('/section')
+	const { router } = renderWithRouterAt('/section')
 
 	await userEvent.click(await within(await sidebar()).findByRole('link', { name: 'Back' }))
 
@@ -80,7 +80,7 @@ test('sends Back on a section opened at its own address to the day of tasks', as
 
 test('keeps the drawer open on a phone going into the section and coming back', async () => {
 	setViewport({ matches: true })
-	const { router } = renderRoutedAt('/tasks')
+	const { router } = renderWithRouterAt('/tasks')
 	await userEvent.click(await screen.findByRole('button', { name: 'Open navigation panel' }))
 	const drawer = await screen.findByRole('dialog')
 
