@@ -60,7 +60,7 @@ beforeEach(() => {
 })
 
 /**
- * Serves the session, the sign-in, the sign-out and the version, signed in as the given account when the app opens.
+ * Serves the session, the sign-in and the sign-out, signed in as the given account when the app opens.
  * @param account - The account signed in when the app opens, or null for nobody.
  */
 function serveAccounts(account: Account | null) {
@@ -75,7 +75,6 @@ function serveAccounts(account: Account | null) {
 			signedIn = null
 			return HttpResponse.json({ data: { logout: true } })
 		}),
-		graphql.query('Version', () => HttpResponse.json({ data: { version: '0.1.0' } })),
 	)
 }
 
@@ -259,4 +258,16 @@ test('asks again which plugins hide their screens for the next account that sign
 	await waitQuiet()
 
 	expect(asked).toEqual([adminSession.email, memberSession.email])
+})
+
+test('shows no version line in the menu and asks the graph for no version', async () => {
+	serveAccounts(adminSession)
+	const operationNames = recordOperations()
+	renderApp('/tasks')
+	await screen.findByRole('heading', { level: 2, name: 'Tasks' })
+	await waitQuiet()
+
+	const sidebar = screen.getByRole('region', { name: 'Navigation' })
+	expect(sidebar.querySelector('.godmin-sidebar__footer-note')).toBeNull()
+	expect(operationNames).not.toContain('Version')
 })
