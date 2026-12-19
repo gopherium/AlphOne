@@ -139,8 +139,10 @@ function TaskRow({
 					</Link>
 					{task.contact ? <OpenContact contact={task.contact} /> : null}
 				</Text>
+				{task.priority > 0 ? <Badge intent="high" className="alphone-tasks__priority">
+						{_x('High', 'task priority', 'alphone')}
+					</Badge> : null}
 			</Stack>
-			{task.priority > 0 ? <Badge intent="high">{_x('High', 'task priority', 'alphone')}</Badge> : null}
 			{showDueDate ? (
 				<Text variant="body-sm" className="alphone-tasks__due">
 					{formatDue(task.dueOn)}

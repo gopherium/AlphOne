@@ -248,6 +248,18 @@ test('leaves the contact name off the tasks on their own contact page', async ()
 	expect(within(contactTasksList).getAllByRole('link')).toHaveLength(2)
 })
 
+test('keeps the High badge inside the task lead, so Postpone stays on the title line', async () => {
+	tasks = [{ ...taskRow(callID, 'Call her back', today), priority: 1 }]
+	renderAt(`/contacts/${contactID}`)
+	await screen.findByRole('list', { name: 'Contact tasks' })
+	const row = screen.getByRole('listitem', { name: 'Call her back' })
+	const badge = within(row).getByText('High')
+	const lead = row.querySelector('.alphone-tasks__lead')
+
+	expect(lead?.contains(badge) ?? false).toBe(true)
+	expect(lead?.lastElementChild).toBe(badge)
+})
+
 test('opens a task from the contact page', async () => {
 	server.use(
 		graphql.query('TaskDetail', () =>
