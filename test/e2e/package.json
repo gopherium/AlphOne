@@ -12,6 +12,6 @@
     "@types/node": "^26.6.12",
     "@types/smtp-server": "^3.5.13",
     "graphql": "^17.1.0",
-    "smtp-server": "^3.22.0"
+    "smtp-server": "^3.22.1"
   }
 }
