@@ -23,15 +23,14 @@ None. The package stays as the scaffold for the next one.
 
 ## Findings worth reporting upstream
 
-| Finding | Where | Notes |
-| --- | --- | --- |
-| `Notice.Root` announces through `@wordpress/a11y`, so its text appears twice in the DOM. Consumer test suites cannot use plain text queries without ignoring the live region. | `@wordpress/ui` 0.17.0 Notice | Discussed in WordPress/gutenberg#80706, where a reviewer proposes the primitive should carry no live region at all. We work around it with `configure({ defaultIgnore })` in `frontend/src/test/setup.ts`. Real external-consumer evidence for that thread. |
+None open.
 
 ## Fixed upstream
 
 | Finding | Reported against | Fixed in | Notes |
 | --- | --- | --- | --- |
 | `@wordpress/element` named-imports React DOM APIs removed in React 19, so it crashes on load under React 19. | `@wordpress/element` 8.4.0 | `@wordpress/element` 8.5.0 | WordPress/gutenberg#80053 imports the namespace and destructures, so a missing API reads as `undefined` instead of failing the module load, and it moves `react` and `react-dom` to peer dependencies at `^18 \|\| ^19`. The local pnpm patch was dropped with the upgrade. |
+| `Notice.Root` announced its text through `@wordpress/a11y`, so the text appeared twice in the DOM. | `@wordpress/ui` 0.17.0 | `@wordpress/ui` 0.24.0 | WordPress/gutenberg#82737 removed the announcement, and the earlier proposal, WordPress/gutenberg#80706, closed unmerged. Since 0.26.0 `Notice.List` announces the notices added to it in hidden regions of its own, so `frontend/src/test/saveFailedNotice.ts` leaves those out. |
 
 ## Conventions to keep
 
