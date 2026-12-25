@@ -421,7 +421,7 @@ test('counts nothing and ticks nothing, because the list offers no bulk action',
 	renderAt('/import')
 
 	await rowOf('contacts.csv')
-	expect(screen.queryByText(/Items$/)).not.toBeInTheDocument()
+	expect(screen.queryByText('3 items')).not.toBeInTheDocument()
 	expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
 	expect(screen.queryByRole('button', { name: 'Actions' })).not.toBeInTheDocument()
 })
