@@ -3,7 +3,6 @@
 import { Badge, __, _x, formatNumber } from '@alphone/frontend-sdk'
 import { listDate } from '@alphone/frontend-sdk/dataviews'
 import type { Field } from '@alphone/frontend-sdk/dataviews'
-import { Link } from '@tanstack/react-router'
 
 import type { ImportsQuery } from './gql/graphql'
 
@@ -71,11 +70,7 @@ export function importFields(): Field<ImportSummary>[] {
 			enableGlobalSearch: true,
 			enableHiding: false,
 			filterBy: false,
-			render: ({ item }) => (
-				<Link to="/import/$importId" params={{ importId: item.id }} data-item-id={item.id}>
-					{item.filename}
-				</Link>
-			),
+			render: ({ item }) => <span data-item-id={item.id}>{item.filename}</span>,
 		},
 		{
 			id: 'state',

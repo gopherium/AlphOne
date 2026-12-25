@@ -21,7 +21,7 @@ import {
 } from '@alphone/frontend-sdk'
 import type { ListRun } from '@alphone/frontend-sdk'
 import { DataViews, filterSortAndPaginate } from '@alphone/frontend-sdk/dataviews'
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useMemo } from 'react'
 
 import { importFields } from './importFields'
@@ -134,6 +134,9 @@ export function ImportsScreen() {
 					defaultLayouts={list.defaultLayouts}
 					selection={list.selection}
 					onChangeSelection={onChangeSelection}
+					renderItemLink={({ item, ...props }) => (
+						<Link to="/import/$importId" params={{ importId: item.id }} {...props} />
+					)}
 					isLoading={imports.data === undefined || sizing || refreshing}
 					searchLabel={__('Search imports…', 'alphone-importer')}
 					config={settings === undefined ? undefined : { perPageSizes: settings.listPageSizes }}

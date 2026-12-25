@@ -298,7 +298,7 @@ test('links every file name to its import', async () => {
 
 	const link = await screen.findByRole('link', { name: 'contacts.csv' })
 	expect(link).toHaveAttribute('href', `/import/${importID}`)
-	expect(link).toHaveAttribute('data-item-id', importID)
+	expect(within(link).getByText('contacts.csv')).toHaveAttribute('data-item-id', importID)
 })
 
 test('reads each state as a badge by its label, never by the value the server stores', async () => {
@@ -457,11 +457,12 @@ test('shows every import on one page when the page size could not be read', asyn
 	expect(screen.queryByRole('button', { name: 'Next page' })).not.toBeInTheDocument()
 })
 
-test('lays the imports out as a list on a phone, each file still a link to its import', async () => {
+test('lays the imports out as a list on a phone, each row one button with no link over it', async () => {
 	setViewport({ matches: true })
 	renderAt('/import')
 
-	expect(await screen.findByRole('link', { name: 'contacts.csv' })).toHaveAttribute('href', `/import/${importID}`)
+	expect(await screen.findByRole('button', { name: 'contacts.csv' })).toBeInTheDocument()
+	expect(screen.queryByRole('link', { name: 'contacts.csv' })).not.toBeInTheDocument()
 	expect(screen.queryByRole('table')).not.toBeInTheDocument()
 })
 
