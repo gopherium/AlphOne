@@ -3,7 +3,7 @@
 import { file } from '@alphone/frontend-sdk'
 import { listDate } from '@alphone/frontend-sdk/dataviews'
 import type { View } from '@alphone/frontend-sdk/dataviews'
-import { badgeClasses, textClasses } from '@alphone/frontend-sdk/testing'
+import { badgeClasses, enclosingBadge, textClasses } from '@alphone/frontend-sdk/testing'
 import { render, screen, within } from '@testing-library/react'
 import type { ComponentType } from 'react'
 import { expect, test } from 'vitest'
@@ -112,7 +112,7 @@ test('marks a thread the workspace wrote last with a quiet Sent badge beside the
 	)
 
 	expect(drawn).toHaveTextContent('Info')
-	expect([...within(drawn).getByText('Sent').classList]).toEqual(badgeClasses('none'))
+	expect([...enclosingBadge(within(drawn).getByText('Sent')).classList]).toEqual(badgeClasses('none'))
 })
 
 test('shows the address of the newest sender in small body text and weak foreground, capped as the name is', () => {
@@ -157,14 +157,14 @@ test('shows the subject over a preview of the newest mail in small body text and
 test('marks an encrypted mail with a quiet badge beside the subject and previews it with fixed words', () => {
 	const drawn = shown('subject', thread({}, { encrypted: true, snippet: '' }))
 
-	expect([...within(drawn).getByText('Encrypted').classList]).toEqual(badgeClasses('none'))
+	expect([...enclosingBadge(within(drawn).getByText('Encrypted')).classList]).toEqual(badgeClasses('none'))
 	expect(within(drawn).getByText('Encrypted message')).toBeInTheDocument()
 })
 
 test('marks a signed mail with a quiet badge beside the subject and keeps its preview', () => {
 	const drawn = shown('subject', thread({}, { signed: true }))
 
-	expect([...within(drawn).getByText('Signed').classList]).toEqual(badgeClasses('none'))
+	expect([...enclosingBadge(within(drawn).getByText('Signed')).classList]).toEqual(badgeClasses('none'))
 	expect(within(drawn).getByText('Could you come by on Friday morning?')).toBeInTheDocument()
 })
 
