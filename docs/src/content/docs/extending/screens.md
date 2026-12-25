@@ -1463,15 +1463,17 @@ that holds it.
 ## Threads, recipients and attachments
 
 A screen that shows a thread, one message under another, folds each
-message in a `CollapsibleCard`. Wrap the header in a heading with
-`render`, so a screen reader finds each message by its sender.
-`defaultOpen` opens a card from the start, such as the newest message.
+message in a `CollapsibleCard`. Give its header `role="heading"` and an
+`aria-level`, so a screen reader finds each message by its sender. Do
+not turn the header into an `<h3>` with `render`, because a heading
+element cannot hold the `<div>` inside it. `defaultOpen` opens a card
+from the start, such as the newest message.
 
 ```tsx
 import { Card, CollapsibleCard, Text } from '@alphone/frontend-sdk'
 
 <CollapsibleCard.Root defaultOpen>
-	<CollapsibleCard.Header render={<h3 />}>
+	<CollapsibleCard.Header role="heading" aria-level={3}>
 		<Card.Title>Maria Perez</Card.Title>
 	</CollapsibleCard.Header>
 	<CollapsibleCard.Content>

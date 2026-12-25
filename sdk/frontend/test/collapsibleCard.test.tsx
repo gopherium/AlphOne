@@ -14,7 +14,7 @@ test('hands plugins a collapsible card that folds a message under a header namin
 	render(
 		<>
 			<CollapsibleCard.Root>
-				<CollapsibleCard.Header render={<h3 />}>
+				<CollapsibleCard.Header role="heading" aria-level={3}>
 					<Card.Title>Maria Perez</Card.Title>
 				</CollapsibleCard.Header>
 				<CollapsibleCard.Content>
@@ -22,7 +22,7 @@ test('hands plugins a collapsible card that folds a message under a header namin
 				</CollapsibleCard.Content>
 			</CollapsibleCard.Root>
 			<CollapsibleCard.Root defaultOpen>
-				<CollapsibleCard.Header render={<h3 />}>
+				<CollapsibleCard.Header role="heading" aria-level={3}>
 					<Card.Title>Ada Lovelace</Card.Title>
 				</CollapsibleCard.Header>
 				<CollapsibleCard.Content>
