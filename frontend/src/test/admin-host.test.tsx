@@ -34,9 +34,18 @@ const shortLimit = 20
 /** How long in milliseconds a test waits for a request the host must never send. */
 const quiet = 60
 
-afterEach(() => {
+/** How long in milliseconds jsdom waits at most before it draws a frame. */
+const frameMilliseconds = 17
+
+/** Returns the window to the real clock, once jsdom drew the frame it waits for on the fake one. */
+function returnToRealClock() {
+	if (vi.isFakeTimers()) {
+		vi.advanceTimersByTime(frameMilliseconds)
+	}
 	vi.useRealTimers()
-})
+}
+
+afterEach(returnToRealClock)
 
 /**
  * Names how far the admin settings read got.
@@ -237,7 +246,7 @@ test('leaves the settings for the screens to load', async () => {
 	renderHosted(<WaitingDelete onSignal={(signal) => signals.push(signal)} />, sessionClient(adminSession))
 
 	await expectNoTimeLimit(signals)
-	vi.useRealTimers()
+	returnToRealClock()
 	await new Promise((resolve) => setTimeout(resolve, quiet))
 
 	expect(asked).toEqual([])
