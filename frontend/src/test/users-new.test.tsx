@@ -170,7 +170,7 @@ test('marks Email and Name as required in their labels', async () => {
 	expect(screen.getByLabelText('Name (Required)')).toBeRequired()
 })
 
-test('shows no words under Email and Name before the reader leaves them or sends the form', async () => {
+test('shows no words under Email and Name when the page opens', async () => {
 	renderAt('/users/new')
 
 	expect(await screen.findByLabelText('Email (Required)')).toHaveAccessibleDescription('')
@@ -195,15 +195,17 @@ test('shows the words under an empty Email and Name once the form is sent, and s
 	expect(sent).toEqual([])
 })
 
-test('shows the words under an empty Email once the reader leaves it, and none yet under Name', async () => {
+test('shows no words under an empty Email the reader leaves until the form is sent', async () => {
 	renderAt('/users/new')
 	const email = await screen.findByLabelText('Email (Required)')
 
 	await userEvent.click(email)
 	await userEvent.tab()
 
+	expect(email).not.toHaveFocus()
+	expect(email).toHaveAccessibleDescription('')
+	await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
 	await waitFor(() => expect(email).toHaveAccessibleDescription(emptyEmailWords))
-	expect(screen.getByLabelText('Name (Required)')).toHaveAccessibleDescription('')
 })
 
 test('takes a name of spaces only for an empty one', async () => {
