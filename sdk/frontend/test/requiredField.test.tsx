@@ -57,6 +57,39 @@ test('shows the missing value words under the field once its form is sent', asyn
 	expect(sentNames).toEqual([])
 })
 
+test('shows no words under an empty field the reader leaves', () => {
+	render(<NameForm hasRejectedField onSend={() => {}} />)
+	const nameField = screen.getByLabelText('Name (Required)')
+
+	fireEvent.focus(nameField)
+	fireEvent.blur(nameField)
+
+	expect(nameField).toHaveAccessibleDescription('')
+})
+
+test('shows the missing value words once the reader leaves only spaces in the field', async () => {
+	render(<NameForm hasRejectedField onSend={() => {}} />)
+	const nameField = screen.getByLabelText('Name (Required)')
+	fireEvent.change(nameField, { target: { value: '   ' } })
+	expect(nameField).toHaveAccessibleDescription('')
+
+	fireEvent.blur(nameField)
+
+	await waitFor(() => expect(nameField).toHaveAccessibleDescription(missingNameMessage))
+})
+
+test('shows the missing value words once the reader empties a field they had left with a value', async () => {
+	render(<NameForm hasRejectedField onSend={() => {}} />)
+	const nameField = screen.getByLabelText('Name (Required)')
+	fireEvent.change(nameField, { target: { value: 'Maria Perez' } })
+	fireEvent.blur(nameField)
+	expect(nameField).toHaveAccessibleDescription('')
+
+	fireEvent.change(nameField, { target: { value: '' } })
+
+	await waitFor(() => expect(nameField).toHaveAccessibleDescription(missingNameMessage))
+})
+
 test('takes a value of spaces only for a missing one', async () => {
 	const sentNames: string[] = []
 	render(<NameForm hasRejectedField onSend={(name) => sentNames.push(name)} />)
