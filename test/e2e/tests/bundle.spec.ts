@@ -12,10 +12,10 @@ const dist = join(process.cwd(), '..', '..', 'frontend', 'dist')
 const assets = join(dist, 'assets')
 
 // entryCeiling bounds the JavaScript every visitor downloads before first paint, in bytes.
-const entryCeiling = 1240 * 1024
+const entryCeiling = 1060 * 1024
 
 // listCeiling bounds the lazy chunk every DataViews screen shares.
-const listCeiling = 1900 * 1024
+const listCeiling = 1630 * 1024
 
 // graphqlPrinter is a text only the graphql-js printer holds.
 const graphqlPrinter = 'extend interface'
