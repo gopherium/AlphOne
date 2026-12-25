@@ -104,6 +104,16 @@ function trashButtonOf(row: Locator, label: string) {
 }
 
 /**
+ * Returns the Kind badge of a field's row, the box drawn around its words.
+ * @param row - The field's row.
+ * @param kind - The words of the badge.
+ * @returns The badge.
+ */
+function kindBadgeOf(row: Locator, kind: string) {
+	return row.getByText(kind, { exact: true }).locator('..')
+}
+
+/**
  * Returns the box an element draws, failing the test when it draws none.
  * @param target - The element.
  * @returns Its box.
@@ -159,7 +169,7 @@ test.describe('on a wide screen', () => {
 
 		const row = fieldRow(page, seededFields.repeater)
 		const trashMiddle = middle(await boxOf(trashButtonOf(row, seededFields.repeater)))
-		const kindBadgeMiddle = middle(await boxOf(row.getByText('Repeater', { exact: true })))
+		const kindBadgeMiddle = middle(await boxOf(kindBadgeOf(row, 'Repeater')))
 		const apiNameMiddle = middle(await boxOf(row.locator('code')))
 		expect(Math.abs(kindBadgeMiddle - trashMiddle), 'the Kind badge is level with the trash').toBeLessThanOrEqual(1)
 		expect(Math.abs(apiNameMiddle - trashMiddle), 'the API name is level with the trash').toBeLessThanOrEqual(1)
@@ -181,7 +191,7 @@ test.describe('on a phone', () => {
 		await expectLabelLevelWithTrash(page, seededFields.repeater)
 		const row = fieldRow(page, seededFields.text)
 		const trashBox = await boxOf(trashButtonOf(row, seededFields.text))
-		const kindBadgeBox = await boxOf(row.getByText('Text', { exact: true }))
+		const kindBadgeBox = await boxOf(kindBadgeOf(row, 'Text'))
 		const apiNameBox = await boxOf(row.locator('code'))
 		expect(kindBadgeBox.y, 'the Kind badge sits under the first line').toBeGreaterThanOrEqual(
 			trashBox.y + trashBox.height,
