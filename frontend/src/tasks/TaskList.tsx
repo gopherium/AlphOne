@@ -137,7 +137,7 @@ function TaskRow({
 					>
 						{task.title}
 					</Link>
-					{task.contact ? <OpenContact contact={task.contact} /> : null}
+					{task.contact ? <ContactLink contact={task.contact} /> : null}
 				</Text>
 			</Stack>
 			{task.priority > 0 ? <Badge intent="high">{_x('High', 'task priority', 'alphone')}</Badge> : null}
@@ -165,7 +165,7 @@ function TaskRow({
  * Renders the person icon and name that open the contact a task is linked to.
  * @returns The contact link.
  */
-function OpenContact({ contact }: { contact: { id: string; name: string } }) {
+function ContactLink({ contact }: { contact: { id: string; name: string } }) {
 	return (
 		<ButtonLink
 			variant="minimal"
