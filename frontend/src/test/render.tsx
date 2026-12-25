@@ -7,6 +7,7 @@ import {
 	badgeClasses,
 	buttonClasses,
 	buttonLinkClasses,
+	enclosingBadge,
 	http,
 	server,
 } from '@alphone/frontend-sdk/testing'
@@ -25,7 +26,7 @@ import { configureAppChannelNames } from '../contacts/channel'
 import { plugins } from '../plugins'
 import { createAppRouter } from '../router'
 
-export { badgeClasses, buttonClasses, buttonLinkClasses }
+export { badgeClasses, buttonClasses, buttonLinkClasses, enclosingBadge }
 
 configureAuthTransport(graphAuthTransport)
 configureAppChannelNames()

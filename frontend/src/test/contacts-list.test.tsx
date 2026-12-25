@@ -19,6 +19,7 @@ import {
 	busyClasses,
 	buttonClasses,
 	buttonLinkClasses,
+	enclosingBadge,
 	renderAt,
 	renderWithWriteTimeoutAt,
 	signalsOf,
@@ -423,20 +424,21 @@ test('draws one outline badge per channel a contact is reached on', async () => 
 	renderAt('/contacts')
 
 	const row = await rowOf('Ada Lovelace')
-	expect(row.getAllByText(/^(Email|Phone|WhatsApp)$/).map((badge) => badge.textContent)).toEqual([
+	expect(row.getAllByText(/^(Email|Phone|WhatsApp)$/).map((label) => label.textContent)).toEqual([
 		'Phone',
 		'WhatsApp',
 	])
-	expect([...row.getByText('WhatsApp').classList]).toEqual([...badgeClasses('none'), 'alphone-contacts__channel'])
+	const whatsappBadge = enclosingBadge(row.getByText('WhatsApp'))
+	expect([...whatsappBadge.classList]).toEqual([...badgeClasses('none'), 'alphone-contacts__channel'])
 	expect(screen.getByRole('columnheader', { name: /Channels/ })).toBeInTheDocument()
 })
 
 test('keeps the channel badges of a contact on one line, so a long name never makes the row taller', async () => {
 	renderAt('/contacts')
 
-	const badges = (await rowOf('Ana Lopez')).getAllByText(/^(Email|Phone)$/)
+	const badges = (await rowOf('Ana Lopez')).getAllByText(/^(Email|Phone)$/).map(enclosingBadge)
 	expect(badges.map((badge) => badge.classList.contains('alphone-contacts__channel'))).toEqual([true, true])
-	expect(badges[0].parentElement).toHaveStyle({ flexWrap: 'nowrap' })
+	expect(badges[0].parentElement?.style.flexWrap).toBe('nowrap')
 })
 
 test('names a channel nobody names by its key', async () => {
