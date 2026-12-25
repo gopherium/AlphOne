@@ -12,9 +12,9 @@
 	"devDependencies": {
 		"@graphql-codegen/cli": "^8.0.0",
 		"@graphql-codegen/client-preset": "^7.0.1",
-		"@playwright/test": "1.66.0",
+		"@playwright/test": "1.66.1",
 		"eslint": "^10.17.0",
-		"eslint-plugin-jsdoc": "^65.9.0",
+		"eslint-plugin-jsdoc": "^65.9.3",
 		"eslint-plugin-sonarjs": "^4.2.3",
 		"eslint-plugin-tsdoc": "^0.5.4",
 		"knip": "^6.56.2",
