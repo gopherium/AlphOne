@@ -174,7 +174,7 @@ function OpenContact({ contact }: { contact: { id: string; name: string } }) {
 			className="alphone-tasks__open-contact"
 			render={<RouterLink to="/contacts/$contactId" params={{ contactId: contact.id }} />}
 		>
-			<ButtonLink.Icon icon={commentAuthorAvatar} className="alphone-tasks__contact-icon" />
+			<ButtonLink.Icon icon={commentAuthorAvatar} />
 			<span className="alphone-tasks__contact-name">{contact.name}</span>
 		</ButtonLink>
 	)

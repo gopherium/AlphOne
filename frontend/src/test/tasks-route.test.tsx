@@ -335,7 +335,6 @@ test('sets the contact name right after the task title, as a small quiet button 
 	expect([...contactLink.classList]).toEqual(expect.arrayContaining([...smallSizeClasses, ...minimalVariantClasses]))
 	expect(contactLink).toHaveClass('alphone-tasks__open-contact')
 	expect(contactLink.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
-	expect(contactLink.querySelector('svg')).toHaveClass('alphone-tasks__contact-icon')
 	expect(contactLink.querySelector('svg')?.compareDocumentPosition(within(contactLink).getByText('Maria Perez'))).toBe(
 		Node.DOCUMENT_POSITION_FOLLOWING,
 	)
