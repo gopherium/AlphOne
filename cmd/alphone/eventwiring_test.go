@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/gopherium/framework/pluginkit"
 
 	"github.com/gopherium/alphone/internal/event"
 	"github.com/gopherium/alphone/internal/webhook"
@@ -81,7 +82,7 @@ func listenedPublisher(logged *strings.Builder) (pluginPublisher, chan event.Nam
 	logger := slog.New(slog.NewTextHandler(logged, nil))
 	hub := event.NewHub()
 	listener := hub.Subscribe(uuid.Must(uuid.NewV7()), sdk.DefaultTenantID)
-	return pluginPublisher{publisher: nudgingPublisher{
+	return pluginPublisher{plugin: "relay", publisher: nudgingPublisher{
 		dispatcher: webhook.NewDispatcher(emptyQueue{}, logger),
 		worker:     webhook.NewWorker(emptyQueue{}, logger, webhook.AddressGuard{}, webhook.DefaultPayloadAge),
 		hub:        hub,
@@ -91,9 +92,14 @@ func listenedPublisher(logged *strings.Builder) (pluginPublisher, chan event.Nam
 func TestAPluginPublishingANameNoPluginDeclaredIsDropped(t *testing.T) {
 	t.Parallel()
 
+	if err := event.Declare("other", "other.message.sent"); err != nil {
+		t.Fatalf("Declare() error = %v, want nil", err)
+	}
+
 	for kind, name := range map[string]string{
 		"a name nobody declared": "never.declared.event",
 		"a core name":            string(event.TaskCreated),
+		"another plugin's name":  "other.message.sent",
 	} {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
@@ -108,6 +114,9 @@ func TestAPluginPublishingANameNoPluginDeclaredIsDropped(t *testing.T) {
 			}
 			if !strings.Contains(logged.String(), name) {
 				t.Errorf("logged %q, want %s named", logged.String(), name)
+			}
+			if !strings.Contains(logged.String(), "plugin=relay") {
+				t.Errorf("logged %q, want plugin=relay", logged.String())
 			}
 		})
 	}
@@ -126,5 +135,71 @@ func TestADeclaredPluginEventReachesTheHub(t *testing.T) {
 
 	if len(listener) != 1 {
 		t.Errorf("the hub carried %d frames for a declared plugin event, want one", len(listener))
+	}
+}
+
+// TestRegisterPluginsBindsEachPublisher verifies registered publishers retain their own event permissions.
+func TestRegisterPluginsBindsEachPublisher(t *testing.T) {
+	originalRegistrations := pluginRegistrations
+	t.Cleanup(func() { pluginRegistrations = originalRegistrations })
+
+	plugins := []struct{ id, name string }{
+		{"eventwiring_left", "eventwiring_left.message.sent"},
+		{"eventwiring_right", "eventwiring_right.message.sent"},
+	}
+	publishers := make(map[string]sdk.Publisher)
+	pluginRegistrations = make([]pluginkit.Registration[sdk.Deps, sdk.Plugin], 0, len(plugins))
+	for _, plugin := range plugins {
+		if err := event.Declare(plugin.id, plugin.name); err != nil {
+			t.Fatalf("Declare() error = %v, want nil", err)
+		}
+		pluginRegistrations = append(pluginRegistrations, pluginkit.Registration[sdk.Deps, sdk.Plugin]{
+			ID: plugin.id,
+			Register: func(deps sdk.Deps) (sdk.Plugin, error) {
+				publishers[plugin.id] = deps.Events
+				return inertPlugin{id: plugin.id}, nil
+			},
+		})
+	}
+	var logBuffer strings.Builder
+	publisher, listener := listenedPublisher(&logBuffer)
+	deps := sdk.Deps{Events: publisher}
+
+	if _, err := registerPlugins(deps); err != nil {
+		t.Fatalf("registerPlugins() error = %v, want nil", err)
+	}
+	if deps.Events != sdk.Publisher(publisher) {
+		t.Error("registerPlugins() changed the original publisher")
+	}
+	for i, plugin := range plugins {
+		t.Run(plugin.id, func(t *testing.T) {
+			assertPluginPublisherPermissions(
+				t, publishers[plugin.id], listener, plugin.name, plugins[1-i].name,
+			)
+		})
+	}
+}
+
+// assertPluginPublisherPermissions verifies a publisher delivers its own event and rejects another plugin's event.
+func assertPluginPublisherPermissions(
+	t *testing.T, pluginPublisher sdk.Publisher, listener <-chan event.Name, ownName, otherName string,
+) {
+	t.Helper()
+
+	if pluginPublisher == nil {
+		t.Fatal("Register() received no publisher")
+	}
+	pluginPublisher.Publish(t.Context(), ownName, nil)
+	select {
+	case eventName := <-listener:
+		if eventName != event.Name(ownName) {
+			t.Errorf("hub delivered %q, want %q", eventName, ownName)
+		}
+	default:
+		t.Error("hub delivered nothing, want the plugin's own event")
+	}
+	pluginPublisher.Publish(t.Context(), otherName, nil)
+	if len(listener) != 0 {
+		t.Errorf("hub carried %d frames for another plugin's event, want none", len(listener))
 	}
 }
