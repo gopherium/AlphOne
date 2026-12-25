@@ -32,7 +32,7 @@ const longestLimit = 2 ** 31 - 1
 const shortLimit = 20
 
 /** How long in milliseconds a test waits for a request the host must never send. */
-const quiet = 60
+const requestWaitMilliseconds = 60
 
 /** How long in milliseconds jsdom waits at most before it draws a frame. */
 const frameMilliseconds = 17
@@ -241,15 +241,15 @@ test('stops a busy dialog at the time limit the admin settings serve', async () 
 })
 
 test('leaves the settings for the screens to load', async () => {
-	const asked = serveWriteTimeout(shortLimit)
+	const requestedOperations = serveWriteTimeout(shortLimit)
 	const signals: AbortSignal[] = []
 	renderHosted(<WaitingDelete onSignal={(signal) => signals.push(signal)} />, sessionClient(adminSession))
 
 	await expectNoTimeLimit(signals)
 	returnToRealClock()
-	await new Promise((resolve) => setTimeout(resolve, quiet))
+	await new Promise((resolve) => setTimeout(resolve, requestWaitMilliseconds))
 
-	expect(asked).toEqual([])
+	expect(requestedOperations).toEqual([])
 })
 
 test('gives up on a dialog write once the time the admin settings serve runs out after a sign-in', async () => {

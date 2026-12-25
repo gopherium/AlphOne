@@ -23,12 +23,12 @@ test('pads the canvas for an ordinary screen', async () => {
 
 /**
  * Returns the value one design token takes on the canvas.
- * @param token - The custom property name.
+ * @param tokenName - The custom property name.
  * @returns The value the nearest theme sets.
  */
-function canvasToken(token: string): string {
-	const themed = canvas()?.closest(`[style*="${token}:"]`) as HTMLElement
-	return themed.style.getPropertyValue(token)
+function canvasTokenValue(tokenName: string): string {
+	const themeElement = canvas()?.closest(`[style*="${tokenName}:"]`) as HTMLElement
+	return themeElement.style.getPropertyValue(tokenName)
 }
 
 test('paints the canvas from the default WordPress palette, so its lines and greys match wp-admin', async () => {
@@ -36,11 +36,11 @@ test('paints the canvas from the default WordPress palette, so its lines and gre
 
 	await screen.findByRole('heading', { name: 'Tasks' })
 
-	expect(canvasToken('--wpds-color-background-surface-neutral-strong')).toBe('#fff')
-	expect(canvasToken('--wpds-color-stroke-surface-neutral-weak')).toBe('#f0f0f0')
-	expect(canvasToken('--wpds-color-stroke-interactive-neutral-strong')).toBe('#6c6c6c')
-	expect(canvasToken('--wpds-color-stroke-interactive-neutral')).toBe('#8b8b8b')
-	expect(canvasToken('--wpds-color-foreground-content-neutral-weak')).toBe('#6e6e6e')
+	expect(canvasTokenValue('--wpds-color-background-surface-neutral-strong')).toBe('#fff')
+	expect(canvasTokenValue('--wpds-color-stroke-surface-neutral-weak')).toBe('#f0f0f0')
+	expect(canvasTokenValue('--wpds-color-stroke-interactive-neutral-strong')).toBe('#6c6c6c')
+	expect(canvasTokenValue('--wpds-color-stroke-interactive-neutral')).toBe('#8b8b8b')
+	expect(canvasTokenValue('--wpds-color-foreground-content-neutral-weak')).toBe('#6e6e6e')
 })
 
 test('paints the top bar and the sidebar in the WordPress admin bar grey, #1d2327 to within two steps', async () => {
@@ -48,9 +48,9 @@ test('paints the top bar and the sidebar in the WordPress admin bar grey, #1d232
 
 	await screen.findByRole('heading', { name: 'Tasks' })
 
-	const token = '--wpds-color-background-surface-neutral-weak'
-	const chrome = document.querySelector('.godmin-layout')?.closest(`[style*="${token}:"]`) as HTMLElement
-	expect(chrome.style.getPropertyValue(token)).toBe('#1f2325')
+	const tokenName = '--wpds-color-background-surface-neutral-weak'
+	const themeElement = document.querySelector('.godmin-layout')?.closest(`[style*="${tokenName}:"]`) as HTMLElement
+	expect(themeElement.style.getPropertyValue(tokenName)).toBe('#1f2325')
 })
 
 test('lets a screen declare a full bleed canvas through its route', async () => {
