@@ -226,7 +226,7 @@ async function revokeFromRow() {
  * Ticks the selection box of every named token.
  * @param names - The tokens to select.
  */
-async function select(...names: string[]) {
+async function selectTokens(...names: string[]) {
 	for (const name of names) {
 		await userEvent.click((await rowOf(name)).getByRole('checkbox', { name: `Select ${name}` }))
 	}
@@ -235,7 +235,7 @@ async function select(...names: string[]) {
 /** Opens the tokens tab and ticks the two tokens a bulk revoke takes. */
 async function openWithTwoTicked() {
 	renderAt('/users/tokens')
-	await select('n8n production', 'Zapier sync')
+	await selectTokens('n8n production', 'Zapier sync')
 }
 
 /** Picks Revoke in the bar DataViews draws over the ticked rows and returns the queries of the confirm it opens. */
@@ -805,8 +805,8 @@ test('stops a revoke past the time limit and closes the confirm with the toast o
 test('closes a bulk revoke with one toast while the list reloads, then drops the old rows', async () => {
 	revokes()
 	await openWithTwoTicked()
-	const reload = gate()
-	server.use(graphql.query('ApiTokens', afterGate(reload, listed)))
+	const reloadGate = gate()
+	server.use(graphql.query('ApiTokens', afterGate(reloadGate, listed)))
 
 	await confirmBulkRevoke()
 
@@ -815,7 +815,7 @@ test('closes a bulk revoke with one toast while the list reloads, then drops the
 	expect(screen.getByRole('row', { name: /n8n production/ })).toBeInTheDocument()
 	expect(screen.getByRole('row', { name: /Zapier sync/ })).toBeInTheDocument()
 	expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'true')
-	reload.release()
+	reloadGate.release()
 	await expectListSettled()
 	expect(await shownNames()).toEqual(['Monthly report'])
 })
@@ -843,11 +843,11 @@ test('keeps the focus on the list region through a keyboard revoke, then on the 
 	layOut()
 	revokes()
 	renderAt('/users/tokens')
-	const menu = (await rowOf('Monthly report')).getByRole('button', { name: 'Actions' })
-	const reload = gate()
-	server.use(graphql.query('ApiTokens', afterGate(reload, listed)))
+	const actionsButton = (await rowOf('Monthly report')).getByRole('button', { name: 'Actions' })
+	const reloadGate = gate()
+	server.use(graphql.query('ApiTokens', afterGate(reloadGate, listed)))
 
-	menu.focus()
+	actionsButton.focus()
 	await userEvent.keyboard('{Enter}')
 	await screen.findByRole('menuitem', { name: 'Revoke' })
 	await userEvent.keyboard('{Enter}')
@@ -857,7 +857,7 @@ test('keeps the focus on the list region through a keyboard revoke, then on the 
 	expect(await screen.findByText('"Monthly report" revoked.')).toBeInTheDocument()
 	await expectConfirmGone()
 	expect(screen.getByRole('region', { name: 'API tokens' })).toHaveFocus()
-	reload.release()
+	reloadGate.release()
 	await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Select n8n production' })).toHaveFocus())
 	expect(await shownNames()).toEqual(['Zapier sync', 'n8n production'])
 })
