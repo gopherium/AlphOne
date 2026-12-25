@@ -703,6 +703,34 @@ says the hook is in that layout.
 edge. `isLoading` keeps the search box and the columns on screen while
 a page or the settings are still on their way.
 
+### Opening the page of a row
+
+When every row has a page of its own, the reader opens it in two ways.
+In the table the title is a link, and `renderItemLink` draws it. On a
+phone the whole row is one button, and `openOnTap` says what a tap
+opens:
+
+```tsx
+const navigate = useNavigate()
+const onChangeSelection = openOnTap(list, (invoiceId) => {
+	void navigate({ to: '/invoices/$invoiceId', params: { invoiceId } })
+})
+```
+
+```tsx
+<DataViews
+	onChangeSelection={onChangeSelection}
+	renderItemLink={({ item, ...props }) => (
+		<Link to="/invoices/$invoiceId" params={{ invoiceId: item.id }} {...props} />
+	)}
+/>
+```
+
+`openOnTap` comes from the SDK, `Link` and `useNavigate` from
+`@tanstack/react-router`. Do not draw a link inside the title field
+yourself. On a phone it lies over the button, and in Chrome a tap just
+above or below its words opens nothing.
+
 ### Paging on the server
 
 `useServerPaging` and `paginationOf` come from the shared admin kit,
