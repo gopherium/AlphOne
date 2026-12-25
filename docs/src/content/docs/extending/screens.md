@@ -703,6 +703,34 @@ says the hook is in that layout.
 edge. `isLoading` keeps the search box and the columns on screen while
 a page or the settings are still on their way.
 
+### Opening the page of a row
+
+When every row has a page of its own, the reader opens it in two ways.
+In the table the title is a link, and `renderItemLink` draws it. On a
+phone the whole row is one button, and `openOnTap` says what a tap
+opens:
+
+```tsx
+const navigate = useNavigate()
+const onChangeSelection = openOnTap(list, (invoiceId) => {
+	void navigate({ to: '/invoices/$invoiceId', params: { invoiceId } })
+})
+```
+
+```tsx
+<DataViews
+	onChangeSelection={onChangeSelection}
+	renderItemLink={({ item, ...props }) => (
+		<Link to="/invoices/$invoiceId" params={{ invoiceId: item.id }} {...props} />
+	)}
+/>
+```
+
+`openOnTap` comes from the SDK, `Link` and `useNavigate` from
+`@tanstack/react-router`. Do not draw a link inside the title field
+yourself. On a phone it lies over the button, and in Chrome a tap just
+above or below its words opens nothing.
+
 ### Paging on the server
 
 `useServerPaging` and `paginationOf` come from the shared admin kit,
@@ -1435,15 +1463,17 @@ that holds it.
 ## Threads, recipients and attachments
 
 A screen that shows a thread, one message under another, folds each
-message in a `CollapsibleCard`. Wrap the header in a heading with
-`render`, so a screen reader finds each message by its sender.
-`defaultOpen` opens a card from the start, such as the newest message.
+message in a `CollapsibleCard`. Give its header `role="heading"` and an
+`aria-level`, so a screen reader finds each message by its sender. Do
+not turn the header into an `<h3>` with `render`, because a heading
+element cannot hold the `<div>` inside it. `defaultOpen` opens a card
+from the start, such as the newest message.
 
 ```tsx
 import { Card, CollapsibleCard, Text } from '@alphone/frontend-sdk'
 
 <CollapsibleCard.Root defaultOpen>
-	<CollapsibleCard.Header render={<h3 />}>
+	<CollapsibleCard.Header role="heading" aria-level={3}>
 		<Card.Title>Maria Perez</Card.Title>
 	</CollapsibleCard.Header>
 	<CollapsibleCard.Content>

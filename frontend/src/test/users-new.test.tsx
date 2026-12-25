@@ -9,11 +9,11 @@ import { beforeAll, beforeEach, expect, onTestFinished, test } from 'vitest'
 import { startAppLocale } from '../i18n/start'
 import { busyClasses, compactClasses, renderAt, renderWithRouterAt } from './render'
 
-/** emptyEmailWords is what Add User says under an empty Email, as WordPress says it. */
-const emptyEmailWords = 'Please enter an email address.'
+/** missingEmailMessage is what Add User says under an empty Email, as WordPress says it. */
+const missingEmailMessage = 'Please enter an email address.'
 
-/** emptyNameWords is what Add User says under an empty Name, as WordPress says it. */
-const emptyNameWords = 'Please provide a name.'
+/** missingNameMessage is what Add User says under an empty Name, as WordPress says it. */
+const missingNameMessage = 'Please provide a name.'
 
 /** undeliveredToastAfterUnmount is the toast of an undelivered invitation answered after Add User closed. */
 const undeliveredToastAfterUnmount =
@@ -170,7 +170,7 @@ test('marks Email and Name as required in their labels', async () => {
 	expect(screen.getByLabelText('Name (Required)')).toBeRequired()
 })
 
-test('shows no words under Email and Name before the reader leaves them or sends the form', async () => {
+test('shows no words under Email and Name when the page opens', async () => {
 	renderAt('/users/new')
 
 	expect(await screen.findByLabelText('Email (Required)')).toHaveAccessibleDescription('')
@@ -189,21 +189,23 @@ test('shows the words under an empty Email and Name once the form is sent, and s
 
 	await userEvent.click(await screen.findByRole('button', { name: 'Send invitation' }))
 
-	await waitFor(() => expect(screen.getByLabelText('Email (Required)')).toHaveAccessibleDescription(emptyEmailWords))
-	expect(screen.getByLabelText('Name (Required)')).toHaveAccessibleDescription(emptyNameWords)
+	await waitFor(() => expect(screen.getByLabelText('Email (Required)')).toHaveAccessibleDescription(missingEmailMessage))
+	expect(screen.getByLabelText('Name (Required)')).toHaveAccessibleDescription(missingNameMessage)
 	expect(screen.getByLabelText('Email (Required)')).toHaveFocus()
 	expect(sent).toEqual([])
 })
 
-test('shows the words under an empty Email once the reader leaves it, and none yet under Name', async () => {
+test('shows no words under an empty Email the reader leaves until the form is sent', async () => {
 	renderAt('/users/new')
-	const email = await screen.findByLabelText('Email (Required)')
+	const emailField = await screen.findByLabelText('Email (Required)')
 
-	await userEvent.click(email)
+	await userEvent.click(emailField)
 	await userEvent.tab()
 
-	await waitFor(() => expect(email).toHaveAccessibleDescription(emptyEmailWords))
-	expect(screen.getByLabelText('Name (Required)')).toHaveAccessibleDescription('')
+	expect(emailField).not.toHaveFocus()
+	expect(emailField).toHaveAccessibleDescription('')
+	await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+	await waitFor(() => expect(emailField).toHaveAccessibleDescription(missingEmailMessage))
 })
 
 test('takes a name of spaces only for an empty one', async () => {
@@ -214,7 +216,7 @@ test('takes a name of spaces only for an empty one', async () => {
 
 	await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
 
-	await waitFor(() => expect(screen.getByLabelText('Name (Required)')).toHaveAccessibleDescription(emptyNameWords))
+	await waitFor(() => expect(screen.getByLabelText('Name (Required)')).toHaveAccessibleDescription(missingNameMessage))
 	expect(sent).toEqual([])
 })
 
@@ -223,12 +225,12 @@ test('drops the words under Name once the reader types one, and sends it', async
 	renderAt('/users/new')
 	await userEvent.type(await screen.findByLabelText('Email (Required)'), 'maria@example.com')
 	await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
-	const name = screen.getByLabelText('Name (Required)')
-	await waitFor(() => expect(name).toHaveAccessibleDescription(emptyNameWords))
+	const nameField = screen.getByLabelText('Name (Required)')
+	await waitFor(() => expect(nameField).toHaveAccessibleDescription(missingNameMessage))
 
-	await userEvent.type(name, 'Maria Perez')
+	await userEvent.type(nameField, 'Maria Perez')
 
-	await waitFor(() => expect(name).toHaveAccessibleDescription(''))
+	await waitFor(() => expect(nameField).toHaveAccessibleDescription(''))
 	await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
 	await waitFor(() => expect(sent).toEqual([{ email: 'maria@example.com', name: 'Maria Perez', role: 'member' }]))
 })

@@ -19,7 +19,7 @@ export type RequiredFieldProps = Omit<FieldProps, 'value' | 'required' | 'custom
 }
 
 /**
- * Renders a field the form needs filled, its words under it once the reader leaves it or sends the form.
+ * Renders a required field, its words shown while blank, once the form is sent or the field was left with text in it.
  * @param props - The value, the server's rejection of it if any, the missing value words and the field's own props.
  * @returns The field.
  */

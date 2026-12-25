@@ -358,9 +358,9 @@ test('says in WordPress words that the reader may no longer edit users when its 
  * Ticks the selection box of every named account.
  * @param names - The accounts to select.
  */
-async function select(...names: string[]) {
+async function selectUsers(...names: string[]) {
 	for (const name of names) {
-		await userEvent.click((await rowOf(name)).getByRole('checkbox', { name }))
+		await userEvent.click((await rowOf(name)).getByRole('checkbox', { name: `Select ${name}` }))
 	}
 }
 
@@ -384,7 +384,7 @@ test('disables every selected account at once with one toast counting them in th
 	const writes = writesDisabled()
 	renderAt('/users')
 
-	await select('Ada Lovelace', 'Maria Perez')
+	await selectUsers('Ada Lovelace', 'Maria Perez')
 	await userEvent.click(await (await bulkBar()).findByRole('button', { name: 'Disable' }))
 
 	expect(await screen.findByText('२ users disabled.')).toBeInTheDocument()
@@ -394,7 +394,7 @@ test('disables every selected account at once with one toast counting them in th
 test('offers Enable before Disable in the bulk bar, the one that locks accounts out last', async () => {
 	renderAt('/users')
 
-	await select('Ada Lovelace', 'Ana Lopez')
+	await selectUsers('Ada Lovelace', 'Ana Lopez')
 
 	const bar = await bulkBar()
 	const enable = await bar.findByRole('button', { name: 'Enable' })
@@ -413,7 +413,7 @@ test('counts only the accounts a bulk disable could not change, in one toast', a
 	)
 	renderAt('/users')
 
-	await select('Ada Lovelace', 'Maria Perez')
+	await selectUsers('Ada Lovelace', 'Maria Perez')
 	await userEvent.click(await (await bulkBar()).findByRole('button', { name: 'Disable' }))
 
 	expect(await screen.findByText('1 user could not be disabled.', { selector: '.godmin-toast' })).toBeInTheDocument()
@@ -427,7 +427,7 @@ test('enables every selected account at once with one toast', async () => {
 	writesDisabled()
 	renderAt('/users')
 
-	await select('Ana Lopez', 'Maria Perez')
+	await selectUsers('Ana Lopez', 'Maria Perez')
 	await userEvent.click(await (await bulkBar()).findByRole('button', { name: 'Enable' }))
 
 	expect(await screen.findByText('2 users enabled.')).toBeInTheDocument()
@@ -443,7 +443,7 @@ test('counts the accounts a bulk enable could not change in one toast, in the fo
 	)
 	renderAt('/users')
 
-	await select('Ana Lopez', 'Maria Perez')
+	await selectUsers('Ana Lopez', 'Maria Perez')
 	await userEvent.click(await (await bulkBar()).findByRole('button', { name: 'Enable' }))
 
 	expect(await screen.findByText('२ users could not be enabled.', { selector: '.godmin-toast' })).toBeInTheDocument()
@@ -501,7 +501,7 @@ test('changes the role of every selected account from the bulk bar with one toas
 	const asked = writesRole()
 	renderAt('/users')
 
-	await select('Ada Lovelace', 'Maria Perez')
+	await selectUsers('Ada Lovelace', 'Maria Perez')
 	await userEvent.click(await (await bulkBar()).findByRole('button', { name: 'Change role' }))
 	expect((await roleDialog()).getByText('Choose the role of 2 users.')).toBeInTheDocument()
 	await changeToAdministrator()

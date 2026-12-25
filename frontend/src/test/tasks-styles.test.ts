@@ -111,9 +111,3 @@ test('draws each day arrow square with no side padding, as WordPress draws an ic
 		'padding-inline': '0',
 	})
 })
-
-test('keeps the person icon its full size beside a name cut short', () => {
-	expect(declarations('.alphone-tasks__contact-icon')).toEqual({
-		flex: 'none',
-	})
-})

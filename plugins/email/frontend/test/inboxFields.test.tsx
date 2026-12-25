@@ -3,7 +3,7 @@
 import { file } from '@alphone/frontend-sdk'
 import { listDate } from '@alphone/frontend-sdk/dataviews'
 import type { View } from '@alphone/frontend-sdk/dataviews'
-import { badgeClasses, textClasses } from '@alphone/frontend-sdk/testing'
+import { badgeClasses, enclosingBadge, textClasses } from '@alphone/frontend-sdk/testing'
 import { render, screen, within } from '@testing-library/react'
 import type { ComponentType } from 'react'
 import { expect, test } from 'vitest'
@@ -34,7 +34,7 @@ function thread(fields: Record<string, unknown> = {}, mail: Record<string, unkno
  * @param item - The thread it renders.
  * @returns The element holding what the field drew.
  */
-function shown(id: string, item: InboxThread): HTMLElement {
+function renderField(id: string, item: InboxThread): HTMLElement {
 	const field = inboxFields().find((each) => each.id === id)
 	const Render = field?.render as ComponentType<{ item: InboxThread; field: unknown }>
 	return render(<Render item={item} field={field} />).container
@@ -84,26 +84,26 @@ test('names the line under the sender Email, the word a list of people uses for 
 })
 
 test('draws the initials of the newest sender', () => {
-	const drawn = shown('avatar', thread())
+	const fieldElement = renderField('avatar', thread())
 
-	expect(drawn.querySelector('.godmin-avatar')).toHaveTextContent('M')
+	expect(fieldElement.querySelector('.godmin-avatar')).toHaveTextContent('M')
 })
 
 test('draws no letter for a mail that names no sender', () => {
-	const drawn = shown('avatar', thread({}, { from: null }))
+	const fieldElement = renderField('avatar', thread({}, { from: null }))
 
-	expect(drawn.querySelector('.godmin-avatar')?.textContent).toBe('')
+	expect(fieldElement.querySelector('.godmin-avatar')?.textContent).toBe('')
 })
 
 test('names the newest sender with no badge when the mail came in', () => {
-	const drawn = shown('from', thread())
+	const fieldElement = renderField('from', thread())
 
-	expect(drawn).toHaveTextContent('Maria Perez')
-	expect(within(drawn).queryByText('Sent')).toBeNull()
+	expect(fieldElement).toHaveTextContent('Maria Perez')
+	expect(within(fieldElement).queryByText('Sent')).toBeNull()
 })
 
 test('marks a thread the workspace wrote last with a quiet Sent badge beside the sender', () => {
-	const drawn = shown(
+	const fieldElement = renderField(
 		'from',
 		thread({}, {
 			direction: 'outbound',
@@ -111,12 +111,12 @@ test('marks a thread the workspace wrote last with a quiet Sent badge beside the
 		}),
 	)
 
-	expect(drawn).toHaveTextContent('Info')
-	expect([...within(drawn).getByText('Sent').classList]).toEqual(badgeClasses('none'))
+	expect(fieldElement).toHaveTextContent('Info')
+	expect([...enclosingBadge(within(fieldElement).getByText('Sent')).classList]).toEqual(badgeClasses('none'))
 })
 
 test('shows the address of the newest sender in small body text and weak foreground, capped as the name is', () => {
-	const address = within(shown('address', thread())).getByText('maria.perez@example.com')
+	const address = within(renderField('address', thread())).getByText('maria.perez@example.com')
 
 	expect([...address.classList]).toEqual(expect.arrayContaining(textClasses('body-sm')))
 	expect(address).toHaveClass('alphone-plugin-email-inbox__weak', 'alphone-plugin-email-inbox__address')
@@ -129,60 +129,60 @@ test('shows no address under a sender whose name is the address, which the name 
 		email: 'maria.perez@example.com',
 	}
 
-	expect(shown('address', thread({}, { from: namedByAddress }))).toBeEmptyDOMElement()
+	expect(renderField('address', thread({}, { from: namedByAddress }))).toBeEmptyDOMElement()
 })
 
 test('shows no address under a sender who gave only the address, which the name line already shows', () => {
-	const drawn = shown(
+	const fieldElement = renderField(
 		'address',
 		thread({}, { from: { __typename: 'EmailAddress', name: '', email: 'maria.perez@example.com' } }),
 	)
 
-	expect(drawn).toBeEmptyDOMElement()
+	expect(fieldElement).toBeEmptyDOMElement()
 })
 
 test('shows no address when the newest mail names no sender', () => {
-	expect(shown('address', thread({}, { from: null }))).toBeEmptyDOMElement()
+	expect(renderField('address', thread({}, { from: null }))).toBeEmptyDOMElement()
 })
 
 test('shows the subject over a preview of the newest mail in small body text and the weak foreground', () => {
-	const drawn = shown('subject', thread())
+	const fieldElement = renderField('subject', thread())
 
-	expect(within(drawn).getByText('Site visit on Friday')).toBeInTheDocument()
-	const preview = within(drawn).getByText('Could you come by on Friday morning?')
+	expect(within(fieldElement).getByText('Site visit on Friday')).toBeInTheDocument()
+	const preview = within(fieldElement).getByText('Could you come by on Friday morning?')
 	expect([...preview.classList]).toEqual(expect.arrayContaining(textClasses('body-sm')))
 	expect(preview).toHaveClass('alphone-plugin-email-inbox__text', 'alphone-plugin-email-inbox__weak')
 })
 
 test('marks an encrypted mail with a quiet badge beside the subject and previews it with fixed words', () => {
-	const drawn = shown('subject', thread({}, { encrypted: true, snippet: '' }))
+	const fieldElement = renderField('subject', thread({}, { encrypted: true, snippet: '' }))
 
-	expect([...within(drawn).getByText('Encrypted').classList]).toEqual(badgeClasses('none'))
-	expect(within(drawn).getByText('Encrypted message')).toBeInTheDocument()
+	expect([...enclosingBadge(within(fieldElement).getByText('Encrypted')).classList]).toEqual(badgeClasses('none'))
+	expect(within(fieldElement).getByText('Encrypted message')).toBeInTheDocument()
 })
 
 test('marks a signed mail with a quiet badge beside the subject and keeps its preview', () => {
-	const drawn = shown('subject', thread({}, { signed: true }))
+	const fieldElement = renderField('subject', thread({}, { signed: true }))
 
-	expect([...within(drawn).getByText('Signed').classList]).toEqual(badgeClasses('none'))
-	expect(within(drawn).getByText('Could you come by on Friday morning?')).toBeInTheDocument()
+	expect([...enclosingBadge(within(fieldElement).getByText('Signed')).classList]).toEqual(badgeClasses('none'))
+	expect(within(fieldElement).getByText('Could you come by on Friday morning?')).toBeInTheDocument()
 })
 
 test('previews a mail read by its headers alone with fixed words', () => {
-	const drawn = shown('subject', thread({}, { bodyState: 'headers_only', snippet: '' }))
+	const fieldElement = renderField('subject', thread({}, { bodyState: 'headers_only', snippet: '' }))
 
-	expect(within(drawn).getByText('No text could be read')).toBeInTheDocument()
+	expect(within(fieldElement).getByText('No text could be read')).toBeInTheDocument()
 })
 
 test('draws the file glyph, named for a screen reader, beside the subject of a thread holding files', () => {
-	shown('subject', thread({ hasAttachments: true }))
+	renderField('subject', thread({ hasAttachments: true }))
 
 	const mark = screen.getByRole('img', { name: 'Has attachments' })
 	expect(drawingIn(mark)).toBe(drawingIn(render(file).container))
 })
 
 test('names the file glyph by its title alone, read once and shown on hover, in a box centred on the line', () => {
-	shown('subject', thread({ hasAttachments: true }))
+	renderField('subject', thread({ hasAttachments: true }))
 
 	const mark = screen.getByRole('img', { name: 'Has attachments' })
 	expect(mark).toHaveAttribute('title', 'Has attachments')
@@ -191,8 +191,11 @@ test('names the file glyph by its title alone, read once and shown on hover, in 
 })
 
 test('holds the badges and the file glyph beside a subject in one marks box, and none when there is no mark', () => {
-	const marked = shown('subject', thread({ hasAttachments: true }, { encrypted: true, signed: true, snippet: '' }))
-	const boxes = marked.querySelectorAll('.alphone-plugin-email-inbox__marks')
+	const fieldElement = renderField(
+		'subject',
+		thread({ hasAttachments: true }, { encrypted: true, signed: true, snippet: '' }),
+	)
+	const boxes = fieldElement.querySelectorAll('.alphone-plugin-email-inbox__marks')
 
 	expect(boxes).toHaveLength(1)
 	expect(boxes[0].parentElement).toHaveClass('alphone-plugin-email-inbox__line')
@@ -200,35 +203,35 @@ test('holds the badges and the file glyph beside a subject in one marks box, and
 	expect(box.getByText('Encrypted')).toBeInTheDocument()
 	expect(box.getByText('Signed')).toBeInTheDocument()
 	expect(box.getByRole('img', { name: 'Has attachments' })).toBeInTheDocument()
-	expect(shown('subject', thread()).querySelector('.alphone-plugin-email-inbox__marks')).toBeNull()
+	expect(renderField('subject', thread()).querySelector('.alphone-plugin-email-inbox__marks')).toBeNull()
 })
 
 test('draws no file glyph for a thread holding no file', () => {
-	shown('subject', thread())
+	renderField('subject', thread())
 
 	expect(screen.queryByRole('img', { name: 'Has attachments' })).toBeNull()
 })
 
 test('shows the subject line with its marks and no preview under the sender on a narrow screen', () => {
-	const drawn = shown('subjectLine', thread({ hasAttachments: true }, { signed: true }))
+	const fieldElement = renderField('subjectLine', thread({ hasAttachments: true }, { signed: true }))
 
-	expect(within(drawn).getByText('Site visit on Friday')).toBeInTheDocument()
-	expect(within(drawn).getByText('Signed')).toBeInTheDocument()
-	expect(within(drawn).getByRole('img', { name: 'Has attachments' })).toBeInTheDocument()
-	expect(within(drawn).queryByText('Could you come by on Friday morning?')).toBeNull()
+	expect(within(fieldElement).getByText('Site visit on Friday')).toBeInTheDocument()
+	expect(within(fieldElement).getByText('Signed')).toBeInTheDocument()
+	expect(within(fieldElement).getByRole('img', { name: 'Has attachments' })).toBeInTheDocument()
+	expect(within(fieldElement).queryByText('Could you come by on Friday morning?')).toBeNull()
 })
 
 test('puts the whole text of each line that can cut short in its title, on a wide and a narrow screen', () => {
 	const item = thread()
-	const cell = within(shown('subject', item))
+	const cell = within(renderField('subject', item))
 
-	expect(within(shown('from', item)).getByText('Maria Perez')).toHaveAttribute('title', 'Maria Perez')
-	const address = within(shown('address', item)).getByText('maria.perez@example.com')
+	expect(within(renderField('from', item)).getByText('Maria Perez')).toHaveAttribute('title', 'Maria Perez')
+	const address = within(renderField('address', item)).getByText('maria.perez@example.com')
 	expect(address).toHaveAttribute('title', 'maria.perez@example.com')
 	expect(cell.getByText('Site visit on Friday')).toHaveAttribute('title', 'Site visit on Friday')
 	const preview = cell.getByText('Could you come by on Friday morning?')
 	expect(preview).toHaveAttribute('title', 'Could you come by on Friday morning?')
-	expect(within(shown('subjectLine', item)).getByText('Site visit on Friday')).toHaveAttribute(
+	expect(within(renderField('subjectLine', item)).getByText('Site visit on Friday')).toHaveAttribute(
 		'title',
 		'Site visit on Friday',
 	)
@@ -237,17 +240,20 @@ test('puts the whole text of each line that can cut short in its title, on a wid
 test('puts the fixed words of a sender, a subject or a preview it cannot show in their titles too', () => {
 	const item = thread({ subject: '' }, { from: null, encrypted: true, snippet: '' })
 
-	expect(within(shown('from', item)).getByText('(no sender)')).toHaveAttribute('title', '(no sender)')
-	expect(within(shown('subject', item)).getByText('(no subject)')).toHaveAttribute('title', '(no subject)')
-	expect(within(shown('subject', item)).getByText('Encrypted message')).toHaveAttribute('title', 'Encrypted message')
+	expect(within(renderField('from', item)).getByText('(no sender)')).toHaveAttribute('title', '(no sender)')
+	expect(within(renderField('subject', item)).getByText('(no subject)')).toHaveAttribute('title', '(no subject)')
+	expect(within(renderField('subject', item)).getByText('Encrypted message')).toHaveAttribute(
+		'title',
+		'Encrypted message',
+	)
 })
 
 test('counts the messages of a thread in the format language', () => {
-	expect(shown('messages', thread({ messageCount: 12345 }))).toHaveTextContent('12.345')
+	expect(renderField('messages', thread({ messageCount: 12345 }))).toHaveTextContent('12.345')
 })
 
 test('dates a thread by its newest mail, as every list dates its rows', () => {
-	expect(shown('date', thread({ lastMessageAt: '2026-11-19T12:00:00Z' }))).toHaveTextContent(
+	expect(renderField('date', thread({ lastMessageAt: '2026-11-19T12:00:00Z' }))).toHaveTextContent(
 		listDate('2026-11-19T12:00:00Z'),
 	)
 })

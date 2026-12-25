@@ -370,10 +370,6 @@
 	color: var(--wpds-color-foreground-interactive-neutral-active);
 }
 
-.alphone-tasks__contact-icon {
-	flex: none;
-}
-
 .alphone-tasks__contact-name {
 	min-width: 0;
 	overflow: hidden;

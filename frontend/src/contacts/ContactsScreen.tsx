@@ -98,30 +98,33 @@ function pageVariables(view: View, rows: PageWindow): ContactPageQueryVariables 
  * Reads the contact page a view stands for, stepping by the size the graph served.
  * @param view - The view the list shows.
  * @param settings - The admin settings, absent until they arrive or when they could not be read.
- * @param sizing - Whether the list still waits for the admin settings.
+ * @param isWaitingForSettings - Whether the list still waits for the admin settings.
  * @returns The query result, the variables it was asked with, whether it loads, and the reload of the page on show.
  */
-function useContactPage(view: View, settings: AdminSettings | undefined, sizing: boolean) {
+function useContactPage(view: View, settings: AdminSettings | undefined, isWaitingForSettings: boolean) {
 	const graph = useGraph()
 	const paging = useServerPaging(pagedView(view, settings), settings?.contactPageCap)
 	const variables = pageVariables(view, paging.window)
 	const [result] = useGraphQuery({
 		query: contactPageQuery,
 		variables,
-		pause: sizing,
+		pause: isWaitingForSettings,
 		requestPolicy: 'cache-and-network',
 	})
 	paging.record(result.data?.contactPage, result.operation?.variables.limit ?? null)
-	const onShow = useRef(variables)
+	const latestPageVariables = useRef(variables)
 	useEffect(() => {
-		onShow.current = variables
+		latestPageVariables.current = variables
 	}, [variables])
 	const reload = useCallback(
-		() => graph.client.query(contactPageQuery, onShow.current, { requestPolicy: 'network-only' }).toPromise(),
+		() =>
+			graph.client
+				.query(contactPageQuery, latestPageVariables.current, { requestPolicy: 'network-only' })
+				.toPromise(),
 		[graph],
 	)
-	const loading = result.fetching || (result.data === undefined && result.error === undefined)
-	return { result, variables, loading, reload }
+	const isLoading = result.fetching || (result.data === undefined && result.error === undefined)
+	return { result, variables, isLoading, reload }
 }
 
 /**
@@ -138,8 +141,8 @@ function narrowedBy(variables: ContactPageQueryVariables): boolean {
  * @returns The contacts screen.
  */
 export function ContactsScreen() {
-	const { settings, failed } = useAdminSettings()
-	const list = useListView({
+	const { settings, failed: hasSettingsError } = useAdminSettings()
+	const listView = useListView({
 		fields: ['channels', 'created'],
 		titleField: 'name',
 		descriptionField: 'identity',
@@ -147,14 +150,14 @@ export function ContactsScreen() {
 		sort: { field: 'created', direction: 'desc' },
 		perPage: settings?.listPageSize,
 	})
-	const sizing = settings === undefined && !failed
-	const { result, variables, loading, reload } = useContactPage(list.view, settings, sizing)
-	const { run, refreshing, region } = useListRun('contacts', list.onChangeSelection)
+	const isWaitingForSettings = settings === undefined && !hasSettingsError
+	const { result, variables, isLoading, reload } = useContactPage(listView.view, settings, isWaitingForSettings)
+	const { run, refreshing: isRefreshing, region } = useListRun('contacts', listView.onChangeSelection)
 	const write = useDialogRun<ContactRow>(run, reload)
-	const [renaming, setRenaming] = useState<ContactRow>()
-	const actions = useContactActions(setRenaming)
+	const [contactToRename, setContactToRename] = useState<ContactRow>()
+	const actions = useContactActions(setContactToRename)
 	const navigate = useNavigate()
-	const onChangeSelection = openOnTap(list, (contactId) => {
+	const onChangeSelection = openOnTap(listView, (contactId) => {
 		void navigate({ to: '/contacts/$contactId', params: { contactId } })
 	})
 	const fields = useMemo(() => contactFields(), [])
@@ -181,23 +184,23 @@ export function ContactsScreen() {
 					data={page?.items ?? noContacts}
 					paginationInfo={paginationOf(page)}
 					fields={fields}
-					view={list.view}
-					onChangeView={list.onChangeView}
-					defaultLayouts={list.defaultLayouts}
-					selection={list.selection}
+					view={listView.view}
+					onChangeView={listView.onChangeView}
+					defaultLayouts={listView.defaultLayouts}
+					selection={listView.selection}
 					onChangeSelection={onChangeSelection}
 					renderItemLink={({ item, ...props }) => (
 						<Link to="/contacts/$contactId" params={{ contactId: item.id }} {...props} />
 					)}
 					actions={actions}
-					isLoading={loading || refreshing}
+					isLoading={isLoading || isRefreshing}
 					searchLabel={__('Search contacts…', 'alphone')}
 					config={settings === undefined ? undefined : { perPageSizes: settings.listPageSizes }}
 					empty={<ContactsEmpty narrowed={narrowedBy(variables)} />}
 				/>
 			)}
-			{renaming ? (
-				<RenameContactDialog contact={renaming} write={write} onClose={() => setRenaming(undefined)} />
+			{contactToRename ? (
+				<RenameContactDialog contact={contactToRename} write={write} onClose={() => setContactToRename(undefined)} />
 			) : null}
 		</PageScreen>
 	)

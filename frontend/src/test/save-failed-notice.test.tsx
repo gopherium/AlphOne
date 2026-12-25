@@ -55,12 +55,19 @@ function NoticePage({ failureMessage, storedName, onSend }: NoticePageProps) {
 	)
 }
 
+/**
+ * Returns the list that holds the notice.
+ * @returns The list element.
+ */
+function noticeList(): Element | null {
+	return screen.getByRole('status').closest('[data-wp-ui-notice-list]')
+}
+
 test('draws an empty list and no notice while no save failed', () => {
 	render(<NoticePage failureMessage={undefined} storedName="Maria Perez" onSend={() => {}} />)
 
-	const politeRegion = screen.getByRole('status')
-	expect(politeRegion.parentElement).toHaveStyle({ display: 'contents' })
-	expect(politeRegion).toBeEmptyDOMElement()
+	expect(noticeList()).toHaveStyle({ display: 'contents' })
+	expect(screen.getByRole('status')).toBeEmptyDOMElement()
 	expect(screen.getByRole('alert')).toBeEmptyDOMElement()
 	expect(screen.queryByText(failureTitle)).toBeNull()
 	expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
@@ -72,7 +79,7 @@ test('shows the title and the server words of a failed save', () => {
 	expect(screen.getByText(failureTitle)).toBeVisible()
 	expect(screen.getByText(lockedContactMessage)).toBeVisible()
 	expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible()
-	expect(screen.getByRole('status').parentElement).not.toHaveStyle({ display: 'contents' })
+	expect(noticeList()).not.toHaveStyle({ display: 'contents' })
 })
 
 test('shows the title alone when the server sent no words', () => {

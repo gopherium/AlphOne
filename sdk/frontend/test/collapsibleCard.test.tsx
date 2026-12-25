@@ -14,7 +14,7 @@ test('hands plugins a collapsible card that folds a message under a header namin
 	render(
 		<>
 			<CollapsibleCard.Root>
-				<CollapsibleCard.Header render={<h3 />}>
+				<CollapsibleCard.Header role="heading" aria-level={3}>
 					<Card.Title>Maria Perez</Card.Title>
 				</CollapsibleCard.Header>
 				<CollapsibleCard.Content>
@@ -22,7 +22,7 @@ test('hands plugins a collapsible card that folds a message under a header namin
 				</CollapsibleCard.Content>
 			</CollapsibleCard.Root>
 			<CollapsibleCard.Root defaultOpen>
-				<CollapsibleCard.Header render={<h3 />}>
+				<CollapsibleCard.Header role="heading" aria-level={3}>
 					<Card.Title>Ada Lovelace</Card.Title>
 				</CollapsibleCard.Header>
 				<CollapsibleCard.Content>
@@ -32,15 +32,15 @@ test('hands plugins a collapsible card that folds a message under a header namin
 		</>,
 	)
 
-	const folded = within(screen.getByRole('heading', { level: 3, name: 'Maria Perez' })).getByRole('button')
-	const open = within(screen.getByRole('heading', { level: 3, name: 'Ada Lovelace' })).getByRole('button')
-	expect(folded).toHaveAttribute('aria-expanded', 'false')
+	const closedCardButton = within(screen.getByRole('heading', { level: 3, name: 'Maria Perez' })).getByRole('button')
+	const openCardButton = within(screen.getByRole('heading', { level: 3, name: 'Ada Lovelace' })).getByRole('button')
+	expect(closedCardButton).toHaveAttribute('aria-expanded', 'false')
 	expect(screen.getByText('Can we meet on Monday?')).not.toBeVisible()
-	expect(open).toHaveAttribute('aria-expanded', 'true')
+	expect(openCardButton).toHaveAttribute('aria-expanded', 'true')
 	expect(screen.getByText('Monday works for me.')).toBeVisible()
 
-	fireEvent.click(folded)
+	fireEvent.click(closedCardButton)
 
-	expect(folded).toHaveAttribute('aria-expanded', 'true')
+	expect(closedCardButton).toHaveAttribute('aria-expanded', 'true')
 	expect(screen.getByText('Can we meet on Monday?')).toBeVisible()
 })

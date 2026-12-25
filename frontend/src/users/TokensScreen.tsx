@@ -80,26 +80,26 @@ export function TokensScreen() {
 		query: apiTokensQuery,
 		requestPolicy: 'cache-and-network',
 	})
-	const { settings, failed } = useAdminSettings()
-	const list = useListView({
+	const { settings, failed: hasSettingsError } = useAdminSettings()
+	const listView = useListView({
 		fields: ['created', 'lastUsed', 'expires'],
 		titleField: 'name',
 		descriptionField: 'scopes',
 		sort: { field: 'created', direction: 'desc' },
 		perPage: settings?.listPageSize,
 	})
-	const { run, refreshing, region } = useListRun('tokens', list.onChangeSelection)
+	const { run, refreshing: isRefreshing, region } = useListRun('tokens', listView.onChangeSelection)
 	const reload = useCallback(
 		() => graph.client.query(apiTokensQuery, {}, { requestPolicy: 'network-only' }).toPromise(),
 		[graph],
 	)
-	const bulk = useBulkRun<ApiToken>(run, reload)
-	const [revoking, setRevoking] = useState<ApiToken[]>()
-	const actions = useTokenActions(setRevoking)
+	const writeEachToken = useBulkRun<ApiToken>(run, reload)
+	const [tokensToRevoke, setTokensToRevoke] = useState<ApiToken[]>()
+	const actions = useTokenActions(setTokensToRevoke)
 	const tokens = result.data?.apiTokens ?? noTokens
 	const fields = useMemo(() => tokenFields(tokens), [tokens])
-	const shown = filterSortAndPaginate(tokens, list.view, fields)
-	const sizing = list.view.perPage === undefined && !failed
+	const page = filterSortAndPaginate(tokens, listView.view, fields)
+	const isWaitingForPageSize = listView.view.perPage === undefined && !hasSettingsError
 
 	return (
 		<PageScreen
@@ -120,22 +120,24 @@ export function TokensScreen() {
 				<ErrorNotice>{__('Tokens could not be loaded.', 'alphone')}</ErrorNotice>
 			) : (
 				<DataViews<ApiToken>
-					data={shown.data}
-					paginationInfo={shown.paginationInfo}
+					data={page.data}
+					paginationInfo={page.paginationInfo}
 					fields={fields}
-					view={list.view}
-					onChangeView={list.onChangeView}
-					defaultLayouts={list.defaultLayouts}
-					selection={list.selection}
-					onChangeSelection={list.onChangeSelection}
+					view={listView.view}
+					onChangeView={listView.onChangeView}
+					defaultLayouts={listView.defaultLayouts}
+					selection={listView.selection}
+					onChangeSelection={listView.onChangeSelection}
 					actions={actions}
-					isLoading={result.data === undefined || sizing || refreshing}
+					isLoading={result.data === undefined || isWaitingForPageSize || isRefreshing}
 					searchLabel={__('Search tokens…', 'alphone')}
 					config={settings === undefined ? undefined : { perPageSizes: settings.listPageSizes }}
 					empty={<TokensEmpty narrowed={tokens.length > 0} />}
 				/>
 			)}
-			{revoking ? <RevokeDialog tokens={revoking} bulk={bulk} onClose={() => setRevoking(undefined)} /> : null}
+			{tokensToRevoke ? (
+				<RevokeDialog tokens={tokensToRevoke} bulk={writeEachToken} onClose={() => setTokensToRevoke(undefined)} />
+			) : null}
 		</PageScreen>
 	)
 }

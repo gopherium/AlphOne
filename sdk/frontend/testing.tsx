@@ -171,6 +171,15 @@ export function badgeClasses(intent: ComponentProps<typeof Badge>['intent']): st
 }
 
 /**
+ * Returns the badge that encloses the given label.
+ * @param label - The element holding the badge's words.
+ * @returns The badge element.
+ */
+export function enclosingBadge(label: HTMLElement): HTMLElement {
+	return label.parentElement as HTMLElement
+}
+
+/**
  * Returns the classes a Button renders at the given variant, size and tone.
  * @param variant - The button variant to sample.
  * @param size - The button size, the default one when absent.
