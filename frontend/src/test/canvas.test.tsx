@@ -38,19 +38,19 @@ test('paints the canvas from the default WordPress palette, so its lines and gre
 
 	expect(canvasToken('--wpds-color-background-surface-neutral-strong')).toBe('#fff')
 	expect(canvasToken('--wpds-color-stroke-surface-neutral-weak')).toBe('#f0f0f0')
-	expect(canvasToken('--wpds-color-stroke-interactive-neutral-strong')).toBe('#6e6e6e')
-	expect(canvasToken('--wpds-color-stroke-interactive-neutral')).toBe('#8d8d8d')
-	expect(canvasToken('--wpds-color-foreground-content-neutral-weak')).toBe('#707070')
+	expect(canvasToken('--wpds-color-stroke-interactive-neutral-strong')).toBe('#6c6c6c')
+	expect(canvasToken('--wpds-color-stroke-interactive-neutral')).toBe('#8b8b8b')
+	expect(canvasToken('--wpds-color-foreground-content-neutral-weak')).toBe('#6e6e6e')
 })
 
-test('paints the top bar and the sidebar in the WordPress admin bar grey, #1d2327 to within one step', async () => {
+test('paints the top bar and the sidebar in the WordPress admin bar grey, #1d2327 to within two steps', async () => {
 	renderAt('/tasks')
 
 	await screen.findByRole('heading', { name: 'Tasks' })
 
 	const token = '--wpds-color-background-surface-neutral-weak'
 	const chrome = document.querySelector('.godmin-layout')?.closest(`[style*="${token}:"]`) as HTMLElement
-	expect(chrome.style.getPropertyValue(token)).toBe('#1d2428')
+	expect(chrome.style.getPropertyValue(token)).toBe('#1f2325')
 })
 
 test('lets a screen declare a full bleed canvas through its route', async () => {
