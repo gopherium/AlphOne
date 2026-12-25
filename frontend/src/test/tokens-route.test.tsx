@@ -228,7 +228,7 @@ async function revokeFromRow() {
  */
 async function select(...names: string[]) {
 	for (const name of names) {
-		await userEvent.click((await rowOf(name)).getByRole('checkbox', { name }))
+		await userEvent.click((await rowOf(name)).getByRole('checkbox', { name: `Select ${name}` }))
 	}
 }
 
@@ -858,7 +858,7 @@ test('keeps the focus on the list region through a keyboard revoke, then on the 
 	await expectConfirmGone()
 	expect(screen.getByRole('region', { name: 'API tokens' })).toHaveFocus()
 	reload.release()
-	await waitFor(() => expect(screen.getByRole('checkbox', { name: 'n8n production' })).toHaveFocus())
+	await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Select n8n production' })).toHaveFocus())
 	expect(await shownNames()).toEqual(['Zapier sync', 'n8n production'])
 })
 

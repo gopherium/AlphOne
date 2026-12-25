@@ -360,7 +360,7 @@ test('says in WordPress words that the reader may no longer edit users when its 
  */
 async function select(...names: string[]) {
 	for (const name of names) {
-		await userEvent.click((await rowOf(name)).getByRole('checkbox', { name }))
+		await userEvent.click((await rowOf(name)).getByRole('checkbox', { name: `Select ${name}` }))
 	}
 }
 
