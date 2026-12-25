@@ -59,7 +59,7 @@ function useUpload(run: ListRun) {
 	const toaster = useToaster()
 	const navigate = useNavigate()
 	const [upload, startUpload] = useGraphMutation(importUploadMutation)
-	const start = async (file: File) => {
+	const uploadFile = async (file: File) => {
 		const result = await startUpload({ file })
 		if (!result.data) {
 			toaster.show(writeFailure(__('Could not import the file.', 'alphone-importer'), result.error))
@@ -71,10 +71,10 @@ function useUpload(run: ListRun) {
 			label: __('Open', 'alphone-importer'),
 			onAct: () => void navigate({ to: '/import/$importId', params: { importId } }),
 		})
-		const ended = run.onRefresh()
-		await graph.client.query(importsQuery, {}, { requestPolicy: 'network-only' }).toPromise().then(ended, ended)
+		const endRefresh = run.onRefresh()
+		await graph.client.query(importsQuery, {}, { requestPolicy: 'network-only' }).toPromise().then(endRefresh, endRefresh)
 	}
-	return { upload, start }
+	return { upload, uploadFile }
 }
 
 /**
@@ -82,25 +82,25 @@ function useUpload(run: ListRun) {
  * @returns The imports screen.
  */
 export function ImportsScreen() {
-	const [imports] = useGraphQuery({ query: importsQuery, requestPolicy: 'cache-and-network' })
+	const [result] = useGraphQuery({ query: importsQuery, requestPolicy: 'cache-and-network' })
 	const navigate = useNavigate()
-	const { settings, failed } = useAdminSettings()
-	const list = useListView({
+	const { settings, failed: hasSettingsError } = useAdminSettings()
+	const listView = useListView({
 		fields: ['state', 'rowCount', 'importedCount', 'skippedCount', 'failedCount', 'started'],
 		phoneFields: ['state', 'started'],
 		titleField: 'filename',
 		sort: { field: 'started', direction: 'desc' },
 		perPage: settings?.listPageSize,
 	})
-	const { run, refreshing, region } = useListRun('imports', list.onChangeSelection)
-	const { upload, start } = useUpload(run)
-	const onChangeSelection = openOnTap(list, (importId) => {
+	const { run, refreshing: isRefreshing, region } = useListRun('imports', listView.onChangeSelection)
+	const { upload, uploadFile } = useUpload(run)
+	const onChangeSelection = openOnTap(listView, (importId) => {
 		void navigate({ to: '/import/$importId', params: { importId } })
 	})
-	const stored = imports.data?.imports ?? noImports
+	const imports = result.data?.imports ?? noImports
 	const fields = useMemo(() => importFields(), [])
-	const shown = filterSortAndPaginate(stored, list.view, fields)
-	const sizing = list.view.perPage === undefined && !failed
+	const page = filterSortAndPaginate(imports, listView.view, fields)
+	const isWaitingForPageSize = listView.view.perPage === undefined && !hasSettingsError
 
 	return (
 		<PageScreen
@@ -113,7 +113,7 @@ export function ImportsScreen() {
 					icon={uploadIcon}
 					busy={upload.fetching}
 					inputLabel={__('Contacts file', 'alphone-importer')}
-					onChoose={([file]) => void start(file)}
+					onChoose={([file]) => void uploadFile(file)}
 				>
 					{__('Upload', 'alphone-importer')}
 				</FileButton>
@@ -122,25 +122,25 @@ export function ImportsScreen() {
 			listLabel={__('Imports', 'alphone-importer')}
 			listRef={region}
 		>
-			{imports.error ? (
+			{result.error ? (
 				<ErrorNotice>{__('Imports could not be loaded.', 'alphone-importer')}</ErrorNotice>
 			) : (
 				<DataViews<ImportSummary>
-					data={shown.data}
-					paginationInfo={shown.paginationInfo}
+					data={page.data}
+					paginationInfo={page.paginationInfo}
 					fields={fields}
-					view={list.view}
-					onChangeView={list.onChangeView}
-					defaultLayouts={list.defaultLayouts}
-					selection={list.selection}
+					view={listView.view}
+					onChangeView={listView.onChangeView}
+					defaultLayouts={listView.defaultLayouts}
+					selection={listView.selection}
 					onChangeSelection={onChangeSelection}
 					renderItemLink={({ item, ...props }) => (
 						<Link to="/import/$importId" params={{ importId: item.id }} {...props} />
 					)}
-					isLoading={imports.data === undefined || sizing || refreshing}
+					isLoading={result.data === undefined || isWaitingForPageSize || isRefreshing}
 					searchLabel={__('Search imports…', 'alphone-importer')}
 					config={settings === undefined ? undefined : { perPageSizes: settings.listPageSizes }}
-					empty={<ImportsEmpty narrowed={stored.length > 0} />}
+					empty={<ImportsEmpty narrowed={imports.length > 0} />}
 				/>
 			)}
 		</PageScreen>
