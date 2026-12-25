@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { assertElementPatched } from '@gopherium/godmin/testing'
+import { assertElementPatched, setViewport } from '@gopherium/godmin/testing'
 import { expect, test } from 'vitest'
 
 test('@wordpress/element works on React 19', async () => {
 	await expect(assertElementPatched()).resolves.toBeUndefined()
 })
 
-test('components can ask whether a media query matches', () => {
-	expect(typeof window.matchMedia).toBe('function')
-	expect(window.matchMedia('(min-width: 600px)').media).toBe('(min-width: 600px)')
+test('a media query answers by the width a test sets', () => {
+	setViewport({ width: 599 })
+	expect(window.matchMedia('(min-width: 600px)').matches).toBe(false)
+
+	setViewport({ width: 600 })
+	expect(window.matchMedia('(min-width: 600px)').matches).toBe(true)
 })
