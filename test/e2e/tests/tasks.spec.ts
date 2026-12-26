@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { expect, test } from '@playwright/test'
-import type { APIRequestContext, Page } from '@playwright/test'
+import type { APIRequestContext, Locator, Page } from '@playwright/test'
 
 import { createTask, graph } from '../graph'
 
-const doneGroup = /^Done \(\d+\)$/
+/** doneToggleName matches the name of the button that opens the Done group. */
+const doneToggleName = /^Done \(\d+\)$/
 
 /** levelDay is the day the row geometry checks list their tasks on, kept clear of the days other tests fill. */
 const levelDay = '2125-03-10'
@@ -40,8 +41,8 @@ const enterSaveDay = '2125-11-17'
 /** enterCreateDay is the day the check creating with Enter adds a task on, kept clear of the days other tests fill. */
 const enterCreateDay = '2125-12-15'
 
-/** doneAlignDay is the day the Done toggle alignment check places its task on. */
-const doneAlignDay = '2125-11-17'
+/** doneToggleDay is the day the Done toggle checks list their tasks on, kept clear of the days other tests fill. */
+const doneToggleDay = '2126-01-19'
 
 /** ListedRow is a task row as the time checks read it, its title beside the text of its time column. */
 type ListedRow = { title: string | null; time: string }
@@ -211,6 +212,34 @@ async function seedLinkedPair(request: APIRequestContext, title: string): Promis
 }
 
 /**
+ * Creates an open task and a done task on the Done toggle day.
+ * @param request - The request context carrying the credential.
+ */
+async function createOpenAndDoneTask(request: APIRequestContext) {
+	const stamp = Date.now()
+	await createTask(request, { title: `Call the supplier ${stamp}`, dueOn: doneToggleDay })
+	const doneTask = await createTask(request, { title: `Approve the pricing ${stamp}`, dueOn: doneToggleDay })
+	await graph(
+		request,
+		'mutation($id: UUID!, $input: UpdateTaskInput!) { updateTask(id: $id, input: $input) { id } }',
+		{ id: doneTask.id, input: { status: 'done' } },
+	)
+}
+
+/**
+ * Measures where the text of a button starts.
+ * @param button - The button whose first child is its text.
+ * @returns The left edge of the text.
+ */
+async function buttonTextLeft(button: Locator): Promise<number> {
+	return button.evaluate((element) => {
+		const textRange = document.createRange()
+		textRange.selectNode(element.childNodes[0])
+		return textRange.getBoundingClientRect().left
+	})
+}
+
+/**
  * Measures a task row inside its borders, its title top from that inner top, and the lines its title wraps to.
  * @param page - The page showing the row.
  * @param title - The title of the task.
@@ -321,7 +350,7 @@ test('adds, completes, and reopens a task', async ({ page }) => {
 	await page.getByRole('listitem', { name: title }).getByRole('checkbox', { name: 'Complete' }).click()
 
 	await expect(openTasks.getByRole('link', { name: title })).toBeHidden()
-	await page.getByRole('button', { name: doneGroup }).click()
+	await page.getByRole('button', { name: doneToggleName }).click()
 	const doneTasks = page.getByRole('list', { name: 'Done tasks' })
 	await expect(doneTasks.getByRole('link', { name: title })).toBeVisible()
 
@@ -487,41 +516,23 @@ test('lines the titles up behind one time column on timed and untimed rows, on a
 	}
 })
 
-test('lines the Done toggle text up with the open tasks list on desktop and phone', async ({ page, request }) => {
-	const title = `Approve the pricing ${Date.now()}`
-	const task = await createTask(request, { title, dueOn: doneAlignDay })
-	await graph(
-		request,
-		'mutation($id: UUID!, $input: UpdateTaskInput!) { updateTask(id: $id, input: $input) { id } }',
-		{ id: task.id, input: { status: 'done' } },
-	)
-	// The open list only renders when the day has an open task, so keep one open next to the done one.
-	await createTask(request, { title: `Call the supplier ${Date.now()}`, dueOn: doneAlignDay })
+test('lines the Done toggle text up with the open tasks list, on a desktop and on a phone', async ({
+	page,
+	request,
+}) => {
+	await createOpenAndDoneTask(request)
 
 	for (const size of [
 		{ width: 1280, height: 800 },
 		{ width: 390, height: 844 },
 	]) {
 		await page.setViewportSize(size)
-		await page.goto(`/tasks?date=${doneAlignDay}`)
-
-		const toggle = page.getByRole('button', { name: doneGroup })
-		const openTasks = page.getByRole('list', { name: 'Open tasks', exact: true })
-		await expect(toggle).toBeVisible()
-		await expect(openTasks).toBeVisible()
-		const positions = await toggle.evaluate((button) => {
-			const label = [...button.childNodes].find(
-				(node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
-			)
-			if (!label) {
-				throw new Error('Done toggle label is missing')
-			}
-			const range = document.createRange()
-			range.selectNodeContents(label)
-			return { labelLeft: range.getBoundingClientRect().left }
-		})
-		const listLeft = await openTasks.evaluate((list) => list.getBoundingClientRect().left)
-		expect(positions.labelLeft, `Done label starts at the list edge at ${size.width}px`).toBeCloseTo(listLeft, 0)
+		await page.goto(`/tasks?date=${doneToggleDay}`)
+		const doneTextLeft = await buttonTextLeft(page.getByRole('button', { name: doneToggleName }))
+		const openTasksLeft = await page
+			.getByRole('list', { name: 'Open tasks', exact: true })
+			.evaluate((list) => list.getBoundingClientRect().left)
+		expect(doneTextLeft, `the Done text at ${size.width} pixels`).toBeCloseTo(openTasksLeft, 0)
 	}
 })
 
@@ -757,7 +768,7 @@ test('strikes through a done title but not its contact name, on a phone', async 
 
 	await page.setViewportSize({ width: 390, height: 844 })
 	await page.goto(`/tasks?date=${levelDay}`)
-	await page.getByRole('button', { name: doneGroup }).click()
+	await page.getByRole('button', { name: doneToggleName }).click()
 
 	const row = page.getByRole('list', { name: 'Done tasks' }).getByRole('listitem', { name: title, exact: true })
 	await expect(row.getByRole('link', { name: title, exact: true })).toHaveCSS('text-decoration-line', 'line-through')
