@@ -65,6 +65,9 @@ msgstr ""
 msgid "Add Contact"
 msgstr ""
 
+msgid "Add Task"
+msgstr ""
+
 msgid "Add Token"
 msgstr ""
 
@@ -315,15 +318,6 @@ msgid "Never expires"
 msgstr ""
 
 msgid "Never used"
-msgstr ""
-
-msgid "New contact"
-msgstr ""
-
-msgid "New task"
-msgstr ""
-
-msgid "New token"
 msgstr ""
 
 msgid "Next day"
