@@ -1152,7 +1152,7 @@ channels: [
 ### Token areas
 
 An API token is granted areas, such as `tasks:read`. Your plugin offers
-its own area on the New token screen with `tokenAreas`. The value is the
+its own area on the Add Token screen with `tokenAreas`. The value is the
 `area` your schema's `@scope` names, and the label is how it reads in a
 sentence, so write it as a getter too:
 

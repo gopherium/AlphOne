@@ -51,7 +51,7 @@ async function signInInSpanish(browser: Browser): Promise<SignedInState> {
 }
 
 /**
- * Opens the New token form as the Spanish reader in a window of one size.
+ * Opens the Add Token form as the Spanish reader in a window of one size.
  * @param browser - The browser the form opens in.
  * @param viewport - The size of the window.
  * @returns The page showing the form.
@@ -60,7 +60,7 @@ async function openForm(browser: Browser, viewport: { width: number; height: num
 	const spanishReaderContext = await browser.newContext({ baseURL, storageState: spanishReaderState, viewport })
 	const spanishReaderPage = await spanishReaderContext.newPage()
 	await spanishReaderPage.goto('/users/tokens/new')
-	await expect(spanishReaderPage.getByRole('heading', { level: 2, name: 'Token nuevo' })).toBeVisible()
+	await expect(spanishReaderPage.getByRole('heading', { level: 2, name: 'Añadir token' })).toBeVisible()
 	await expect(spanishReaderPage.getByRole('checkbox', { name: 'Escribir correo electrónico' })).toBeVisible()
 	return spanishReaderPage
 }

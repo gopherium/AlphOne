@@ -110,8 +110,8 @@ test('serves the tasks screen at /tasks', async () => {
 test('draws every header control compact, as a WordPress page header does', async () => {
 	renderAt(`/tasks?date=${tomorrow}`)
 
-	const newTaskLink = await screen.findByRole('link', { name: 'New task' })
-	expect([...newTaskLink.classList]).toEqual(buttonLinkClasses('solid', 'compact'))
+	const addTaskLink = await screen.findByRole('link', { name: 'Add Task' })
+	expect([...addTaskLink.classList]).toEqual(buttonLinkClasses('solid', 'compact'))
 	for (const name of ['Previous day', 'Today', 'Next day']) {
 		expect([...screen.getByRole('link', { name }).classList]).toEqual(expect.arrayContaining(compactClasses()))
 	}
@@ -399,7 +399,7 @@ test('starts the quick add on the day shown at normal priority', async () => {
 	expect(screen.getByLabelText('Priority')).toHaveTextContent('Normal')
 })
 
-test('names the quick add fields as the New task screen does', async () => {
+test('names the quick add fields as the Add Task screen does', async () => {
 	renderAt('/tasks')
 	await screen.findByText('Call the supplier')
 
@@ -490,8 +490,8 @@ test('confirms an add that lands after the screen was left', async () => {
 
 	await userEvent.type(screen.getByRole('textbox', { name: 'Task title' }), 'Order more boxes')
 	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
-	await userEvent.click(screen.getByRole('link', { name: 'New task' }))
-	await screen.findByRole('heading', { level: 2, name: 'New task' })
+	await userEvent.click(screen.getByRole('link', { name: 'Add Task' }))
+	await screen.findByRole('heading', { level: 2, name: 'Add Task' })
 	addAnswerGate.release()
 
 	expect(await screen.findByText('Task added.')).toBeInTheDocument()

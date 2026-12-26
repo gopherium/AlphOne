@@ -62,7 +62,7 @@ number, then rename the contact to the person's real name.
 ## Adding a task
 
 **Add task** shows at the end of a contact's row when you point at it, and
-the same actions menu offers it too. It opens the New task form with
+the same actions menu offers it too. It opens the Add Task form with
 the contact already linked, so the task shows on the contact's page once
 you create it.
 

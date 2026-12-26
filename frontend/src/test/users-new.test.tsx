@@ -73,13 +73,13 @@ function pauseInviteAnswer(invitation: { delivered: boolean; activationLink: str
 }
 
 /**
- * Moves the app to New contact and waits for its title.
+ * Moves the app to Add Contact and waits for its title.
  * @param router - The router the app renders.
- * @param newContactTitle - The New contact title in the language the app reads.
+ * @param addContactTitle - The Add Contact title in the language the app reads.
  */
-async function navigateToNewContact(router: AppRouter, newContactTitle: string) {
+async function navigateToAddContact(router: AppRouter, addContactTitle: string) {
 	await router.navigate({ to: '/contacts/new' })
-	expect(await screen.findByRole('heading', { level: 2, name: newContactTitle })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 2, name: addContactTitle })).toBeInTheDocument()
 }
 
 /** Answers the users query with no account, for the list Add User goes back to. */
@@ -350,7 +350,7 @@ test('keeps the reader where they went once Add User closed, and says the invita
 	await fillAccount()
 	await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
 
-	await navigateToNewContact(router, 'New contact')
+	await navigateToAddContact(router, 'Add Contact')
 	releaseInviteAnswer()
 
 	expect(await screen.findByText('Invitation sent.', { selector: '.godmin-toast' })).toBeInTheDocument()
@@ -363,7 +363,7 @@ test('points to Resend invitation when an undelivered invitation comes back afte
 	await fillAccount()
 	await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
 
-	await navigateToNewContact(router, 'New contact')
+	await navigateToAddContact(router, 'Add Contact')
 	releaseInviteAnswer()
 
 	expect(await screen.findByText(undeliveredToastAfterUnmount, { selector: '.godmin-toast' })).toBeInTheDocument()
@@ -379,7 +379,7 @@ test('reads in Spanish the toast of an undelivered invitation that comes back af
 	await userEvent.type(screen.getByLabelText(/^Nombre/), 'Maria Perez')
 	await userEvent.click(screen.getByRole('button', { name: 'Enviar invitación' }))
 
-	await navigateToNewContact(router, 'Contacto nuevo')
+	await navigateToAddContact(router, 'Añadir contacto')
 	releaseInviteAnswer()
 
 	expect(

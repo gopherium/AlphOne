@@ -48,6 +48,10 @@ msgid "Add Contact"
 msgstr "Añadir contacto"
 
 #, fuzzy
+msgid "Add Task"
+msgstr "Añadir tarea"
+
+#, fuzzy
 msgid "Add Token"
 msgstr "Añadir token"
 
@@ -251,18 +255,6 @@ msgstr "No caduca nunca"
 #, fuzzy
 msgid "Never used"
 msgstr "Sin usar"
-
-#, fuzzy
-msgid "New contact"
-msgstr "Contacto nuevo"
-
-#, fuzzy
-msgid "New task"
-msgstr "Tarea nueva"
-
-#, fuzzy
-msgid "New token"
-msgstr "Token nuevo"
 
 #, fuzzy
 msgid "Next day"
