@@ -248,6 +248,12 @@ server, because a watcher on `:latest` applies it on its own.
   after the edit replaces the database container and keeps the data,
   even one that names only `alphone`. AlphOne cannot reach the database
   for the few seconds that takes, so make the edit at a quiet time.
+- The same Compose file now gives PostgreSQL 256 MB of shared memory.
+  With Docker's default of 64 MB, larger queries can fail with
+  `could not resize shared memory segment`. In your own `compose.yaml`,
+  add `shm_size: ${POSTGRES_SHM_SIZE:-256mb}` to the `postgres` service.
+  Make this edit together with the health check one above, so the
+  database container is replaced only once.
 
 ## Rolling back
 
