@@ -107,10 +107,8 @@ test.describe('on a phone', () => {
 		await deliverInboundText(request, `1888${stamp}`, contactName, 'hello')
 
 		await page.goto('/whatsapp')
-		// The conversation list is this section's sidebar, so on a phone it is
-		// reached through the drawer.
-		await page.getByRole('button', { name: 'Open navigation panel' }).click()
-		await page.getByRole('dialog').getByText(contactName).click()
+		// On a phone the conversation list is shown on the page itself.
+		await page.getByRole('link').filter({ hasText: contactName }).click()
 		await expect(page.getByRole('log', { name: 'Messages' })).toBeVisible()
 
 		const geometry = await page.evaluate(() => {
