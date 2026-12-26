@@ -85,11 +85,12 @@ func (n Name) Declared() bool {
 	return declared
 }
 
-// DeclaredBy reports whether plugin declared the name, rejecting an empty plugin ID.
-func (n Name) DeclaredBy(plugin string) bool {
+// DeclaredBy reports whether the plugin with pluginID declared the name.
+func (n Name) DeclaredBy(pluginID string) bool {
 	catalog.RLock()
 	defer catalog.RUnlock()
-	return plugin != "" && catalog.owners[n] == plugin
+	owner, declared := catalog.owners[n]
+	return declared && owner == pluginID
 }
 
 // Declare records that owner publishes the named events, refusing the whole declaration on one bad name.

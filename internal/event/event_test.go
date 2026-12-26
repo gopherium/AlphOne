@@ -98,20 +98,34 @@ func TestDeclaredHoldsOnlyForANamePluginsDeclared(t *testing.T) {
 	if event.Name("echo.never.declared").Declared() {
 		t.Error("a name nobody declared reported declared")
 	}
-	if !event.Name("echo.thing.happened").DeclaredBy("echo") {
-		t.Error("a declared name rejected the plugin that declared it")
+}
+
+func TestDeclaredByIsTrueOnlyForThePluginThatDeclaredTheName(t *testing.T) {
+	t.Parallel()
+
+	if err := event.Declare("hotel", "hotel.thing.happened"); err != nil {
+		t.Fatalf("Declare() error = %v, want nil", err)
 	}
-	if event.Name("echo.thing.happened").DeclaredBy("other") {
-		t.Error("a declared name accepted a different plugin as its owner")
-	}
-	if event.Name("echo.never.declared").DeclaredBy("echo") {
-		t.Error("a name nobody declared reported declared by a plugin")
-	}
-	if event.Name("echo.never.declared").DeclaredBy("") {
-		t.Error("a name nobody declared reported declared by an empty owner")
-	}
-	if event.TaskCreated.DeclaredBy("echo") {
-		t.Error("a core name reported declared by a plugin")
+
+	for caller, tc := range map[string]struct {
+		name     event.Name
+		pluginID string
+		want     bool
+	}{
+		"the plugin that declared it":         {"hotel.thing.happened", "hotel", true},
+		"another plugin":                      {"hotel.thing.happened", "india", false},
+		"no plugin":                           {"hotel.thing.happened", "", false},
+		"a plugin, for a name nobody has":     {"hotel.never.declared", "hotel", false},
+		"no plugin, for a name nobody has":    {"hotel.never.declared", "", false},
+		"a plugin, for a name core publishes": {event.TaskCreated, "hotel", false},
+	} {
+		t.Run(caller, func(t *testing.T) {
+			t.Parallel()
+
+			if got := tc.name.DeclaredBy(tc.pluginID); got != tc.want {
+				t.Errorf("Name(%q).DeclaredBy(%q) = %t, want %t", tc.name, tc.pluginID, got, tc.want)
+			}
+		})
 	}
 }
 

@@ -27,18 +27,18 @@ func (n nudgingPublisher) Publish(ctx context.Context, frame event.Frame, data m
 	n.hub.Broadcast(frame)
 }
 
-// pluginPublisher maps a plugin's untyped event name onto the core publisher.
+// pluginPublisher publishes the events one plugin declared through the core publisher.
 type pluginPublisher struct {
 	publisher nudgingPublisher
 	logger    *slog.Logger
-	plugin    string
+	pluginID  string
 }
 
-// Publish announces an event a plugin declared in the caller's tenant, dropping a core or undeclared name.
+// Publish announces an event the plugin itself declared in the caller's tenant, dropping any other name.
 func (p pluginPublisher) Publish(ctx context.Context, name string, data map[string]any) {
-	if !event.Name(name).DeclaredBy(p.plugin) {
+	if !event.Name(name).DeclaredBy(p.pluginID) {
 		p.logger.ErrorContext(ctx, "a plugin published an event it never declared",
-			"plugin", p.plugin, "event", name)
+			"plugin", p.pluginID, "event", name)
 		return
 	}
 	p.publisher.Publish(ctx, event.Frame{

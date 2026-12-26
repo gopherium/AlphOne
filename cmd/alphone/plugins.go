@@ -16,9 +16,34 @@ import (
 	"github.com/gopherium/framework/pluginkit"
 
 	"github.com/gopherium/alphone/internal/contact"
+	"github.com/gopherium/alphone/internal/graphroot"
 	"github.com/gopherium/alphone/internal/postgres"
 	"github.com/gopherium/alphone/sdk"
 )
+
+// registerPlugins registers every compiled plugin, returning those that registered and an error naming each failure.
+func registerPlugins(deps sdk.Deps) ([]sdk.Plugin, error) {
+	return registerWithOwnPublishers(pluginRegistrations, deps)
+}
+
+// registerWithOwnPublishers registers each plugin with a copy of deps whose publisher sends only that plugin's events.
+func registerWithOwnPublishers(
+	registrations []pluginkit.Registration[sdk.Deps, sdk.Plugin], deps sdk.Deps,
+) ([]sdk.Plugin, error) {
+	return graphroot.Register(registrations, depsByPluginID(deps))
+}
+
+// depsByPluginID returns a function giving each plugin id a copy of deps that publishes events as that plugin.
+func depsByPluginID(deps sdk.Deps) func(id string) sdk.Deps {
+	return func(id string) sdk.Deps {
+		pluginDeps := deps
+		if publisher, ok := deps.Events.(pluginPublisher); ok {
+			publisher.pluginID = id
+			pluginDeps.Events = publisher
+		}
+		return pluginDeps
+	}
+}
 
 // loadPlugins returns the registration the command line runs the compiled plugins through, starting none.
 func loadPlugins(
