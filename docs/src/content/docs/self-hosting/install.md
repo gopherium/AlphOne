@@ -86,10 +86,10 @@ volumes:
 seconds while AlphOne lets running requests and plugins finish, and
 Docker kills a container after 10 by default.
 
-`shm_size` raises `/dev/shm` above Docker's 64 MB default, which larger
-PostgreSQL queries can exhaust when allocating dynamic shared memory. On
-existing installs, add the line and run `docker compose up -d postgres`
-to recreate the container while keeping the `pgdata` volume intact.
+`shm_size` gives PostgreSQL 256 MB of shared memory. With Docker's
+default of 64 MB, larger queries can fail with
+`could not resize shared memory segment`. To give it more, set
+`POSTGRES_SHM_SIZE` in `.env`, for example to `512mb`.
 
 Set the external network `name:` to the Docker network your proxy lives
 on. Find it with:
