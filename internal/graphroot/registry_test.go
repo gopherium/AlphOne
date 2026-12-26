@@ -101,7 +101,7 @@ func TestRegisterNamesEachPluginItCannotRegisterAndKeepsTheRest(t *testing.T) {
 	t.Parallel()
 
 	errSettings := errors.New("settings unreadable")
-	for failure, tc := range map[string]struct {
+	for caseName, testCase := range map[string]struct {
 		register func(sdk.Deps) (sdk.Plugin, error)
 		wantErr  string
 	}{
@@ -118,15 +118,15 @@ func TestRegisterNamesEachPluginItCannotRegisterAndKeepsTheRest(t *testing.T) {
 			`plugin broken: the plugin calls itself "other"`,
 		},
 	} {
-		t.Run(failure, func(t *testing.T) {
+		t.Run(caseName, func(t *testing.T) {
 			t.Parallel()
 
 			plugins, err := graphroot.Register([]pluginkit.Registration[sdk.Deps, sdk.Plugin]{
-				{ID: "broken", Register: tc.register}, registrationOf("working", "working"),
+				{ID: "broken", Register: testCase.register}, registrationOf("working", "working"),
 			}, func(string) sdk.Deps { return sdk.Deps{} })
 
-			if err == nil || err.Error() != tc.wantErr {
-				t.Errorf("Register() error = %v, want %q", err, tc.wantErr)
+			if err == nil || err.Error() != testCase.wantErr {
+				t.Errorf("Register() error = %v, want %q", err, testCase.wantErr)
 			}
 			if ids := idsOf(plugins); !slices.Equal(ids, []string{"working"}) {
 				t.Errorf("Register() = %v, want the working plugin alone", ids)

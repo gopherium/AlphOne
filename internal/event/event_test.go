@@ -107,7 +107,7 @@ func TestDeclaredByIsTrueOnlyForThePluginThatDeclaredTheName(t *testing.T) {
 		t.Fatalf("Declare() error = %v, want nil", err)
 	}
 
-	for caller, tc := range map[string]struct {
+	for caseName, testCase := range map[string]struct {
 		name     event.Name
 		pluginID string
 		want     bool
@@ -119,11 +119,11 @@ func TestDeclaredByIsTrueOnlyForThePluginThatDeclaredTheName(t *testing.T) {
 		"no plugin, for a name nobody has":    {"hotel.never.declared", "", false},
 		"a plugin, for a name core publishes": {event.TaskCreated, "hotel", false},
 	} {
-		t.Run(caller, func(t *testing.T) {
+		t.Run(caseName, func(t *testing.T) {
 			t.Parallel()
 
-			if got := tc.name.DeclaredBy(tc.pluginID); got != tc.want {
-				t.Errorf("Name(%q).DeclaredBy(%q) = %t, want %t", tc.name, tc.pluginID, got, tc.want)
+			if got := testCase.name.DeclaredBy(testCase.pluginID); got != testCase.want {
+				t.Errorf("Name(%q).DeclaredBy(%q) = %t, want %t", testCase.name, testCase.pluginID, got, testCase.want)
 			}
 		})
 	}
