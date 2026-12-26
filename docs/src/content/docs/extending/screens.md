@@ -1580,9 +1580,9 @@ nav: [{
 ```
 
 The SDK passes on a few icons from `@wordpress/icons`: `calendar`,
-`caution`, `check`, `chevronLeft`, `chevronRight`, `close`, `comment`,
-`commentAuthorAvatar`, `commentReplyLink`, `envelope`, `file`,
-`formatBold`, `formatItalic`, `formatListBullets`,
+`caution`, `check`, `chevronDown`, `chevronLeft`, `chevronRight`,
+`close`, `comment`, `commentAuthorAvatar`, `commentReplyLink`,
+`envelope`, `file`, `formatBold`, `formatItalic`, `formatListBullets`,
 `formatListNumbered`, `inbox`, `inlineImage`, `institution`, `key`,
 `language`, `link`, `list`, `lock`, `menu`, `moveTo`, `notAllowed`,
 `pencil`, `people`, `quote`, `trash` and `upload`. The core rows carry
