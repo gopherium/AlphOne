@@ -244,9 +244,10 @@ server, because a watcher on `:latest` applies it on its own.
   open connection ends. In your own `compose.yaml`, change the `test:`
   line of the `postgres` service to
   `test: ["CMD", "pg_isready", "-U", "alphone", "-d", "alphone"]`, then
-  run `docker compose up -d postgres`. It replaces the database
-  container once and keeps the data. AlphOne cannot reach the database
-  for the few seconds that takes.
+  run `docker compose up -d postgres`. The first `docker compose up`
+  after the edit replaces the database container and keeps the data,
+  even one that names only `alphone`. AlphOne cannot reach the database
+  for the few seconds that takes, so make the edit at a quiet time.
 
 ## Rolling back
 
