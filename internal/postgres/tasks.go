@@ -113,17 +113,32 @@ func (s *TaskStore) Update(ctx context.Context, t task.Task) (task.Task, error) 
 func (s *TaskStore) ListForDay(
 	ctx context.Context, assigneeID uuid.UUID, dueOn time.Time, status string, page task.Page,
 ) ([]task.Task, error) {
-	rows, err := s.queries.ListTasksForDay(ctx, db.ListTasksForDayParams{
-		AssigneeID: assigneeID,
-		DueOn:      dueOn,
-		Status:     status,
-		AfterRank:  int32(page.StartRank()),
-		AfterDueOn: page.AfterDueOn,
-		AfterClock: clockKey(page),
-		AfterID:    page.AfterID,
-		RowLimit:   int32(page.Limit),
-		TenantID:   sdk.TenantOrDefault(ctx),
-	})
+	var rows []db.CoreTask
+	var err error
+	if status == task.StatusAll {
+		rows, err = s.queries.ListAllTasksForDay(ctx, db.ListAllTasksForDayParams{
+			AssigneeID: assigneeID,
+			DueOn:      dueOn,
+			AfterRank:  int32(page.StartRank()),
+			AfterDueOn: page.AfterDueOn,
+			AfterClock: clockKey(page),
+			AfterID:    page.AfterID,
+			RowLimit:   int32(page.Limit),
+			TenantID:   sdk.TenantOrDefault(ctx),
+		})
+	} else {
+		rows, err = s.queries.ListTasksForDay(ctx, db.ListTasksForDayParams{
+			AssigneeID: assigneeID,
+			DueOn:      dueOn,
+			Status:     status,
+			AfterRank:  int32(page.StartRank()),
+			AfterDueOn: page.AfterDueOn,
+			AfterClock: clockKey(page),
+			AfterID:    page.AfterID,
+			RowLimit:   int32(page.Limit),
+			TenantID:   sdk.TenantOrDefault(ctx),
+		})
+	}
 	if err != nil {
 		return nil, fmt.Errorf("postgres: list tasks for day: %w", err)
 	}
@@ -135,17 +150,32 @@ func (s *TaskStore) ListForDay(
 func (s *TaskStore) ListDueBefore(
 	ctx context.Context, assigneeID uuid.UUID, dueBefore time.Time, status string, page task.Page,
 ) ([]task.Task, error) {
-	rows, err := s.queries.ListTasksDueBefore(ctx, db.ListTasksDueBeforeParams{
-		AssigneeID: assigneeID,
-		DueBefore:  dueBefore,
-		Status:     status,
-		AfterRank:  int32(page.StartRank()),
-		AfterDueOn: page.AfterDueOn,
-		AfterClock: clockKey(page),
-		AfterID:    page.AfterID,
-		RowLimit:   int32(page.Limit),
-		TenantID:   sdk.TenantOrDefault(ctx),
-	})
+	var rows []db.CoreTask
+	var err error
+	if status == task.StatusAll {
+		rows, err = s.queries.ListAllTasksDueBefore(ctx, db.ListAllTasksDueBeforeParams{
+			AssigneeID: assigneeID,
+			DueBefore:  dueBefore,
+			AfterRank:  int32(page.StartRank()),
+			AfterDueOn: page.AfterDueOn,
+			AfterClock: clockKey(page),
+			AfterID:    page.AfterID,
+			RowLimit:   int32(page.Limit),
+			TenantID:   sdk.TenantOrDefault(ctx),
+		})
+	} else {
+		rows, err = s.queries.ListTasksDueBefore(ctx, db.ListTasksDueBeforeParams{
+			AssigneeID: assigneeID,
+			DueBefore:  dueBefore,
+			Status:     status,
+			AfterRank:  int32(page.StartRank()),
+			AfterDueOn: page.AfterDueOn,
+			AfterClock: clockKey(page),
+			AfterID:    page.AfterID,
+			RowLimit:   int32(page.Limit),
+			TenantID:   sdk.TenantOrDefault(ctx),
+		})
+	}
 	if err != nil {
 		return nil, fmt.Errorf("postgres: list tasks due before: %w", err)
 	}
@@ -157,16 +187,30 @@ func (s *TaskStore) ListDueBefore(
 func (s *TaskStore) ListForContact(
 	ctx context.Context, contactID uuid.UUID, status string, page task.Page,
 ) ([]task.Task, error) {
-	rows, err := s.queries.ListTasksForContact(ctx, db.ListTasksForContactParams{
-		ContactID:  contactID,
-		Status:     status,
-		AfterRank:  int32(page.StartRank()),
-		AfterDueOn: page.AfterDueOn,
-		AfterClock: clockKey(page),
-		AfterID:    page.AfterID,
-		RowLimit:   int32(page.Limit),
-		TenantID:   sdk.TenantOrDefault(ctx),
-	})
+	var rows []db.CoreTask
+	var err error
+	if status == task.StatusAll {
+		rows, err = s.queries.ListAllTasksForContact(ctx, db.ListAllTasksForContactParams{
+			ContactID:  contactID,
+			AfterRank:  int32(page.StartRank()),
+			AfterDueOn: page.AfterDueOn,
+			AfterClock: clockKey(page),
+			AfterID:    page.AfterID,
+			RowLimit:   int32(page.Limit),
+			TenantID:   sdk.TenantOrDefault(ctx),
+		})
+	} else {
+		rows, err = s.queries.ListTasksForContact(ctx, db.ListTasksForContactParams{
+			ContactID:  contactID,
+			Status:     status,
+			AfterRank:  int32(page.StartRank()),
+			AfterDueOn: page.AfterDueOn,
+			AfterClock: clockKey(page),
+			AfterID:    page.AfterID,
+			RowLimit:   int32(page.Limit),
+			TenantID:   sdk.TenantOrDefault(ctx),
+		})
+	}
 	if err != nil {
 		return nil, fmt.Errorf("postgres: list tasks for contact: %w", err)
 	}

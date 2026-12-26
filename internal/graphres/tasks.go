@@ -21,15 +21,12 @@ import (
 // errExactlyOneTaskFilter reports a tasks query without exactly one filter.
 var errExactlyOneTaskFilter = errors.New("tasks: exactly one of date, dueBefore or contactId is required")
 
-// statusAll lists tasks of every status.
-const statusAll = "all"
-
 // listStatus resolves the status argument, defaulting to open tasks.
 func listStatus(status *string) (string, error) {
 	switch {
 	case status == nil:
 		return task.StatusOpen, nil
-	case *status == task.StatusOpen, *status == task.StatusDone, *status == statusAll:
+	case *status == task.StatusOpen, *status == task.StatusDone, *status == task.StatusAll:
 		return *status, nil
 	default:
 		return "", task.ErrInvalidStatus

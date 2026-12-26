@@ -46,6 +46,9 @@ const (
 	StatusDone = "done"
 )
 
+// StatusAll is the listing filter that matches tasks of every status.
+const StatusAll = "all"
+
 // maxPriority is the highest priority a task accepts.
 const maxPriority = 9
 
