@@ -63,7 +63,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U alphone -d alphone"]
+      test: ["CMD", "pg_isready", "-U", "alphone", "-d", "alphone"]
       interval: 5s
       timeout: 3s
       retries: 12

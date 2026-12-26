@@ -219,7 +219,7 @@ server, because a watcher on `:latest` applies it on its own.
   [Email plugin](/self-hosting/configuration/#email-plugin) and
   [Plugin hooks](/self-hosting/configuration/#plugin-hooks). Earlier
   releases ignore these settings, so after `docker compose pull alphone`
-  run `docker compose run --rm alphone check` before
+  run `docker compose run --rm --no-deps alphone check` before
   `docker compose up -d alphone`.
 - The GraphQL API rejects a query that asks the same field with the same
   arguments under two names, with the reason `repeated_field`. A program
@@ -238,6 +238,16 @@ server, because a watcher on `:latest` applies it on its own.
   this release reaches your server, or switch its trigger to
   notification only and update by hand as in
   [Updating by hand](#updating-by-hand), which starts `serve`.
+- The Compose file in [Install](/self-hosting/install/) now runs the
+  PostgreSQL health check without a shell. With the old line, PostgreSQL
+  can restart itself when it answers slowly for a few seconds, and every
+  open connection ends. In your own `compose.yaml`, change the `test:`
+  line of the `postgres` service to
+  `test: ["CMD", "pg_isready", "-U", "alphone", "-d", "alphone"]`, then
+  run `docker compose up -d postgres`. The first `docker compose up`
+  after the edit replaces the database container and keeps the data,
+  even one that names only `alphone`. AlphOne cannot reach the database
+  for the few seconds that takes, so make the edit at a quiet time.
 
 ## Rolling back
 
