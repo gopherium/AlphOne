@@ -421,6 +421,20 @@ test('draws each day arrow as a square as tall as New task, on a desktop and on 
 	}
 })
 
+test('draws the Done toggle as tall as New task', async ({ page, request }) => {
+	await createOpenAndDoneTask(request)
+	await page.goto(`/tasks?date=${doneToggleDay}`)
+	const newTaskHeight = await page
+		.getByRole('link', { name: 'New task', exact: true })
+		.evaluate((link) => link.getBoundingClientRect().height)
+
+	const doneToggleHeight = await page
+		.getByRole('button', { name: doneToggleName })
+		.evaluate((button) => button.getBoundingClientRect().height)
+
+	expect(doneToggleHeight).toBe(newTaskHeight)
+})
+
 test('adds a task with a due date and a priority from the tasks screen', async ({ page }) => {
 	const title = `Order more boxes ${Date.now()}`
 

@@ -4,7 +4,6 @@ import {
 	Button,
 	ButtonLink,
 	Collapsible,
-	Icon,
 	ListEmpty,
 	LoadingScreen,
 	LoadMore,
@@ -232,7 +231,7 @@ function DoneGroup({
 						{sprintf(__('Done (%(count)s)', 'alphone'), {
 							count: `${formatNumber(rows.length)}${tasks.hasNextPage ? '+' : ''}`,
 						})}
-						<Icon icon={chevronDown} className="alphone-tasks__done-chevron" aria-hidden="true" />
+						<Button.Icon icon={chevronDown} className="alphone-tasks__done-chevron" />
 					</Button>
 				}
 			/>
