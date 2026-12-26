@@ -172,7 +172,7 @@ importers:
         version: 0.8.2(@wordpress/i18n@7.4.1)(gettext-extractor@4.0.6)(react@19.3.1)
       '@gopherium/react-auth':
         specifier: 0.23.0
-        version: 0.23.0(55e9ce5043ced1b104c9cf9d989edae3)
+        version: 0.23.0(88e79c309fbdd8d93cd50a98aeb9d5b4)
       '@tanstack/react-query':
         specifier: ^5.108.9
         version: 5.108.9(@types/react@19.3.4)(react@19.3.1)
@@ -228,9 +228,9 @@ importers:
       '@types/react-dom':
         specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.4)
-      '@typescript/typescript6':
-        specifier: ~6.0.2
-        version: 6.0.2
+      '@typescript/native':
+        specifier: npm:typescript@~7.1.2
+        version: typescript@7.1.2
       '@vitejs/plugin-react':
         specifier: ^6.3.1
         version: 6.3.1(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
@@ -248,19 +248,19 @@ importers:
         version: 31.3.0
       msw:
         specifier: ^3.0.13
-        version: 3.0.13(@types/node@26.6.12)(graphql@17.1.0)(supports-color@10.2.2)(typescript@7.1.2)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
+        version: 3.0.13(@types/node@26.6.12)(graphql@17.1.0)(supports-color@10.2.2)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
       stylelint:
         specifier: ^18.2.0
         version: 18.2.0
       typescript:
-        specifier: ~7.1.2
-        version: 7.1.2
+        specifier: ~6.0.2
+        version: 6.0.3
       vite:
         specifier: ^8.4.5
         version: 8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0)(msw@3.0.13(@types/node@26.6.12)(graphql@17.1.0)(supports-color@10.2.2)(typescript@7.1.2)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
+        version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0)(msw@3.0.13(@types/node@26.6.12)(graphql@17.1.0)(supports-color@10.2.2)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
 
   plugins/email/frontend:
     dependencies:
@@ -2838,10 +2838,6 @@ packages:
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [win32]
-
-  '@typescript/typescript6@6.0.2':
-    resolution: {integrity: sha512-mbCddXd+jm7hfx7w2YU64/Av4/NqqeG3GoRZgxPcgoTxYjhrcfJRw9ULch71SS4G+Q3bOXFhRvPqjguN0Hyp5w==}
-    hasBin: true
 
   '@urql/core@6.0.3':
     resolution: {integrity: sha512-0F39XWR21+IVLJfsqBvLShvoSzxT6h6wWXwrDhN8j9J+IEVOpQIUNHwpgjsp+2ePzn9aCH+rpDonn3HOAUnn9A==}
@@ -5824,7 +5820,7 @@ snapshots:
       '@wordpress/theme-build-tools': 1.3.1(@wordpress/theme@5.2.1(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(esbuild@0.28.1)(lightningcss@1.33.0)(postcss@8.5.35)(stylelint@18.2.0)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
       moment: 2.31.0
       stylelint: 18.2.0
-      vitest: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0)(msw@3.0.13(@types/node@26.6.12)(graphql@17.1.0)(supports-color@10.2.2)(typescript@7.1.2)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
+      vitest: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0)(msw@3.0.13(@types/node@26.6.12)(graphql@17.1.0)(supports-color@10.2.2)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
 
   '@gopherium/gottext@0.8.2(@wordpress/i18n@7.4.1)(gettext-extractor@4.0.6)(react@19.3.1)':
     dependencies:
@@ -5833,28 +5829,6 @@ snapshots:
     optionalDependencies:
       gettext-extractor: 4.0.6
       react: 19.3.1
-
-  '@gopherium/react-auth@0.23.0(55e9ce5043ced1b104c9cf9d989edae3)':
-    dependencies:
-      '@tanstack/react-query': 5.108.9(@types/react@19.3.4)(react@19.3.1)
-      '@wordpress/i18n': 7.4.1
-      react: 19.3.1
-      zod: 4.6.7
-      zxcvbn: 4.4.1
-    optionalDependencies:
-      '@gopherium/godmin': 0.36.0(3deebc7763051fff62f646c0228cf625)
-      '@gopherium/gottext': 0.8.2(@wordpress/i18n@7.4.1)(gettext-extractor@4.0.6)(react@19.3.1)
-      '@testing-library/jest-dom': 8.0.0(@testing-library/dom@10.4.1)(vitest@5.1.2)
-      '@testing-library/react': 16.3.3(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@wordpress/components': 45.2.1(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@wordpress/dataviews': 22.3.1(@emotion/is-prop-valid@1.4.0)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@wordpress/date': 6.4.1
-      '@wordpress/icons': 21.2.1(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@wordpress/theme': 5.2.1(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@wordpress/ui': 0.29.1(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      moment: 2.31.0
-      msw: 3.0.13(@types/node@26.6.12)(graphql@17.1.0)(supports-color@10.2.2)(typescript@7.1.2)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
-      vitest: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0)(msw@3.0.13(@types/node@26.6.12)(graphql@17.1.0)(supports-color@10.2.2)(typescript@7.1.2)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
 
   '@gopherium/react-auth@0.23.0(88e79c309fbdd8d93cd50a98aeb9d5b4)':
     dependencies:
@@ -7273,7 +7247,7 @@ snapshots:
       picocolors: 1.1.1
       redent: 3.0.0
     optionalDependencies:
-      vitest: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0)(msw@3.0.13(@types/node@26.6.12)(graphql@17.1.0)(supports-color@10.2.2)(typescript@7.1.2)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
+      vitest: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0)(msw@3.0.13(@types/node@26.6.12)(graphql@17.1.0)(supports-color@10.2.2)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
 
   '@testing-library/react@16.3.3(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
@@ -7569,10 +7543,6 @@ snapshots:
   '@typescript/typescript-win32-x64@7.1.2':
     optional: true
 
-  '@typescript/typescript6@6.0.2':
-    dependencies:
-      '@typescript/old': typescript@6.0.3
-
   '@urql/core@6.0.3(graphql@17.1.0)':
     dependencies:
       '@0no-co/graphql.web': 1.3.3(graphql@17.1.0)
@@ -7615,7 +7585,7 @@ snapshots:
       obug: 3.0.0
       std-env: 4.3.0
       tinyrainbow: 3.2.0
-      vitest: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0)(msw@3.0.13(@types/node@26.6.12)(graphql@17.1.0)(supports-color@10.2.2)(typescript@7.1.2)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
+      vitest: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0)(msw@3.0.13(@types/node@26.6.12)(graphql@17.1.0)(supports-color@10.2.2)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
 
   '@vitest/istanbul-lib-coverage@2.1.1': {}
 
@@ -7631,16 +7601,6 @@ snapshots:
       magic-string: 1.4.5
     optionalDependencies:
       msw: 3.0.13(@types/node@26.6.12)(graphql@17.1.0)(supports-color@10.2.2)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
-      vite: 8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)
-
-  '@vitest/mocker@5.1.2(msw@3.0.13(@types/node@26.6.12)(graphql@17.1.0)(supports-color@10.2.2)(typescript@7.1.2)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))':
-    dependencies:
-      '@jridgewell/trace-mapping': 0.3.31
-      '@vitest/spy': 5.1.2
-      estree-walker: 3.0.3
-      magic-string: 1.4.5
-    optionalDependencies:
-      msw: 3.0.13(@types/node@26.6.12)(graphql@17.1.0)(supports-color@10.2.2)(typescript@7.1.2)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
       vite: 8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)
 
   '@vitest/spy@5.1.2': {}
@@ -9169,28 +9129,6 @@ snapshots:
       - '@types/node'
       - supports-color
 
-  msw@3.0.13(@types/node@26.6.12)(graphql@17.1.0)(supports-color@10.2.2)(typescript@7.1.2)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)):
-    dependencies:
-      '@inquirer/confirm': 6.4.2(@types/node@26.6.12)
-      '@msw/url': 0.1.3
-      '@mswjs/interceptors': 0.45.15(supports-color@10.2.2)
-      cookie: 2.0.2
-      headers-polyfill: 5.0.1
-      is-node-process: 1.2.0
-      outvariant: 1.4.3
-      rettime: 0.11.13
-      tough-cookie: 6.1.1
-      type-fest: 5.8.0
-      until-async: 3.0.3
-      yargs: 18.2.0
-    optionalDependencies:
-      graphql: 17.1.0
-      typescript: 7.1.2
-      vite: 8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)
-    transitivePeerDependencies:
-      - '@types/node'
-      - supports-color
-
   mute-stream@3.0.0: {}
 
   nanoid@3.3.20: {}
@@ -9902,29 +9840,6 @@ snapshots:
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/mocker': 5.1.2(msw@3.0.13(@types/node@26.6.12)(graphql@17.1.0)(supports-color@10.2.2)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
-      chai: 6.3.0
-      es-module-lexer: 2.3.2
-      expect-type: 1.4.0
-      magic-string: 1.4.5
-      obug: 3.0.0
-      picomatch: 4.0.7
-      std-env: 4.3.0
-      tinybench: 6.2.4
-      tinyexec: 1.3.1
-      tinyglobby: 0.2.17
-      vite: 8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)
-      why-is-node-running: 3.2.1
-    optionalDependencies:
-      '@types/node': 26.6.12
-      '@vitest/coverage-v8': 5.1.2(vitest@5.1.2)
-      jsdom: 31.3.0
-    transitivePeerDependencies:
-      - msw
-
-  vitest@5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0)(msw@3.0.13(@types/node@26.6.12)(graphql@17.1.0)(supports-color@10.2.2)(typescript@7.1.2)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)):
-    dependencies:
-      '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.2(msw@3.0.13(@types/node@26.6.12)(graphql@17.1.0)(supports-color@10.2.2)(typescript@7.1.2)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0

@@ -4,7 +4,7 @@ import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, readdirSync
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-import ts from '@typescript/typescript6'
+import ts from 'typescript'
 import { expect, onTestFinished, test } from 'vitest'
 
 import { domains, repositoryRoot } from '../../scripts/config.ts'
