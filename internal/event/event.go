@@ -81,16 +81,16 @@ func (n Name) Valid() bool {
 func (n Name) Declared() bool {
 	catalog.RLock()
 	defer catalog.RUnlock()
-	_, declared := catalog.owners[n]
-	return declared
+	_, isDeclared := catalog.owners[n]
+	return isDeclared
 }
 
 // DeclaredBy reports whether the plugin with pluginID declared the name.
 func (n Name) DeclaredBy(pluginID string) bool {
 	catalog.RLock()
 	defer catalog.RUnlock()
-	owner, declared := catalog.owners[n]
-	return declared && owner == pluginID
+	owner, isDeclared := catalog.owners[n]
+	return isDeclared && owner == pluginID
 }
 
 // Declare records that owner publishes the named events, refusing the whole declaration on one bad name.
