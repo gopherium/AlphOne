@@ -52,6 +52,7 @@ services:
 
   postgres:
     image: postgres:18
+    shm_size: ${POSTGRES_SHM_SIZE:-256mb}
     restart: unless-stopped
     labels:
       # Never auto-update the database. A major-version jump breaks its data.
@@ -85,6 +86,11 @@ volumes:
 seconds while AlphOne lets running requests and plugins finish, and
 Docker kills a container after 10 by default.
 
+`shm_size` gives PostgreSQL 256 MB of shared memory. With Docker's
+default of 64 MB, larger queries can fail with
+`could not resize shared memory segment`. To give it more, set
+`POSTGRES_SHM_SIZE` in `.env`, for example to `512mb`.
+
 Set the external network `name:` to the Docker network your proxy lives
 on. Find it with:
 
@@ -98,6 +104,7 @@ Create `.env` next to `compose.yaml`, with permissions `600`:
 
 ```ini
 POSTGRES_PASSWORD=<a strong random password>
+# POSTGRES_SHM_SIZE=256mb
 ALPHONE_TRUSTED_PROXIES=<the subnet of your proxy docker network>
 ALPHONE_ENCRYPTION_KEY=<the output of openssl rand -hex 32, made once>
 
