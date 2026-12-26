@@ -11,7 +11,8 @@ coverage:
 ignore:
   - internal/postgres/db
   - internal/testdb
-  - internal/graphroot
+  - internal/graphroot/graphroot_gen.go
+  - internal/graphroot/registry_gen.go
   - graph/generated.go
   - graph/model
   - frontend/src/gql

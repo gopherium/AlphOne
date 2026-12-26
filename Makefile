@@ -3,7 +3,7 @@
 	e2e e2e-build e2e-serve e2e-db-reset e2e-seed e2e-reset \
 	load load-build load-db-reset load-account load-reset load-serve load-seed
 
-COVERPKGS = $(shell go list ./... | grep -v -e /internal/postgres/db -e /internal/testdb -e /internal/graphroot -e '/alphone/graph$$' -e '/alphone/graph/model$$')
+COVERPKGS = $(shell go list ./... | grep -v -e /internal/postgres/db -e /internal/testdb -e '/alphone/graph$$' -e '/alphone/graph/model$$')
 UNCOVEREDPKGS = $(filter-out $(COVERPKGS),$(shell go list ./...))
 
 test:
