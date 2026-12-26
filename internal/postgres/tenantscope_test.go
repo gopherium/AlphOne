@@ -199,6 +199,44 @@ func TestAWorkspaceSettingStaysInsideItsTenant(t *testing.T) {
 	elsewhere.wantPlain("imap.host", "mail.example.com")
 }
 
+func TestATaskListingStaysInsideItsTenant(t *testing.T) {
+	t.Parallel()
+
+	pool := newTestPool(t)
+	store := postgres.NewTaskStore(pool)
+	acmeContext := standingIn(t, seededTenant(t, pool))
+	contactID := storedContact(t, postgres.NewContactStore(pool), acmeContext, "Maria Perez")
+	assignee := uuid.Must(uuid.NewV7())
+	tenantContexts := map[string]context.Context{"Acme task": acmeContext, "Other tenant task": t.Context()}
+	for title, tenantContext := range tenantContexts {
+		newTask := mustTask(t, task.Input{Title: title, DueOn: taskDay, AssigneeID: assignee, ContactID: contactID})
+		if _, _, err := store.Create(tenantContext, newTask); err != nil {
+			t.Fatalf("Create(%s) error = %v, want nil", title, err)
+		}
+	}
+	listings := map[string]func(status string, page task.Page) ([]task.Task, error){
+		"day": func(status string, page task.Page) ([]task.Task, error) {
+			return store.ListForDay(acmeContext, assignee, taskDay, status, page)
+		},
+		"backlog": func(status string, page task.Page) ([]task.Task, error) {
+			return store.ListDueBefore(acmeContext, assignee, taskDay.AddDate(0, 0, 1), status, page)
+		},
+		"contact": func(status string, page task.Page) ([]task.Task, error) {
+			return store.ListForContact(acmeContext, contactID, status, page)
+		},
+	}
+
+	for name, list := range listings {
+		for _, status := range []string{task.StatusOpen, task.StatusAll} {
+			t.Run(name+" "+status, func(t *testing.T) {
+				titles := firstTitles(t, func(page task.Page) ([]task.Task, error) { return list(status, page) })
+
+				wantTitles(t, "titles", titles, []string{"Acme task"})
+			})
+		}
+	}
+}
+
 func TestATaskOriginReplaysInsideItsTenantAlone(t *testing.T) {
 	t.Parallel()
 

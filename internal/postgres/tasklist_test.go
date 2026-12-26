@@ -50,7 +50,7 @@ func TestTaskStoreListsADay(t *testing.T) {
 	pool := newTestPool(t)
 	store := postgres.NewTaskStore(pool)
 	assignee := uuid.Must(uuid.NewV7())
-	other := uuid.Must(uuid.NewV7())
+	otherAssignee := uuid.Must(uuid.NewV7())
 	storeTask(t, store, task.Input{Title: "Today first", DueOn: taskDay, AssigneeID: assignee})
 	storeTask(t, store, task.Input{Title: "Today second", DueOn: taskDay, AssigneeID: assignee})
 	storeTask(t, store, task.Input{
@@ -59,13 +59,17 @@ func TestTaskStoreListsADay(t *testing.T) {
 	storeTask(t, store, task.Input{
 		Title: "Tomorrow", DueOn: taskDay.AddDate(0, 0, 1), AssigneeID: assignee,
 	})
-	storeTask(t, store, task.Input{Title: "Someone else's day", DueOn: taskDay, AssigneeID: other})
+	storeTask(t, store, task.Input{Title: "Someone else's day", DueOn: taskDay, AssigneeID: otherAssignee})
 
-	listed := firstTitles(t, func(page task.Page) ([]task.Task, error) {
-		return store.ListForDay(t.Context(), assignee, taskDay, "all", page)
-	})
+	for _, status := range []string{task.StatusOpen, task.StatusAll} {
+		t.Run(status, func(t *testing.T) {
+			titles := firstTitles(t, func(page task.Page) ([]task.Task, error) {
+				return store.ListForDay(t.Context(), assignee, taskDay, status, page)
+			})
 
-	wantTitles(t, "titles", listed, []string{"Today first", "Today second"})
+			wantTitles(t, "titles", titles, []string{"Today first", "Today second"})
+		})
+	}
 }
 
 // wantEachStatus fails the test unless list answers the open task for open, the done one for done and both for all.
@@ -243,7 +247,7 @@ func TestTaskStoreListsWhatIsDueBefore(t *testing.T) {
 	pool := newTestPool(t)
 	store := postgres.NewTaskStore(pool)
 	assignee := uuid.Must(uuid.NewV7())
-	other := uuid.Must(uuid.NewV7())
+	otherAssignee := uuid.Must(uuid.NewV7())
 	storeTask(t, store, task.Input{
 		Title: "Two days ago", DueOn: taskDay.AddDate(0, 0, -2), AssigneeID: assignee,
 	})
@@ -252,18 +256,26 @@ func TestTaskStoreListsWhatIsDueBefore(t *testing.T) {
 	})
 	storeTask(t, store, task.Input{Title: "Today", DueOn: taskDay, AssigneeID: assignee})
 	storeTask(t, store, task.Input{
-		Title: "Someone else's overdue", DueOn: taskDay.AddDate(0, 0, -1), AssigneeID: other,
+		Title: "Someone else's overdue", DueOn: taskDay.AddDate(0, 0, -1), AssigneeID: otherAssignee,
 	})
-	closed := storeTask(t, store, task.Input{
+	doneTask := storeTask(t, store, task.Input{
 		Title: "Overdue but done", DueOn: taskDay.AddDate(0, 0, -1), AssigneeID: assignee,
 	})
-	completed(t, pool, closed.ID)
+	completed(t, pool, doneTask.ID)
 
-	listed := firstTitles(t, func(page task.Page) ([]task.Task, error) {
-		return store.ListDueBefore(t.Context(), assignee, taskDay, task.StatusOpen, page)
-	})
+	tests := map[string][]string{
+		task.StatusOpen: {"Two days ago", "Yesterday"},
+		task.StatusAll:  {"Two days ago", "Yesterday", "Overdue but done"},
+	}
+	for status, wantedTitles := range tests {
+		t.Run(status, func(t *testing.T) {
+			titles := firstTitles(t, func(page task.Page) ([]task.Task, error) {
+				return store.ListDueBefore(t.Context(), assignee, taskDay, status, page)
+			})
 
-	wantTitles(t, "titles", listed, []string{"Two days ago", "Yesterday"})
+			wantTitles(t, "titles", titles, wantedTitles)
+		})
+	}
 }
 
 func TestTaskStoreListsAContactAcrossAssignees(t *testing.T) {
@@ -272,36 +284,36 @@ func TestTaskStoreListsAContactAcrossAssignees(t *testing.T) {
 	pool := newTestPool(t)
 	contacts := postgres.NewContactStore(pool)
 	store := postgres.NewTaskStore(pool)
-	owner := mustContact(t, "María Pérez")
-	if err := contacts.Create(t.Context(), owner); err != nil {
+	linkedContact := mustContact(t, "María Pérez")
+	if err := contacts.Create(t.Context(), linkedContact); err != nil {
 		t.Fatalf("creating contact: %v", err)
 	}
-	stranger := mustContact(t, "John Doe")
-	if err := contacts.Create(t.Context(), stranger); err != nil {
+	unrelatedContact := mustContact(t, "John Doe")
+	if err := contacts.Create(t.Context(), unrelatedContact); err != nil {
 		t.Fatalf("creating contact: %v", err)
 	}
 	storeTask(t, store, task.Input{
-		Title: "Call her back", DueOn: taskDay, AssigneeID: uuid.Must(uuid.NewV7()), ContactID: owner.ID,
+		Title: "Call her back", DueOn: taskDay, AssigneeID: uuid.Must(uuid.NewV7()), ContactID: linkedContact.ID,
 	})
 	storeTask(t, store, task.Input{
 		Title: "Send her the quote", DueOn: taskDay.AddDate(0, 0, 1),
-		AssigneeID: uuid.Must(uuid.NewV7()), ContactID: owner.ID,
+		AssigneeID: uuid.Must(uuid.NewV7()), ContactID: linkedContact.ID,
 	})
 	storeTask(t, store, task.Input{
-		Title: "Unrelated contact", DueOn: taskDay, AssigneeID: uuid.Must(uuid.NewV7()), ContactID: stranger.ID,
+		Title: "Unrelated contact", DueOn: taskDay, AssigneeID: uuid.Must(uuid.NewV7()), ContactID: unrelatedContact.ID,
 	})
 	storeTask(t, store, task.Input{
 		Title: "Unlinked task", DueOn: taskDay, AssigneeID: uuid.Must(uuid.NewV7()),
 	})
 
-	listed, err := store.ListForContact(t.Context(), owner.ID, "all", task.Page{Limit: 10})
+	for _, status := range []string{task.StatusOpen, task.StatusAll} {
+		t.Run(status, func(t *testing.T) {
+			titles := firstTitles(t, func(page task.Page) ([]task.Task, error) {
+				return store.ListForContact(t.Context(), linkedContact.ID, status, page)
+			})
 
-	if err != nil {
-		t.Fatalf("ListForContact() error = %v, want nil", err)
-	}
-	want := []string{"Call her back", "Send her the quote"}
-	if got := titlesOf(listed); !slices.Equal(got, want) {
-		t.Errorf("titles = %v, want %v", got, want)
+			wantTitles(t, "titles", titles, []string{"Call her back", "Send her the quote"})
+		})
 	}
 }
 

@@ -284,26 +284,38 @@ func TestTaskStoreWalksAcrossTheTimedAndUntimedWorkOfOnePriority(t *testing.T) {
 	}
 }
 
-func TestTaskStoreListsTimedOpenWorkBeforeTheDoneWorkOfItsDay(t *testing.T) {
+func TestTaskStoreListsTimedOpenWorkBeforeTheDoneWorkInEveryListing(t *testing.T) {
 	t.Parallel()
 
 	pool := newTestPool(t)
 	store := postgres.NewTaskStore(pool)
+	contactID := storedContact(t, postgres.NewContactStore(pool), t.Context(), "Maria Perez")
 	assignee := uuid.Must(uuid.NewV7())
-	held := storeAll(t, store, assignee, []task.Input{
-		{Title: "Plain with no time", DueOn: taskDay},
-		{Title: "Done at eight", DueOn: taskDay, DueTime: clockAt(t, "08:00")},
-		{Title: "Plain at nine", DueOn: taskDay, DueTime: clockAt(t, "09:00")},
-		{Title: "Raised with no time", DueOn: taskDay, Priority: 1},
-		{Title: "Done with no time", DueOn: taskDay},
+	storedTasks := storeAll(t, store, assignee, []task.Input{
+		{Title: "Plain with no time", DueOn: taskDay, ContactID: contactID},
+		{Title: "Done at eight", DueOn: taskDay, ContactID: contactID, DueTime: clockAt(t, "08:00")},
+		{Title: "Plain at nine", DueOn: taskDay, ContactID: contactID, DueTime: clockAt(t, "09:00")},
+		{Title: "Raised with no time", DueOn: taskDay, ContactID: contactID, Priority: 1},
+		{Title: "Done with no time", DueOn: taskDay, ContactID: contactID},
 	})
-	completed(t, pool, held[1].ID)
-	completed(t, pool, held[4].ID)
+	completed(t, pool, storedTasks[1].ID)
+	completed(t, pool, storedTasks[4].ID)
+	listings := map[string]rankedLister{
+		"day": func(page task.Page) ([]task.Task, error) {
+			return store.ListForDay(t.Context(), assignee, taskDay, task.StatusAll, page)
+		},
+		"backlog": func(page task.Page) ([]task.Task, error) {
+			return store.ListDueBefore(t.Context(), assignee, taskDay.AddDate(0, 0, 1), task.StatusAll, page)
+		},
+		"contact": func(page task.Page) ([]task.Task, error) {
+			return store.ListForContact(t.Context(), contactID, task.StatusAll, page)
+		},
+	}
 
-	walked := walkPages(t, func(page task.Page) ([]task.Task, error) {
-		return store.ListForDay(t.Context(), assignee, taskDay, "all", page)
-	}, 2)
-
-	want := []string{"Raised with no time", "Plain at nine", "Plain with no time", "Done at eight", "Done with no time"}
-	wantTitles(t, "walked", walked, want)
+	wantedTitles := []string{
+		"Raised with no time", "Plain at nine", "Plain with no time", "Done at eight", "Done with no time",
+	}
+	for name, list := range listings {
+		wantTitles(t, name+" walked", walkPages(t, list, 2), wantedTitles)
+	}
 }
