@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { rememberFormatLocale } from '@alphone/frontend-sdk'
+import { chevronDown, rememberFormatLocale } from '@alphone/frontend-sdk'
 import { HttpResponse, graphql, http, server, textClasses } from '@alphone/frontend-sdk/testing'
 import { getAnnouncement } from '@gopherium/godmin/testing'
-import { screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test } from 'vitest'
 
@@ -167,6 +167,20 @@ test('keeps done tasks out of the open list until the group is opened', async ()
 	await userEvent.click(screen.getByRole('button', { name: 'Done (1)' }))
 
 	expect(await screen.findByText('Book the courier')).toBeInTheDocument()
+})
+
+test('draws a chevron hidden from screen readers in the Done toggle, which says when the group is open', async () => {
+	const chevronPath = render(chevronDown).container.querySelector('path')?.getAttribute('d')
+	renderAt('/tasks')
+	const doneToggle = await screen.findByRole('button', { name: 'Done (1)' })
+
+	expect(doneToggle.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+	expect(doneToggle.querySelector('svg path')).toHaveAttribute('d', chevronPath)
+	expect(doneToggle).toHaveAttribute('aria-expanded', 'false')
+
+	await userEvent.click(doneToggle)
+
+	expect(doneToggle).toHaveAttribute('aria-expanded', 'true')
 })
 
 test('completes a task and moves it into the done group', async () => {

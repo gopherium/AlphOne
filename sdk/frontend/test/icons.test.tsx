@@ -3,6 +3,7 @@
 import {
 	calendar as wordpressCalendar,
 	caution as wordpressCaution,
+	chevronDown as wordpressChevronDown,
 	close as wordpressClose,
 	comment as wordpressComment,
 	commentAuthorAvatar as wordpressCommentAuthorAvatar,
@@ -29,6 +30,7 @@ import { expect, test } from 'vitest'
 import {
 	calendar,
 	caution,
+	chevronDown,
 	close,
 	comment,
 	commentAuthorAvatar,
@@ -54,6 +56,10 @@ import {
 test('hands plugins the move and close icons a bulk action draws', () => {
 	expect(moveTo).toBe(wordpressMoveTo)
 	expect(close).toBe(wordpressClose)
+})
+
+test('hands plugins the chevron a button that opens a group draws', () => {
+	expect(chevronDown).toBe(wordpressChevronDown)
 })
 
 test('hands plugins the single person icon a link to one contact draws', () => {
