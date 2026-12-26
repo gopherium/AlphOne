@@ -27,7 +27,7 @@ func (n nudgingPublisher) Publish(ctx context.Context, frame event.Frame, data m
 	n.hub.Broadcast(frame)
 }
 
-// pluginPublisher publishes the events one plugin declared through the core publisher.
+// pluginPublisher publishes only the events one plugin declared.
 type pluginPublisher struct {
 	publisher nudgingPublisher
 	logger    *slog.Logger
