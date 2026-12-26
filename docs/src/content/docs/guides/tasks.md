@@ -37,7 +37,7 @@ The **Time** field is optional. Leave it empty for work that only has to
 happen some time that day. After each task it goes back to empty, like the
 priority goes back to normal.
 
-The **New task** button at the top of the screen opens the full form,
+The **Add Task** button at the top of the screen opens the full form,
 with the same **Time** field next to **Due date**, where a task can also
 get a contact.
 Search for the person by name and pick them, and the task is linked to
