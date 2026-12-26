@@ -106,8 +106,8 @@ test('gives the time and the title one lead group that takes the row share, the 
 
 test('draws each day arrow square with no side padding, as WordPress draws an icon button', () => {
 	expect(declarations('.alphone-tasks__day-navigation-link')).toEqual({
-		'aspect-ratio': '1',
-		'min-width': 'unset',
-		'padding-inline': '0',
+		'--wp-ui-button-aspect-ratio': '1',
+		'--wp-ui-button-min-width': 'unset',
+		'--wp-ui-button-padding-inline': '0px',
 	})
 })
