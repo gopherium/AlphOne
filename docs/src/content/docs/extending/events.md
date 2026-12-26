@@ -37,7 +37,8 @@ event the plugin publishes.
 A name is two or more parts joined by dots. Each part starts with a
 lower-case letter and holds only lower-case letters, digits and
 underscores. Start the name with your plugin's id, so it cannot clash
-with another plugin's. `archive.rows.purged` follows both rules.
+with another plugin's, and write each hyphen in the id as an underscore.
+`archive.rows.purged` follows both rules.
 
 ## Publish one
 
@@ -57,12 +58,20 @@ identify what happened, such as an id, and let the subscriber read the
 rest through the API.
 
 Use the same constant in `Events` and in `Publish`, so the two cannot
-drift apart. A name no plugin declared is dropped, and the log gets an
-error, `a plugin published an event it never declared`, naming the
-event. A core event such as `task.created` is dropped the same way,
-because only AlphOne itself publishes those. So is an event published
-inside `Register`, since AlphOne reads the declarations only after every
-plugin has registered.
+drift apart.
+
+Your plugin can publish only the names its own `Events` method returns.
+AlphOne drops every other name and writes an error to the log,
+`a plugin published an event it never declared`, with the plugin's id
+and the name. These events are dropped this way:
+
+- An event nobody declared, such as one with a typo in its name or one
+  you forgot to add to `Events`.
+- An event another plugin declared.
+- A core event such as `task.created`, because only AlphOne itself
+  publishes those.
+- An event published inside `Register`, because AlphOne reads the
+  declarations only after every plugin has registered.
 
 ## When a declaration is refused
 

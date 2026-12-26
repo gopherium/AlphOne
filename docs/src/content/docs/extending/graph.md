@@ -73,6 +73,9 @@ func (p *Plugin) Start(context.Context) error { return nil }
 func (p *Plugin) Stop(context.Context) error { return nil }
 ```
 
+`ID` must return the `id` you wrote in `plugin.json`. AlphOne does not
+load a plugin that returns another one, and the error names both ids.
+
 `plugins/note/graphql.go` holds the resolvers. You write one struct per
 GraphQL type you touch, and a method on your plugin returning it:
 
