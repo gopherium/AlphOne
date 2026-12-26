@@ -689,7 +689,7 @@ test('reads the contacts afresh each time the list opens', async () => {
 	renderAt('/contacts')
 	await rowOf('Ana Lopez')
 	await userEvent.click(screen.getByRole('link', { name: 'Add Contact' }))
-	await screen.findByRole('heading', { level: 2, name: 'New contact' })
+	await screen.findByRole('heading', { level: 2, name: 'Add Contact' })
 	serving([contactOf('05', 'Grace Hopper', '2026-07-09T10:00:00Z'), ana, ada, maria])
 
 	const menu = screen.getByRole('region', { name: 'Navigation' })
@@ -700,7 +700,7 @@ test('reads the contacts afresh each time the list opens', async () => {
 
 test('leads from a new contact back to the list through its breadcrumb', async () => {
 	renderAt('/contacts/new')
-	await screen.findByRole('heading', { level: 2, name: 'New contact' })
+	await screen.findByRole('heading', { level: 2, name: 'Add Contact' })
 
 	const breadcrumbs = screen.getByRole('navigation', { name: 'Breadcrumbs' })
 	const link = within(breadcrumbs).getByRole('link', { name: 'Contacts' })
@@ -1179,6 +1179,6 @@ test('opens a new task for the contact from its row', async () => {
 
 	await act('Ana Lopez', 'Add task')
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'New task' })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 2, name: 'Add Task' })).toBeInTheDocument()
 	expect(await screen.findByRole('button', { name: 'Remove Ana Lopez' })).toBeInTheDocument()
 })

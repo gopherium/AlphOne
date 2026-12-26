@@ -68,7 +68,7 @@ export function TasksScreen({ date, today }: { date: string; today: string }) {
 				<>
 					<DayNavigation date={date} today={today} />
 					<ButtonLink variant="solid" size="compact" render={<Link to="/tasks/new" search={{ date }} />}>
-						{__('New task', 'alphone')}
+						{__('Add Task', 'alphone')}
 					</ButtonLink>
 				</>
 			}

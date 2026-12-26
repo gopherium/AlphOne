@@ -105,7 +105,7 @@ export function NewTaskScreen({
 
 	return (
 		<PageScreen
-			title={__('New task', 'alphone')}
+			title={__('Add Task', 'alphone')}
 			breadcrumbs={<TaskBreadcrumbs date={date} />}
 			headingLevel={2}
 			actions={

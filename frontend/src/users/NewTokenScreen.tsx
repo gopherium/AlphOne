@@ -169,14 +169,14 @@ export function NewTokenScreen() {
 
 	if (secret !== null) {
 		return (
-			<PageScreen title={__('New token', 'alphone')} breadcrumbs={breadcrumbs} headingLevel={2}>
+			<PageScreen title={__('Add Token', 'alphone')} breadcrumbs={breadcrumbs} headingLevel={2}>
 				<TokenSecret secret={secret} />
 			</PageScreen>
 		)
 	}
 	return (
 		<PageScreen
-			title={__('New token', 'alphone')}
+			title={__('Add Token', 'alphone')}
 			breadcrumbs={breadcrumbs}
 			headingLevel={2}
 			actions={

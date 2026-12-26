@@ -105,9 +105,9 @@ beforeEach(() => {
 test('offers the new task form from the day list', async () => {
 	renderAt('/tasks')
 
-	await userEvent.click(await screen.findByRole('link', { name: 'New task' }))
+	await userEvent.click(await screen.findByRole('link', { name: 'Add Task' }))
 
-	expect(await screen.findByRole('heading', { name: 'New task' })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { name: 'Add Task' })).toBeInTheDocument()
 })
 
 test('starts the form on the day being viewed', async () => {

@@ -130,12 +130,12 @@ test('the expected boxes hold the core areas and every area a plugin grants, by 
 test('serves the new token screen at /users/tokens/new', async () => {
 	renderAt('/users/tokens/new')
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'New token' })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 2, name: 'Add Token' })).toBeInTheDocument()
 })
 
 test('sets Create token last in the page header, compact, naming the form of the token fields', async () => {
 	renderAt('/users/tokens/new')
-	await screen.findByRole('heading', { level: 2, name: 'New token' })
+	await screen.findByRole('heading', { level: 2, name: 'Add Token' })
 
 	const createButton = screen.getByRole('button', { name: 'Create token' })
 	const pageHeader = createButton.closest('.godmin-page__head') as HTMLElement
@@ -361,7 +361,7 @@ test('shows the secret once and warns it is never shown again', async () => {
 	expect(await screen.findByText(secret)).toBeInTheDocument()
 	expect(screen.getByText(/never shown again/)).toBeInTheDocument()
 	expect(screen.queryByRole('button', { name: 'Create token' })).not.toBeInTheDocument()
-	expect(screen.getByRole('heading', { level: 2, name: 'New token' })).toBeInTheDocument()
+	expect(screen.getByRole('heading', { level: 2, name: 'Add Token' })).toBeInTheDocument()
 })
 
 test('copies the secret to the clipboard', async () => {
