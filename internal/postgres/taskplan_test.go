@@ -90,16 +90,39 @@ func newTracedPool(t *testing.T, tracer pgx.QueryTracer) *pgxpool.Pool {
 	return pool
 }
 
-// planOf returns the plan Postgres picks for the sent statement with sequential and bitmap scans turned off.
-func planOf(t *testing.T, pool *pgxpool.Pool, sent sentQuery) planNode {
-	t.Helper()
-	return listingPlan(t, pool, sent, false)
+// planReader reads the JSON plan of a sent statement inside a transaction.
+type planReader func(ctx context.Context, tx pgx.Tx, query sentQuery) ([]byte, error)
+
+// readCustomPlan reads the plan Postgres picks for the query with its own arguments.
+func readCustomPlan(ctx context.Context, tx pgx.Tx, query sentQuery) ([]byte, error) {
+	var planJSON []byte
+	err := tx.QueryRow(ctx, "EXPLAIN (FORMAT JSON)\n"+query.sql, query.args...).Scan(&planJSON)
+	return planJSON, err
 }
 
-// listingPlan returns the plan Postgres picks for the sent statement with sequential and bitmap scans turned off.
-// When generic is true, it prepares the statement under force_generic_plan and explains an EXECUTE with NULL
-// arguments, which suffice because a forced generic plan ignores parameter values.
-func listingPlan(t *testing.T, pool *pgxpool.Pool, sent sentQuery, generic bool) planNode {
+// readGenericPlan reads the plan Postgres caches for the query under any arguments.
+func readGenericPlan(ctx context.Context, tx pgx.Tx, query sentQuery) ([]byte, error) {
+	results, err := tx.Conn().PgConn().Exec(ctx, "EXPLAIN (GENERIC_PLAN, FORMAT JSON)\n"+query.sql).ReadAll()
+	if err != nil {
+		return nil, err
+	}
+	return results[0].Rows[0][0], nil
+}
+
+// planOf returns the plan Postgres picks for the sent statement with sequential and bitmap scans turned off.
+func planOf(t *testing.T, pool *pgxpool.Pool, query sentQuery) planNode {
+	t.Helper()
+	return indexScanPlan(t, pool, query, readCustomPlan)
+}
+
+// genericPlanOf returns the plan Postgres caches for the sent statement with sequential and bitmap scans turned off.
+func genericPlanOf(t *testing.T, pool *pgxpool.Pool, query sentQuery) planNode {
+	t.Helper()
+	return indexScanPlan(t, pool, query, readGenericPlan)
+}
+
+// indexScanPlan returns the plan readPlan reads for the sent statement with sequential and bitmap scans turned off.
+func indexScanPlan(t *testing.T, pool *pgxpool.Pool, query sentQuery, readPlan planReader) planNode {
 	t.Helper()
 	tx, err := pool.Begin(t.Context())
 	if err != nil {
@@ -111,25 +134,15 @@ func listingPlan(t *testing.T, pool *pgxpool.Pool, sent sentQuery, generic bool)
 			t.Fatalf("%s: %v", setting, err)
 		}
 	}
-	if generic {
-		if _, err := tx.Exec(t.Context(), "SET LOCAL plan_cache_mode = force_generic_plan"); err != nil {
-			t.Fatalf("SET LOCAL plan_cache_mode = force_generic_plan: %v", err)
-		}
-		if _, err := tx.Prepare(t.Context(), "day_listing", sent.sql); err != nil {
-			t.Fatalf("preparing the listing: %v", err)
-		}
-		defer func() { _ = tx.Conn().Deallocate(context.WithoutCancel(t.Context()), "day_listing") }()
-		sent = sentQuery{sql: "EXECUTE day_listing(" + strings.Repeat("NULL, ", len(sent.args)-1) + "NULL)"}
-	}
-	var raw []byte
-	if err := tx.QueryRow(t.Context(), "EXPLAIN (FORMAT JSON)\n"+sent.sql, sent.args...).Scan(&raw); err != nil {
+	planJSON, err := readPlan(t.Context(), tx, query)
+	if err != nil {
 		t.Fatalf("explaining the listing: %v", err)
 	}
 	var plans []struct {
 		Plan planNode `json:"Plan"`
 	}
-	if err := json.Unmarshal(raw, &plans); err != nil || len(plans) != 1 {
-		t.Fatalf("reading the plan %s: %v", raw, err)
+	if err := json.Unmarshal(planJSON, &plans); err != nil || len(plans) != 1 {
+		t.Fatalf("reading the plan %s: %v", planJSON, err)
 	}
 	return plans[0].Plan
 }
@@ -157,24 +170,24 @@ type listing struct {
 	index string
 }
 
-func TestOpenAndDoneTaskListingsSkipTheSortInTheCustomPlan(t *testing.T) {
+func TestOpenAndDoneTaskListingsSkipTheSortInEveryPlan(t *testing.T) {
 	t.Parallel()
 
 	capture := &queryCapture{}
 	pool := newTracedPool(t, capture)
 	store := postgres.NewTaskStore(pool)
-	held := mustContact(t, "Maria Perez")
-	if err := postgres.NewContactStore(pool).Create(t.Context(), held); err != nil {
+	linkedContact := mustContact(t, "Maria Perez")
+	if err := postgres.NewContactStore(pool).Create(t.Context(), linkedContact); err != nil {
 		t.Fatalf("storing the contact: %v", err)
 	}
 	assignee := uuid.Must(uuid.NewV7())
-	stored := storeAll(t, store, assignee, []task.Input{
-		{Title: "Call her at nine", DueOn: taskDay, ContactID: held.ID, Priority: 1, DueTime: clockAt(t, "09:00")},
-		{Title: "Send her the quote", DueOn: taskDay, ContactID: held.ID},
+	storedTasks := storeAll(t, store, assignee, []task.Input{
+		{Title: "Call her at nine", DueOn: taskDay, ContactID: linkedContact.ID, Priority: 1, DueTime: clockAt(t, "09:00")},
+		{Title: "Send her the quote", DueOn: taskDay, ContactID: linkedContact.ID},
 	})
-	completed(t, pool, stored[1].ID)
-	stored[1].Status = task.StatusDone
-	lists := map[string]listing{
+	completed(t, pool, storedTasks[1].ID)
+	storedTasks[1].Status = task.StatusDone
+	listings := map[string]listing{
 		"day": {
 			read: func(status string, page task.Page) error {
 				_, err := store.ListForDay(t.Context(), assignee, taskDay, status, page)
@@ -191,7 +204,7 @@ func TestOpenAndDoneTaskListingsSkipTheSortInTheCustomPlan(t *testing.T) {
 		},
 		"contact": {
 			read: func(status string, page task.Page) error {
-				_, err := store.ListForContact(t.Context(), held.ID, status, page)
+				_, err := store.ListForContact(t.Context(), linkedContact.ID, status, page)
 				return err
 			},
 			index: "tasks_contact_status_rank_time_idx",
@@ -199,25 +212,25 @@ func TestOpenAndDoneTaskListingsSkipTheSortInTheCustomPlan(t *testing.T) {
 	}
 	pages := map[string]task.Page{
 		"open first page": {Limit: 51},
-		"open mid walk":   task.PageAfter(stored[0], 51),
+		"open mid walk":   task.PageAfter(storedTasks[0], 51),
 		"done first page": {Limit: 51},
-		"done mid walk":   task.PageAfter(stored[1], 51),
+		"done mid walk":   task.PageAfter(storedTasks[1], 51),
 	}
 
-	for list, listed := range lists {
-		for name, page := range pages {
-			status, _, _ := strings.Cut(name, " ")
-			if err := listed.read(status, page); err != nil {
-				t.Fatalf("%s %s: listing error = %v, want nil", list, name, err)
+	for listName, taskListing := range listings {
+		var query sentQuery
+		for pageName, page := range pages {
+			status, _, _ := strings.Cut(pageName, " ")
+			if err := taskListing.read(status, page); err != nil {
+				t.Fatalf("%s %s: listing error = %v, want nil", listName, pageName, err)
 			}
-			sent := capture.last()
-			t.Run(list+" "+name, func(t *testing.T) { wantIndexOrder(t, planOf(t, pool, sent), listed.index) })
-			if list == "day" {
-				t.Run(list+" "+name+" generic plan", func(t *testing.T) {
-					wantIndexOrder(t, listingPlan(t, pool, sent, true), listed.index)
-				})
-			}
+			query = capture.last()
+			t.Run(listName+" "+pageName, func(t *testing.T) {
+				wantIndexOrder(t, planOf(t, pool, query), taskListing.index)
+			})
 		}
+		t.Run(listName+" generic plan", func(t *testing.T) {
+			wantIndexOrder(t, genericPlanOf(t, pool, query), taskListing.index)
+		})
 	}
-
 }

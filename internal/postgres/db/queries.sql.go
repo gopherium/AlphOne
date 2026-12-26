@@ -670,6 +670,139 @@ func (q *Queries) ListAPITokensForUser(ctx context.Context, arg ListAPITokensFor
 	return items, nil
 }
 
+const listAllTasksDueBefore = `-- name: ListAllTasksDueBefore :many
+SELECT id, assignee_id, contact_id, title, status, priority, due_on,
+    origin_source, origin_event_id, created_at, tenant_id, due_time
+FROM core.tasks t
+WHERE t.tenant_id = $1
+    AND t.assignee_id = $2::uuid
+    AND t.due_on < $3::date
+    AND (CASE WHEN t.status = 'open' THEN -t.priority ELSE 0 END, t.due_on,
+        CASE WHEN t.status = 'open' THEN COALESCE(t.due_time, '24:00'::time) ELSE '24:00'::time END, t.id)
+        > ($4::integer, $5::date, $6::time, $7::uuid)
+ORDER BY CASE WHEN t.status = 'open' THEN -t.priority ELSE 0 END, t.due_on,
+    CASE WHEN t.status = 'open' THEN COALESCE(t.due_time, '24:00'::time) ELSE '24:00'::time END, t.id
+LIMIT $8
+`
+
+type ListAllTasksDueBeforeParams struct {
+	TenantID   uuid.UUID
+	AssigneeID uuid.UUID
+	DueBefore  time.Time
+	AfterRank  int32
+	AfterDueOn time.Time
+	AfterClock pgtype.Time
+	AfterID    uuid.UUID
+	RowLimit   int32
+}
+
+func (q *Queries) ListAllTasksDueBefore(ctx context.Context, arg ListAllTasksDueBeforeParams) ([]CoreTask, error) {
+	rows, err := q.db.Query(ctx, listAllTasksDueBefore,
+		arg.TenantID,
+		arg.AssigneeID,
+		arg.DueBefore,
+		arg.AfterRank,
+		arg.AfterDueOn,
+		arg.AfterClock,
+		arg.AfterID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CoreTask
+	for rows.Next() {
+		var i CoreTask
+		if err := rows.Scan(
+			&i.ID,
+			&i.AssigneeID,
+			&i.ContactID,
+			&i.Title,
+			&i.Status,
+			&i.Priority,
+			&i.DueOn,
+			&i.OriginSource,
+			&i.OriginEventID,
+			&i.CreatedAt,
+			&i.TenantID,
+			&i.DueTime,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAllTasksForContact = `-- name: ListAllTasksForContact :many
+SELECT id, assignee_id, contact_id, title, status, priority, due_on,
+    origin_source, origin_event_id, created_at, tenant_id, due_time
+FROM core.tasks t
+WHERE t.tenant_id = $1
+    AND t.contact_id = $2::uuid
+    AND (CASE WHEN t.status = 'open' THEN -t.priority ELSE 0 END, t.due_on,
+        CASE WHEN t.status = 'open' THEN COALESCE(t.due_time, '24:00'::time) ELSE '24:00'::time END, t.id)
+        > ($3::integer, $4::date, $5::time, $6::uuid)
+ORDER BY CASE WHEN t.status = 'open' THEN -t.priority ELSE 0 END, t.due_on,
+    CASE WHEN t.status = 'open' THEN COALESCE(t.due_time, '24:00'::time) ELSE '24:00'::time END, t.id
+LIMIT $7
+`
+
+type ListAllTasksForContactParams struct {
+	TenantID   uuid.UUID
+	ContactID  uuid.UUID
+	AfterRank  int32
+	AfterDueOn time.Time
+	AfterClock pgtype.Time
+	AfterID    uuid.UUID
+	RowLimit   int32
+}
+
+func (q *Queries) ListAllTasksForContact(ctx context.Context, arg ListAllTasksForContactParams) ([]CoreTask, error) {
+	rows, err := q.db.Query(ctx, listAllTasksForContact,
+		arg.TenantID,
+		arg.ContactID,
+		arg.AfterRank,
+		arg.AfterDueOn,
+		arg.AfterClock,
+		arg.AfterID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CoreTask
+	for rows.Next() {
+		var i CoreTask
+		if err := rows.Scan(
+			&i.ID,
+			&i.AssigneeID,
+			&i.ContactID,
+			&i.Title,
+			&i.Status,
+			&i.Priority,
+			&i.DueOn,
+			&i.OriginSource,
+			&i.OriginEventID,
+			&i.CreatedAt,
+			&i.TenantID,
+			&i.DueTime,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAllTasksForDay = `-- name: ListAllTasksForDay :many
 SELECT id, assignee_id, contact_id, title, status, priority, due_on,
     origin_source, origin_event_id, created_at, tenant_id, due_time
@@ -983,7 +1116,7 @@ FROM core.tasks t
 WHERE t.tenant_id = $1
     AND t.assignee_id = $2::uuid
     AND t.due_on < $3::date
-    AND ($4::text = 'all' OR t.status = $4::text)
+    AND t.status = $4::text
     AND (CASE WHEN t.status = 'open' THEN -t.priority ELSE 0 END, t.due_on,
         CASE WHEN t.status = 'open' THEN COALESCE(t.due_time, '24:00'::time) ELSE '24:00'::time END, t.id)
         > ($5::integer, $6::date, $7::time, $8::uuid)
@@ -1053,7 +1186,7 @@ SELECT id, assignee_id, contact_id, title, status, priority, due_on,
 FROM core.tasks t
 WHERE t.tenant_id = $1
     AND t.contact_id = $2::uuid
-    AND ($3::text = 'all' OR t.status = $3::text)
+    AND t.status = $3::text
     AND (CASE WHEN t.status = 'open' THEN -t.priority ELSE 0 END, t.due_on,
         CASE WHEN t.status = 'open' THEN COALESCE(t.due_time, '24:00'::time) ELSE '24:00'::time END, t.id)
         > ($4::integer, $5::date, $6::time, $7::uuid)
