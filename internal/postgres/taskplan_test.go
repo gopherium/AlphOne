@@ -102,11 +102,17 @@ func readCustomPlan(ctx context.Context, tx pgx.Tx, query sentQuery) ([]byte, er
 
 // readGenericPlan reads the plan Postgres caches for the query under any arguments.
 func readGenericPlan(ctx context.Context, tx pgx.Tx, query sentQuery) ([]byte, error) {
-	results, err := tx.Conn().PgConn().Exec(ctx, "EXPLAIN (GENERIC_PLAN, FORMAT JSON)\n"+query.sql).ReadAll()
-	if err != nil {
+	if _, err := tx.Exec(ctx, "SET LOCAL plan_cache_mode = force_generic_plan"); err != nil {
 		return nil, err
 	}
-	return results[0].Rows[0][0], nil
+	if _, err := tx.Prepare(ctx, "task_listing", query.sql); err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Conn().Deallocate(ctx, "task_listing") }()
+	nullArguments := strings.Join(slices.Repeat([]string{"NULL"}, len(query.args)), ", ")
+	var planJSON []byte
+	err := tx.QueryRow(ctx, "EXPLAIN (FORMAT JSON) EXECUTE task_listing("+nullArguments+")").Scan(&planJSON)
+	return planJSON, err
 }
 
 // planOf returns the plan Postgres picks for the sent statement with sequential and bitmap scans turned off.
