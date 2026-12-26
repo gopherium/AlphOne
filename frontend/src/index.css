@@ -374,13 +374,14 @@
 	margin-inline-start: calc(-1 * (var(--wpds-dimension-padding-md) + var(--wpds-border-width-xs)));
 }
 
-.alphone-tasks__done-chevron {
-	flex: none;
-	transition: transform 0.15s ease;
+.alphone-tasks__done-toggle[data-panel-open] .alphone-tasks__done-chevron {
+	rotate: 180deg;
 }
 
-.alphone-tasks__done-toggle[data-panel-open] .alphone-tasks__done-chevron {
-	transform: rotate(180deg);
+@media not (prefers-reduced-motion) {
+	.alphone-tasks__done-chevron {
+		transition: rotate 0.15s ease-out;
+	}
 }
 
 .alphone-tasks__contact-name {

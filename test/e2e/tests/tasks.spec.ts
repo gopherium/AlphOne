@@ -359,6 +359,25 @@ test('adds, completes, and reopens a task', async ({ page }) => {
 	await expect(openTasks.getByRole('link', { name: title })).toBeVisible()
 })
 
+test('turns the Done chevron over while the group is open, with no animation when less motion is asked for', async ({
+	page,
+	request,
+}) => {
+	await createOpenAndDoneTask(request)
+	await page.goto(`/tasks?date=${doneToggleDay}`)
+	const doneToggle = page.getByRole('button', { name: doneToggleName })
+	const chevron = doneToggle.locator('svg')
+	await expect(chevron).toHaveCSS('rotate', 'none')
+	await expect(chevron).toHaveCSS('transition-duration', '0.15s')
+
+	await doneToggle.click()
+
+	await expect(chevron).toHaveCSS('rotate', '180deg')
+	await page.emulateMedia({ reducedMotion: 'reduce' })
+	await expect(chevron).toHaveCSS('transition-duration', '0s')
+	await expect(chevron).toHaveCSS('rotate', '180deg')
+})
+
 test('pushes a task to the next day', async ({ page }) => {
 	const title = `Send the quote ${Date.now()}`
 

@@ -112,14 +112,21 @@ test('draws each day arrow square with no side padding, as WordPress draws an ic
 	})
 })
 
-test('pulls the done toggle text onto the list edge and turns its chevron while open', () => {
+test('pulls the Done toggle text onto the list edge by the padding and border of its button', () => {
 	const padding = '--wpds-dimension-padding-md'
 	const border = '--wpds-border-width-xs'
 
 	expect(declarations('.alphone-tasks__done-toggle')).toEqual({
 		'margin-inline-start': `calc(-1 * (var(${padding}) + var(${border})))`,
 	})
+})
+
+test('turns the Done chevron over while the group is open, with no animation when less motion is asked for', () => {
 	expect(declarations('.alphone-tasks__done-toggle[data-panel-open] .alphone-tasks__done-chevron')).toEqual({
-		transform: 'rotate(180deg)',
+		rotate: '180deg',
+	})
+	expect(declarations('.alphone-tasks__done-chevron')).toEqual({})
+	expect(declarations('.alphone-tasks__done-chevron', 'not (prefers-reduced-motion)')).toEqual({
+		transition: 'rotate 0.15s ease-out',
 	})
 })
