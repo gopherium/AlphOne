@@ -404,6 +404,7 @@
 
 .alphone-tasks__schedule {
 	flex: 1 0 auto;
+	align-self: flex-start;
 }
 
 .alphone-tasks__schedule:empty {

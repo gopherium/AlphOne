@@ -686,10 +686,12 @@ test('keeps Postpone on the title line with and without the High badge, clear of
 		return { left: box.left, middle: box.top + box.height / 2 }
 	})
 	const titleTextPosition = await highRow.getByRole('link', { name: highTitle, exact: true }).evaluate((link) => {
-		const lineBoxes = [...link.getClientRects()]
+		const range = document.createRange()
+		range.selectNodeContents(link)
+		const textBoxes = [...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0)
 		return {
-			right: Math.max(...lineBoxes.map((box) => box.right)),
-			firstLineMiddle: lineBoxes[0].top + lineBoxes[0].height / 2,
+			right: Math.max(...textBoxes.map((box) => box.right)),
+			firstLineMiddle: textBoxes[0].top + textBoxes[0].height / 2,
 		}
 	})
 	expect(titleTextPosition.right, 'the long word runs under the badge').toBeLessThanOrEqual(badgePosition.left)
