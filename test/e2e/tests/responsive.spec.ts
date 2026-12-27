@@ -165,10 +165,12 @@ test.describe('the conversations page on a phone', () => {
 		const geometry = await row.evaluate((element) => {
 			const { left, right } = element.getBoundingClientRect()
 			const { outlineOffset, outlineStyle, outlineWidth } = getComputedStyle(element)
-			return { left, right, outlineStyle, ringOutset: parseFloat(outlineOffset) + parseFloat(outlineWidth) }
+			const ringWidth = parseFloat(outlineWidth)
+			return { left, right, outlineStyle, ringWidth, ringOutset: parseFloat(outlineOffset) + ringWidth }
 		})
 
-		expect(geometry).toEqual({ left: 0, right: phone.width, outlineStyle: 'solid', ringOutset: 0 })
+		expect(geometry).toMatchObject({ left: 0, right: phone.width, outlineStyle: 'solid', ringOutset: 0 })
+		expect(geometry.ringWidth).toBeGreaterThan(0)
 	})
 })
 
