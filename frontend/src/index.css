@@ -336,7 +336,7 @@
 }
 
 .alphone-tasks__lead {
-	flex: 1;
+	flex: 999;
 	min-width: 0;
 }
 
@@ -401,8 +401,17 @@
 	white-space: nowrap;
 }
 
+.alphone-tasks__schedule {
+	flex: 1 0 auto;
+}
+
+.alphone-tasks__schedule:empty {
+	display: none;
+}
+
 .alphone-tasks__push {
 	flex: none;
+	margin-inline-start: auto;
 }
 
 .alphone-tasks__overdue .alphone-tasks__list {
@@ -442,12 +451,9 @@
 	flex-wrap: wrap;
 }
 
-.alphone-tasks__contact-block .alphone-tasks__lead {
-	flex: 1 1 45%;
-}
-
-.alphone-tasks__contact-block .alphone-tasks__push {
-	margin-left: auto;
+.alphone-tasks__contact-block .alphone-tasks__lead,
+.alphone-tasks__overdue .alphone-tasks__lead {
+	flex-basis: 45%;
 }
 
 .alphone-tasks__add .godmin-form__row > :not(.godmin-form__grow) {
@@ -485,11 +491,7 @@
 	}
 
 	.alphone-tasks__lead {
-		flex: 1 1 60%;
-	}
-
-	.alphone-tasks__push {
-		margin-left: auto;
+		flex-basis: 57%;
 	}
 
 	.alphone-tasks__open-contact {

@@ -95,13 +95,22 @@ test('gives the time column one width on every row, the widest times of the form
 
 test('gives the time and the title one lead group that takes the row share, the title taking the rest of it', () => {
 	const phone = '(max-width: 639px)'
+	const dueDateListsSelector = ['.alphone-tasks__contact-block', '.alphone-tasks__overdue']
+		.map((list) => `${list} .alphone-tasks__lead`)
+		.join(',\n')
 
-	expect(declarations('.alphone-tasks__lead')).toEqual({ flex: '1', 'min-width': '0' })
-	expect(declarations('.alphone-tasks__contact-block .alphone-tasks__lead')).toEqual({ flex: '1 1 45%' })
-	expect(declarations('.alphone-tasks__lead', phone)).toEqual({ flex: '1 1 60%' })
+	expect(declarations('.alphone-tasks__lead')).toEqual({ flex: '999', 'min-width': '0' })
+	expect(declarations(dueDateListsSelector)).toEqual({ 'flex-basis': '45%' })
+	expect(declarations('.alphone-tasks__lead', phone)).toEqual({ 'flex-basis': '57%' })
 	expect(declarations('.alphone-tasks__title')).toEqual({ flex: '1', 'min-width': '0' })
 	expect(declarations('.alphone-tasks__contact-block .alphone-tasks__title')).toEqual({})
 	expect(declarations('.alphone-tasks__title', phone)).toEqual({})
+})
+
+test('keeps the due date and Postpone in one group that wraps whole and never shrinks, Postpone at its end', () => {
+	expect(declarations('.alphone-tasks__schedule')).toEqual({ flex: '1 0 auto' })
+	expect(declarations('.alphone-tasks__schedule:empty')).toEqual({ display: 'none' })
+	expect(declarations('.alphone-tasks__push')).toEqual({ flex: 'none', 'margin-inline-start': 'auto' })
 })
 
 test('draws each day arrow square with no side padding, as WordPress draws an icon button', () => {

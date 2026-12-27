@@ -139,26 +139,30 @@ function TaskRow({
 					</Link>
 					{task.contact ? <ContactLink contact={task.contact} /> : null}
 				</Text>
-				{task.priority > 0 ? <Badge intent="high" className="alphone-tasks__priority">
+				{task.priority > 0 ? (
+					<Badge intent="high" className="alphone-tasks__priority">
 						{_x('High', 'task priority', 'alphone')}
-					</Badge> : null}
+					</Badge>
+				) : null}
 			</Stack>
-			{showDueDate ? (
-				<Text variant="body-sm" className="alphone-tasks__due">
-					{formatDue(task.dueOn)}
-				</Text>
-			) : null}
-			{done ? null : (
-				<Button
-					variant="minimal"
-					tone="neutral"
-					size="compact"
-					className="alphone-tasks__push"
-					onClick={() => controls.onPush(task)}
-				>
-					{__('Postpone', 'alphone')}
-				</Button>
-			)}
+			<Stack direction="row" gap="md" align="center" className="alphone-tasks__schedule">
+				{showDueDate ? (
+					<Text variant="body-sm" className="alphone-tasks__due">
+						{formatDue(task.dueOn)}
+					</Text>
+				) : null}
+				{done ? null : (
+					<Button
+						variant="minimal"
+						tone="neutral"
+						size="compact"
+						className="alphone-tasks__push"
+						onClick={() => controls.onPush(task)}
+					>
+						{__('Postpone', 'alphone')}
+					</Button>
+				)}
+			</Stack>
 		</Stack>
 	)
 }

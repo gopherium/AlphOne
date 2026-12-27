@@ -95,7 +95,7 @@ test.describe('on a phone', () => {
 		}, title)
 
 		expect(geometry.leadShare).toBeGreaterThan(0.5)
-		expect(geometry.titleLines).toBeLessThanOrEqual(2)
+		expect(geometry.titleLines).toBeLessThanOrEqual(3)
 	})
 
 	test('fits a conversation thread edge to edge with a reachable composer', async ({

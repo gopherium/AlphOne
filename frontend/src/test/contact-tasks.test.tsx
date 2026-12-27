@@ -259,6 +259,18 @@ test('sets the High badge right after the title, in the group that shares the ro
 	expect(badge.parentElement).toHaveClass('alphone-tasks__lead')
 })
 
+test('groups the due date with Postpone, so both move to the next line together', async () => {
+	tasks = [taskRow(callID, 'Call her back', today)]
+
+	renderAt(`/contacts/${contactID}`)
+
+	const row = await screen.findByRole('listitem', { name: 'Call her back' })
+	const group = within(row).getByText(dueLabel(today)).parentElement
+	expect(group).toHaveClass('alphone-tasks__schedule')
+	expect(group?.parentElement).toBe(row)
+	expect(group).toContainElement(within(row).getByRole('button', { name: 'Postpone' }))
+})
+
 test('opens a task from the contact page', async () => {
 	server.use(
 		graphql.query('TaskDetail', () =>

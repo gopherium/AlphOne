@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
 
 import { createTask, graph } from '../graph'
+import { taskRowPlacement } from '../taskrow'
 
 /** Box is the part of a bounding box the layout checks read. */
 type Box = { x: number; y: number; width: number; height: number }
@@ -12,9 +13,14 @@ type Box = { x: number; y: number; width: number; height: number }
  * Creates a contact holding one open task, with a text field defined, and returns the contact id.
  * @param request - The request context carrying the credential.
  * @param stamp - The number that keeps this run's names apart.
+ * @param taskFields - The fields the task gets on top of its title, its day and its contact.
  * @returns The id of the created contact.
  */
-async function seedContact(request: APIRequestContext, stamp: number): Promise<string> {
+async function seedContact(
+	request: APIRequestContext,
+	stamp: number,
+	taskFields: Record<string, unknown>,
+): Promise<string> {
 	await graph(
 		request,
 		'mutation($name: String!, $label: String!) { defineField(name: $name, label: $label, kind: TEXT) { id } }',
@@ -29,6 +35,7 @@ async function seedContact(request: APIRequestContext, stamp: number): Promise<s
 		title: `Approve the pricing before the renewal ${stamp}`,
 		dueOn: new Date().toISOString().slice(0, 10),
 		contactId: created.createContact.id,
+		...taskFields,
 	})
 	return created.createContact.id
 }
@@ -51,11 +58,17 @@ async function boxOf(page: Page, locator: ReturnType<Page['locator']>): Promise<
  * @param page - The page to drive.
  * @param request - The request context carrying the credential.
  * @param size - The viewport to open the contact at.
+ * @param taskFields - The fields the contact's task gets on top of its title, its day and its contact.
  * @returns The boxes of the task list and the Fields heading.
  */
-async function openContact(page: Page, request: APIRequestContext, size: { width: number; height: number }) {
+async function openContact(
+	page: Page,
+	request: APIRequestContext,
+	size: { width: number; height: number },
+	taskFields: Record<string, unknown> = {},
+) {
 	const stamp = Date.now()
-	const id = await seedContact(request, stamp)
+	const id = await seedContact(request, stamp, taskFields)
 	await page.setViewportSize(size)
 	await page.goto(`/contacts/${id}`)
 	const taskListBox = await boxOf(page, page.getByRole('list', { name: 'Contact tasks' }))
@@ -102,20 +115,42 @@ test('keeps the title, the due date and Postpone of a normal contact task on one
 }) => {
 	const { stamp } = await openContact(page, request, { width: 1280, height: 720 })
 	const row = page.getByRole('listitem', { name: `Approve the pricing before the renewal ${stamp}`, exact: true })
-	await expect(row.getByRole('button', { name: 'Postpone', exact: true })).toBeVisible()
 
-	const line = await row.evaluate((node) => {
-		const title = node.querySelector('.alphone-tasks__title')?.getBoundingClientRect()
-		const beside = (selector: string) => {
-			const box = node.querySelector(selector)?.getBoundingClientRect()
-			const middle = box ? box.top + box.height / 2 : Number.NaN
-			return title !== undefined && middle > title.top && middle < title.bottom
-		}
-		return { due: beside('.alphone-tasks__due'), postpone: beside('.alphone-tasks__push') }
-	})
-
-	expect(line, 'the due date and Postpone sit on the title line').toEqual({ due: true, postpone: true })
+	expect(await taskRowPlacement(row)).toMatchObject({ isDueOnTitleLine: true, isPostponeOnTitleLine: true })
 })
+
+for (const width of [1280, 1920]) {
+	test(`keeps the due date and Postpone of a High timed contact task on its title line at ${width} pixels`, async ({
+		page,
+		request,
+	}) => {
+		const { stamp } = await openContact(page, request, { width, height: 900 }, { priority: 1, dueTime: '09:30' })
+		const row = page.getByRole('listitem', { name: `Approve the pricing before the renewal ${stamp}`, exact: true })
+		await expect(row.getByText('High', { exact: true })).toBeVisible()
+
+		expect(await taskRowPlacement(row)).toMatchObject({ isDueOnTitleLine: true, isPostponeOnTitleLine: true })
+	})
+}
+
+for (const width of [320, 390, 440]) {
+	test(`sets the due date and Postpone of a High contact task side by side under its title at ${width} pixels`, async ({
+		page,
+		request,
+	}) => {
+		const { stamp } = await openContact(page, request, { width, height: 844 }, { priority: 1, dueTime: '09:30' })
+		const row = page.getByRole('listitem', { name: `Approve the pricing before the renewal ${stamp}`, exact: true })
+		await expect(row.getByText('High', { exact: true })).toBeVisible()
+
+		const placement = await taskRowPlacement(row)
+
+		expect(placement).toMatchObject({
+			isDueOnTitleLine: false,
+			isPostponeOnTitleLine: false,
+			isDueLevelWithPostpone: true,
+		})
+		expect(placement.titleShare, 'the title is squeezed').toBeGreaterThan(0.4)
+	})
+}
 
 test('moves the fields under the tasks on a phone', async ({ page, request }) => {
 	const { taskListBox, fieldsHeadingBox } = await openContact(page, request, { width: 390, height: 844 })
