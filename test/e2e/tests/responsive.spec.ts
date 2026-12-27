@@ -135,6 +135,27 @@ test.describe('on a phone', () => {
 		expect(geometry.canvasOverflows).toBe(false)
 	})
 
+	test('spans the screen with each conversation row and draws its focus ring inside the row', async ({
+		page,
+		request,
+	}) => {
+		const stamp = Date.now()
+		const contactName = `Maria ${stamp}`
+		await deliverInboundText(request, `1889${stamp}`, contactName, 'hello')
+
+		await page.goto('/whatsapp')
+		const row = page.getByRole('link').filter({ hasText: contactName })
+		await row.focus()
+
+		const geometry = await row.evaluate((element) => {
+			const { left, right } = element.getBoundingClientRect()
+			const { outlineOffset, outlineStyle, outlineWidth } = getComputedStyle(element)
+			return { left, right, outlineStyle, ringOutset: parseFloat(outlineOffset) + parseFloat(outlineWidth) }
+		})
+
+		expect(geometry).toEqual({ left: 0, right: phone.width, outlineStyle: 'solid', ringOutset: 0 })
+	})
+
 	test('reaches another section through the drawer', async ({ page }) => {
 		await page.goto('/tasks')
 		await page.getByRole('button', { name: 'Open navigation panel' }).click()

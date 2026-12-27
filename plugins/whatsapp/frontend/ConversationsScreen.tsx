@@ -3,6 +3,7 @@
 import { ListEmpty, PageScreen, SMALL_VIEWPORT, __, comment, useMediaQuery } from '@alphone/frontend-sdk'
 
 import { ConversationList } from './ConversationList'
+import './whatsapp.css'
 
 /**
  * Renders the prompt to pick a conversation, or the conversations themselves while the sidebar is a drawer.
@@ -11,7 +12,11 @@ import { ConversationList } from './ConversationList'
 export function ConversationsScreen() {
 	const isSmallViewport = useMediaQuery(SMALL_VIEWPORT)
 	return (
-		<PageScreen title={__('Conversations', 'alphone-whatsapp')} headingLevel={2}>
+		<PageScreen
+			title={__('Conversations', 'alphone-whatsapp')}
+			headingLevel={2}
+			className="alphone-plugin-whatsapp-conversations"
+		>
 			{isSmallViewport ? (
 				<ConversationList />
 			) : (

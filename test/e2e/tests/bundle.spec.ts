@@ -31,6 +31,9 @@ const componentsRules = '.components-'
 /** emailRules is the class prefix every rule of the email plugin's stylesheet carries. */
 const emailRules = '.alphone-plugin-email'
 
+/** whatsAppClassPrefix is the class prefix every rule of the WhatsApp plugin's stylesheet carries. */
+const whatsAppClassPrefix = '.alphone-plugin-whatsapp'
+
 /**
  * Returns the built asset whose name starts with the given prefix.
  * @param prefix - The chunk name before its hash.
@@ -174,6 +177,13 @@ test('the fields, WhatsApp and import screens each load on demand', () => {
 	for (const screen of ['FieldsScreen-', 'ConversationsScreen-', 'ThreadScreen-', 'ImportScreen-']) {
 		expect(eagerScripts()).not.toContain(chunk(screen, '.js'))
 	}
+})
+
+test('the WhatsApp conversations page loads its stylesheet on demand', () => {
+	const sheets = assetsWithText('.css', whatsAppClassPrefix)
+
+	expect(sheets, 'one stylesheet carries the WhatsApp rules').toHaveLength(1)
+	expect(eagerStylesheets()).not.toContain(sheets[0])
 })
 
 test('the WhatsApp sidebar and the contact fields panel each load on demand', () => {
