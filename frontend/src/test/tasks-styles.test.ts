@@ -127,12 +127,12 @@ test('lowers the first title line to the middle of Postpone, on the rows that sh
 })
 
 test('keeps the High badge at its own width, centred on the first title line without growing the line', () => {
-	const line = '--wpds-typography-line-height-sm'
-	const badge = '--wpds-dimension-size-sm'
+	const lineHeight = '--wpds-typography-line-height-sm'
+	const badgeHeight = '--wpds-dimension-size-sm'
 
 	expect(declarations('.alphone-tasks__priority')).toEqual({
 		flex: 'none',
-		'margin-block': `calc((var(${line}) - var(${badge})) / 2)`,
+		'margin-block': `calc((var(${lineHeight}) - var(${badgeHeight})) / 2)`,
 	})
 })
 
