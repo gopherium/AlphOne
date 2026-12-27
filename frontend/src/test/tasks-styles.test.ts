@@ -102,7 +102,11 @@ test('gives the time and the title one lead group that takes the row share, the 
 	expect(declarations('.alphone-tasks__lead')).toEqual({ flex: '999', 'min-width': '0' })
 	expect(declarations(dueDateListsSelector)).toEqual({ 'flex-basis': '45%' })
 	expect(declarations('.alphone-tasks__lead', phone)).toEqual({ 'flex-basis': '57%' })
-	expect(declarations('.alphone-tasks__title')).toEqual({ flex: '1', 'min-width': '0' })
+	expect(declarations('.alphone-tasks__title')).toEqual({
+		flex: '1',
+		'min-width': '0',
+		'overflow-wrap': 'anywhere',
+	})
 	expect(declarations('.alphone-tasks__contact-block .alphone-tasks__title')).toEqual({})
 	expect(declarations('.alphone-tasks__title', phone)).toEqual({})
 })
@@ -111,6 +115,16 @@ test('keeps the due date and Postpone in one group that wraps whole and never sh
 	expect(declarations('.alphone-tasks__schedule')).toEqual({ flex: '1 0 auto' })
 	expect(declarations('.alphone-tasks__schedule:empty')).toEqual({ display: 'none' })
 	expect(declarations('.alphone-tasks__push')).toEqual({ flex: 'none', 'margin-inline-start': 'auto' })
+})
+
+test('keeps the High badge at its own width, centred on the first title line without growing the line', () => {
+	const line = '--wpds-typography-line-height-sm'
+	const badge = '--wpds-dimension-size-sm'
+
+	expect(declarations('.alphone-tasks__priority')).toEqual({
+		flex: 'none',
+		'margin-block': `calc((var(${line}) - var(${badge})) / 2)`,
+	})
 })
 
 test('draws each day arrow square with no side padding, as WordPress draws an icon button', () => {

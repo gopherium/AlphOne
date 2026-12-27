@@ -343,11 +343,12 @@
 .alphone-tasks__title {
 	flex: 1;
 	min-width: 0;
+	overflow-wrap: anywhere;
 }
 
-/* The title gives up room to the badge and wraps its words; the badge keeps its width. */
 .alphone-tasks__priority {
 	flex: none;
+	margin-block: calc((var(--wpds-typography-line-height-sm) - var(--wpds-dimension-size-sm)) / 2);
 }
 
 .alphone-tasks__title--done {

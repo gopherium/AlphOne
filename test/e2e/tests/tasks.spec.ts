@@ -662,7 +662,7 @@ test('sets the due date and Postpone of a High overdue task side by side under i
 	}
 })
 
-test('keeps Postpone on the title line with and without the High badge, on a phone', async ({
+test('keeps Postpone on the title line with and without the High badge, clear of a long word, on a phone', async ({
 	page,
 	request,
 }) => {
@@ -679,6 +679,24 @@ test('keeps Postpone on the title line with and without the High badge, on a pho
 		const placement = await taskRowPlacement(page.getByRole('listitem', { name: title, exact: true }))
 		expect(placement.isPostponeOnTitleLine, `Postpone leaves the title line of ${title}`).toBe(true)
 	}
+
+	const highRow = page.getByRole('listitem', { name: highTitle, exact: true })
+	const badgePosition = await highRow.locator('.alphone-tasks__priority').evaluate((badge) => {
+		const box = badge.getBoundingClientRect()
+		return { left: box.left, middle: box.top + box.height / 2 }
+	})
+	const titleTextPosition = await highRow.getByRole('link', { name: highTitle, exact: true }).evaluate((link) => {
+		const lineBoxes = [...link.getClientRects()]
+		return {
+			right: Math.max(...lineBoxes.map((box) => box.right)),
+			firstLineMiddle: lineBoxes[0].top + lineBoxes[0].height / 2,
+		}
+	})
+	expect(titleTextPosition.right, 'the long word runs under the badge').toBeLessThanOrEqual(badgePosition.left)
+	expect(
+		Math.abs(badgePosition.middle - titleTextPosition.firstLineMiddle),
+		'the badge sits off the first title line',
+	).toBeLessThanOrEqual(1)
 })
 
 test('sets the time level with the first line of a wrapped title and of a title with its contact, on a phone', async ({
