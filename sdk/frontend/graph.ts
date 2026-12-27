@@ -6,9 +6,9 @@ import { cacheExchange } from '@urql/exchange-graphcache'
 import { relayPagination } from '@urql/exchange-graphcache/extras'
 import { retryExchange } from '@urql/exchange-retry'
 import { createClient as createEventStreamClient } from 'graphql-sse'
-import { Client, fetchExchange, getOperationName, subscriptionExchange } from 'urql'
-import type { CombinedError, Exchange, Operation } from 'urql'
-import { pipe, tap } from 'wonka'
+import { Client, composeExchanges, fetchExchange, getOperationName, subscriptionExchange } from 'urql'
+import type { CombinedError, Exchange, Operation, OperationResult } from 'urql'
+import { map, pipe, tap } from 'wonka'
 
 import { ValidationError, validationMessage } from './errors'
 import type { FrontendPlugin } from './index'
@@ -333,19 +333,39 @@ export function graphKeysOf(plugins: readonly GraphKeyedPlugin[]): GraphKeys {
 }
 
 /**
+ * Returns a result without its data when it is a read the graph failed.
+ * @param result - The result of an operation.
+ * @returns The result, the same one unless it is a failed read.
+ */
+function withoutDataOfFailedRead(result: OperationResult): OperationResult {
+	return result.operation.kind === 'query' && result.error !== undefined ? { ...result, data: undefined } : result
+}
+
+/**
+ * Passes the graph's results on, a failed read without its data.
+ * @param input - The exchange the results come from.
+ * @returns The function handing operations on.
+ */
+const failedReadExchange: Exchange = ({ forward }) => (operations$) =>
+	pipe(forward(operations$), map(withoutDataOfFailedRead))
+
+/**
  * Returns the normalized cache exchange configured for the AlphOne schema and the plugins' types.
  * @param keys - The keys the cache files each type without an id by.
- * @returns The cache exchange.
+ * @returns The cache exchange, which stores nothing of a failed read.
  */
 export function graphCacheExchange(keys: GraphKeys): Exchange {
-	return cacheExchange({
-		keys,
-		resolvers: {
-			Query: {
-				contacts: relayPagination(),
+	return composeExchanges([
+		cacheExchange({
+			keys,
+			resolvers: {
+				Query: {
+					contacts: relayPagination(),
+				},
 			},
-		},
-	})
+		}),
+		failedReadExchange,
+	])
 }
 
 /**
