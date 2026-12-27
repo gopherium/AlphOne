@@ -7,7 +7,7 @@ import { beforeEach, expect, test } from 'vitest'
 
 import { sessionQueryKey } from '@gopherium/react-auth'
 import { gate } from './gate'
-import { buttonClasses, renderAt } from './render'
+import { buttonClasses, enclosingBadge, renderAt } from './render'
 
 const contactID = '0198c000-0000-7000-8000-000000000401'
 const callID = '0198c000-0000-7000-8000-000000000402'
@@ -248,16 +248,15 @@ test('leaves the contact name off the tasks on their own contact page', async ()
 	expect(within(contactTasksList).getAllByRole('link')).toHaveLength(2)
 })
 
-test('keeps the High badge inside the task lead, so Postpone stays on the title line', async () => {
+test('sets the High badge right after the title, in the group that shares the row with Postpone', async () => {
 	tasks = [{ ...taskRow(callID, 'Call her back', today), priority: 1 }]
-	renderAt(`/contacts/${contactID}`)
-	await screen.findByRole('list', { name: 'Contact tasks' })
-	const row = screen.getByRole('listitem', { name: 'Call her back' })
-	const badge = within(row).getByText('High')
-	const lead = row.querySelector('.alphone-tasks__lead')
 
-	expect(lead?.contains(badge) ?? false).toBe(true)
-	expect(lead?.lastElementChild).toBe(badge)
+	renderAt(`/contacts/${contactID}`)
+
+	const row = await screen.findByRole('listitem', { name: 'Call her back' })
+	const badge = enclosingBadge(within(row).getByText('High'))
+	expect(row.querySelector('.alphone-tasks__title')?.nextElementSibling).toBe(badge)
+	expect(badge.parentElement).toHaveClass('alphone-tasks__lead')
 })
 
 test('opens a task from the contact page', async () => {
