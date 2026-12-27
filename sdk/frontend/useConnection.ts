@@ -5,6 +5,7 @@ import { getOperationName, useQuery } from 'urql'
 import type { AnyVariables, Client, TypedDocumentNode, UseQueryState } from 'urql'
 
 import { useGraph } from './GraphProvider'
+import { useLastAnswer } from './lastAnswer'
 
 /** ConnectionPage is one Relay page as the graph serializes it. */
 export interface ConnectionPage<TNode> {
@@ -16,7 +17,7 @@ export interface ConnectionPage<TNode> {
 export interface ConnectionResult<TNode, TData = unknown> {
 	/** rows are every node loaded so far, first page first, each listed once. */
 	rows: TNode[]
-	/** data is the whole document of the first page query's newest answer. */
+	/** data is the whole document of the first page query's newest answer, kept while a reread of it fails. */
 	data: TData | undefined
 	/** isPending reports that the first page has not arrived. */
 	isPending: boolean
@@ -56,11 +57,13 @@ interface pageLoader<TNode> extends loaderSnapshot<TNode> {
 	isRereadWanted: boolean
 }
 
-/** loaderInput is what a loader reads with: the graph client, the options, the first page and the pause flag. */
+/** loaderInput is what a loader reads with: the graph client, the options, the query's pages and the pause flag. */
 interface loaderInput<TData, TVariables extends AnyVariables, TNode> {
 	client: Client
 	options: ConnectionOptions<TData, TVariables, TNode>
 	firstPage: ConnectionPage<TNode> | undefined
+	/** pageToCopy is the first page whose rows replace the kept ones, undefined once a read of it failed. */
+	pageToCopy: ConnectionPage<TNode> | undefined
 	isPaused: boolean
 }
 
@@ -93,13 +96,16 @@ export function useConnection<TData, TVariables extends AnyVariables, TNode exte
 		pause: options.pause,
 		requestPolicy: 'cache-and-network',
 	})
-	const queryPage = pageIn(result.data, options.select)
-	const firstPage = answers(result, variables) ? queryPage : undefined
+	const data = useListDocument(result, variables)
+	const queryPage = pageIn(data, options.select)
+	const firstPage = isAnswerTo(result, variables) ? queryPage : undefined
+	const pageToCopy = result.data === undefined ? undefined : firstPage
 	const [snapshot, setSnapshot] = useState<loaderSnapshot<TNode>>(() => emptySnapshot(variablesKey))
 	const isPaused = options.pause === true
-	const inputRef = useRef<loaderInput<TData, TVariables, TNode>>({ client: graph.client, options, firstPage, isPaused })
+	const input = { client: graph.client, options, firstPage, pageToCopy, isPaused }
+	const inputRef = useRef<loaderInput<TData, TVariables, TNode>>(input)
 	useEffect(() => {
-		inputRef.current = { client: graph.client, options, firstPage, isPaused }
+		inputRef.current = input
 	})
 	const loader = usePageLoader<TData, TVariables, TNode>(
 		graph,
@@ -110,13 +116,13 @@ export function useConnection<TData, TVariables extends AnyVariables, TNode exte
 		setSnapshot,
 	)
 	useEffect(() => {
-		copyQueryRowsIntoPages(loader, firstPage, () => setSnapshot(snapshotOf(loader)))
+		copyQueryRowsIntoPages(loader, pageToCopy, () => setSnapshot(snapshotOf(loader)))
 	})
 	const snapshotForVariables = snapshot.variablesKey === variablesKey ? snapshot : emptySnapshot<TNode>(variablesKey)
 	const lastPage = snapshotForVariables.pages.at(-1) ?? firstPage
 	return {
 		rows: rowsOf(snapshotForVariables.pages.length > 0 ? snapshotForVariables.pages : [queryPage]),
-		data: result.data,
+		data,
 		isPending: result.fetching && queryPage === undefined,
 		isError: result.error !== undefined || snapshotForVariables.hasFailed,
 		hasNextPage: lastPage?.pageInfo.hasNextPage === true,
@@ -127,6 +133,19 @@ export function useConnection<TData, TVariables extends AnyVariables, TNode exte
 			await runWaitingJobs(loader, inputRef, showPages)
 		},
 	}
+}
+
+/**
+ * Returns the document a list shows: the query's own or, when its last read failed, the one it answered with before.
+ * @param result - The query state.
+ * @param variables - The variables the query runs with now.
+ * @returns The document, undefined when the query never answered these variables.
+ */
+function useListDocument<TData>(result: UseQueryState<TData>, variables: object): TData | undefined {
+	const hasAnswer = result.error === undefined && result.data !== undefined && isAnswerTo(result, variables)
+	const lastAnswer = useLastAnswer(hasAnswer ? result : undefined)
+	const isLastAnswerShown = result.data === undefined && lastAnswer !== undefined && isAnswerTo(lastAnswer, variables)
+	return isLastAnswerShown ? lastAnswer.data : result.data
 }
 
 /**
@@ -353,7 +372,7 @@ async function reread<TData, TVariables extends AnyVariables, TNode extends rowW
 		loader.isFetchingNextPage = false
 		return
 	}
-	loader.pages = pagesWithQueryRows(pagesUnlessFirstOnly(pages), inputRef.current.firstPage)
+	loader.pages = pagesWithQueryRows(pagesUnlessFirstOnly(pages), inputRef.current.pageToCopy)
 	loader.pagesRefetchCount = refetchCount
 }
 
@@ -390,7 +409,7 @@ async function readNextPage<TData, TVariables extends AnyVariables, TNode extend
 	loader.isFetchingNextPage = false
 	loader.hasFailed = pagesRead === undefined
 	if (pagesRead !== undefined) {
-		loader.pages = pagesWithQueryRows([...loader.pages, ...pagesRead], inputRef.current.firstPage)
+		loader.pages = pagesWithQueryRows([...loader.pages, ...pagesRead], inputRef.current.pageToCopy)
 		loader.pagesRefetchCount = refetchCount
 	}
 }
@@ -557,7 +576,7 @@ async function readPage<TData, TVariables extends AnyVariables, TNode>(
  * @param variables - The variables the query runs with now.
  * @returns Whether the state belongs to them.
  */
-function answers<TData>(result: UseQueryState<TData>, variables: object): boolean {
+function isAnswerTo<TData>(result: UseQueryState<TData>, variables: object): boolean {
 	return JSON.stringify(result.operation?.variables) === JSON.stringify(variables)
 }
 

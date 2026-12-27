@@ -439,6 +439,102 @@ test('reports the failure when the next page cannot be loaded and keeps the rows
 	expect(titles(result.current.rows)).toEqual(['Call the supplier'])
 })
 
+test('keeps the list and its document and reports the failure when a reread of its only page fails', async () => {
+	let isFailing = false
+	server.use(
+		graphql.query('Tasks', () =>
+			isFailing
+				? HttpResponse.json({ data: null, errors: [{ message: 'boom' }] })
+				: HttpResponse.json({ data: { tasks: pageOf(rowsOf('Call the supplier'), true) } }),
+		),
+	)
+	const graph = createGraphClient({ onSessionExpired: vi.fn() })
+	const { result } = renderConnection({ first: 1 }, graph)
+	await waitFor(() => expect(result.current.hasNextPage).toBe(true))
+	const listedDocument = result.current.data
+
+	isFailing = true
+	graph.refetch(['Tasks'])
+
+	await waitFor(() => expect(result.current.isError).toBe(true))
+	expect(titles(result.current.rows)).toEqual(['Call the supplier'])
+	expect(result.current.data).toEqual(listedDocument)
+	expect(result.current.hasNextPage).toBe(true)
+
+	isFailing = false
+	graph.refetch(['Tasks'])
+
+	await waitFor(() => expect(result.current.isError).toBe(false))
+	expect(titles(result.current.rows)).toEqual(['Call the supplier'])
+})
+
+test('lists the rows a reread brings when the query beside it fails', async () => {
+	let title = 'Call the supplier'
+	let isQueryFailing = false
+	server.use(
+		graphql.query('Tasks', async ({ variables }) => {
+			if (isQueryFailing && !('after' in variables)) {
+				return HttpResponse.json({ data: null, errors: [{ message: 'boom' }] })
+			}
+			if (variables.after) {
+				await delay(60)
+				return HttpResponse.json({ data: { tasks: pageOf(rowsOf('Book the courier', 'File the report'), false) } })
+			}
+			return HttpResponse.json({ data: { tasks: pageOf([{ id: 'call', title }, ...rowsOf('Send the quote')], true) } })
+		}),
+	)
+	const { graph, result } = await renderTwoPages()
+
+	title = 'Call the new supplier'
+	isQueryFailing = true
+	graph.refetch(['Tasks'])
+
+	await waitFor(() => expect(result.current.rows[0]?.title).toBe('Call the new supplier'))
+	expect(result.current.isError).toBe(true)
+	expect(result.current.rows).toHaveLength(4)
+})
+
+test('keeps its rows when it is paused after a refresh failed', async () => {
+	let isFailing = false
+	server.use(
+		graphql.query('Tasks', () =>
+			isFailing
+				? HttpResponse.json({ data: null, errors: [{ message: 'boom' }] })
+				: HttpResponse.json({ data: { tasks: pageOf(rowsOf('Call the supplier'), false) } }),
+		),
+	)
+	const graph = createGraphClient({ onSessionExpired: vi.fn() })
+	const { result, rerender } = renderSwitchable({ variables: { first: 1 } }, graph)
+	await waitFor(() => expect(result.current.rows).toHaveLength(1))
+	isFailing = true
+	graph.refetch(['Tasks'])
+	await waitFor(() => expect(result.current.isError).toBe(true))
+
+	rerender({ variables: { first: 1 }, pause: true })
+
+	await waitFor(() => expect(result.current.isError).toBe(false))
+	expect(titles(result.current.rows)).toEqual(['Call the supplier'])
+})
+
+test('lists no row of the old list when the read of a new one fails', async () => {
+	server.use(
+		graphql.query('Tasks', ({ variables }) =>
+			variables.status === 'done'
+				? HttpResponse.json({ data: null, errors: [{ message: 'boom' }] })
+				: HttpResponse.json({ data: { tasks: pageOf(rowsOf('Call the supplier'), false) } }),
+		),
+	)
+	const { result, rerender } = renderConnection({ first: 1, status: 'open' })
+	await waitFor(() => expect(titles(result.current.rows)).toEqual(['Call the supplier']))
+
+	rerender({ variables: { first: 1, status: 'done' } })
+
+	await waitFor(() => expect(result.current.isError).toBe(true))
+	expect(result.current.rows).toEqual([])
+	expect(result.current.data).toBeUndefined()
+	expect(result.current.hasNextPage).toBe(false)
+})
+
 test('starts from the first page again when the variables change', async () => {
 	const asked = servePaged(() => rowsOf('Call the supplier', 'Send the quote', 'Book the courier'))
 	const { result, rerender } = renderConnection({ first: 2, status: 'open' })
