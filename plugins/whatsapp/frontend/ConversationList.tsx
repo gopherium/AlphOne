@@ -32,21 +32,21 @@ const chosenNumberKey = 'alphone-whatsapp-chosen-number'
 const everyNumber = 'every-number'
 
 /**
- * useChosenNumber holds the number the list is narrowed to in the tab.
- * @param offered - The numbers the filter offers, none when it shows no filter.
- * @returns The chosen number, absent for every number, beside the function choosing another.
+ * Returns the number the list is narrowed to in the tab.
+ * @param selectableNumbers - The numbers the filter lists, none when it is not shown.
+ * @returns The identifier of the chosen number, absent for every number, beside the function choosing another.
  */
-function useChosenNumber(offered: readonly ConnectedNumber[]) {
-	const [held, setHeld] = useState(() => sessionStorage.getItem(chosenNumberKey))
+function useChosenNumber(selectableNumbers: readonly ConnectedNumber[]) {
+	const [storedIdentifier, setStoredIdentifier] = useState(() => sessionStorage.getItem(chosenNumberKey))
 	return {
-		chosen: offered.find((number) => number.identifier === held)?.identifier,
-		choose: (next: string | null) => {
-			setHeld(next)
-			if (next === null) {
+		chosenNumberIdentifier: selectableNumbers.find((number) => number.identifier === storedIdentifier)?.identifier,
+		chooseNumber: (identifier: string | null) => {
+			setStoredIdentifier(identifier)
+			if (identifier === null) {
 				sessionStorage.removeItem(chosenNumberKey)
 				return
 			}
-			sessionStorage.setItem(chosenNumberKey, next)
+			sessionStorage.setItem(chosenNumberKey, identifier)
 		},
 	}
 }
@@ -67,12 +67,12 @@ function statusLabels(): Record<string, string> {
  */
 function NumberFilter({
 	numbers,
-	chosen,
+	chosenNumberIdentifier,
 	onChoose,
 }: {
 	numbers: readonly ConnectedNumber[]
-	chosen: string | undefined
-	onChoose: (number: string | null) => void
+	chosenNumberIdentifier: string | undefined
+	onChoose: (identifier: string | null) => void
 }) {
 	const items = [
 		{ value: everyNumber, label: __('All numbers', 'alphone-whatsapp') },
@@ -83,7 +83,7 @@ function NumberFilter({
 			className="alphone-conversation-filter"
 			label={__('Filter by number', 'alphone-whatsapp')}
 			items={items}
-			value={items.find((item) => item.value === (chosen ?? everyNumber))}
+			value={items.find((item) => item.value === (chosenNumberIdentifier ?? everyNumber))}
 			onValueChange={(item) => onChoose(
 				numbers.find((number) => number.identifier === item?.value)?.identifier ?? null,
 			)}
@@ -107,10 +107,10 @@ function statusLabel(status: string): string {
  */
 function ConversationSummary({
 	conversation,
-	showNumber,
+	showsNumber,
 }: {
 	conversation: Conversation
-	showNumber: boolean
+	showsNumber: boolean
 }) {
 	return (
 		<span className="alphone-conversation">
@@ -125,7 +125,7 @@ function ConversationSummary({
 					{formatListTime(new Date(conversation.lastActivityAt), new Date())}
 				</time>
 			</span>
-			{showNumber && conversation.number ? (
+			{showsNumber && conversation.number ? (
 				<span className="alphone-conversation__number">
 					<VisuallyHidden render={<span />}>
 						{__('WhatsApp number', 'alphone-whatsapp')}
@@ -151,17 +151,17 @@ function ConversationSummary({
  * @returns The rows or the status message.
  */
 function ConversationRows({
-	error,
+	hasError,
 	rows,
-	chosen,
-	showNumber,
+	chosenNumberIdentifier,
+	showsNumber,
 }: {
-	error: boolean
+	hasError: boolean
 	rows: readonly Conversation[] | undefined
-	chosen: string | undefined
-	showNumber: boolean
+	chosenNumberIdentifier: string | undefined
+	showsNumber: boolean
 }) {
-	if (error) {
+	if (hasError) {
 		return <Text role="alert">{__('Conversations could not be loaded.', 'alphone-whatsapp')}</Text>
 	}
 	if (!rows) {
@@ -170,7 +170,7 @@ function ConversationRows({
 	if (rows.length === 0) {
 		return (
 			<Text role="status">
-				{chosen === undefined
+				{chosenNumberIdentifier === undefined
 					? __('No conversations yet.', 'alphone-whatsapp')
 					: __('No conversations on this number.', 'alphone-whatsapp')}
 			</Text>
@@ -185,7 +185,7 @@ function ConversationRows({
 					params={{ conversationId: conversation.id }}
 					icon={comment}
 				>
-					<ConversationSummary conversation={conversation} showNumber={showNumber} />
+					<ConversationSummary conversation={conversation} showsNumber={showsNumber} />
 				</NavigationItem>
 			))}
 		</NavigationList>
@@ -193,27 +193,29 @@ function ConversationRows({
 }
 
 /**
- * Renders the sidebar conversation list, with live updates and a filter when the workspace holds more than one number.
+ * Renders the conversation list, with live updates and a filter when the workspace holds more than one number.
  * @returns The filter beside the conversation rows or their status message.
  */
 export function ConversationList() {
 	useLiveUpdates()
 	const numbers = useConnectedNumbers()
-	const manyNumbers = numbers.length > 1
-	const { chosen, choose } = useChosenNumber(manyNumbers ? numbers : [])
+	const hasManyNumbers = numbers.length > 1
+	const { chosenNumberIdentifier, chooseNumber } = useChosenNumber(hasManyNumbers ? numbers : [])
 	const [conversations] = useGraphQuery({
 		query: conversationsQuery,
-		variables: { number: chosen },
+		variables: { number: chosenNumberIdentifier },
 		requestPolicy: 'cache-and-network',
 	})
 	return (
 		<>
-			{manyNumbers ? <NumberFilter numbers={numbers} chosen={chosen} onChoose={choose} /> : null}
+			{hasManyNumbers ? (
+				<NumberFilter numbers={numbers} chosenNumberIdentifier={chosenNumberIdentifier} onChoose={chooseNumber} />
+			) : null}
 			<ConversationRows
-				error={conversations.error !== undefined}
+				hasError={conversations.error !== undefined}
 				rows={conversations.data?.whatsAppConversations}
-				chosen={chosen}
-				showNumber={manyNumbers}
+				chosenNumberIdentifier={chosenNumberIdentifier}
+				showsNumber={hasManyNumbers}
 			/>
 		</>
 	)
