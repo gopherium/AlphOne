@@ -3,8 +3,6 @@
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router'
 import type { AnyRoute } from '@tanstack/react-router'
 
-import { Empty } from './Empty'
-
 /**
  * Builds the WhatsApp section route, which carries the sidebar, and the routes that fill its canvas.
  * @param parent - The parent route the WhatsApp routes are mounted beneath.
@@ -18,10 +16,10 @@ export function routes(parent: AnyRoute): AnyRoute[] {
 		staticData: { Sidebar },
 		loader: () => Sidebar.preload?.(),
 	})
-	const emptyRoute = createRoute({
+	const conversationsRoute = createRoute({
 		getParentRoute: () => whatsappRoute,
 		path: '/',
-		component: Empty,
+		component: lazyRouteComponent(() => import('./ConversationsScreen'), 'ConversationsScreen'),
 	})
 	const threadRoute = createRoute({
 		getParentRoute: () => whatsappRoute,
@@ -29,5 +27,5 @@ export function routes(parent: AnyRoute): AnyRoute[] {
 		component: lazyRouteComponent(() => import('./ThreadScreen'), 'ThreadScreen'),
 		staticData: { canvas: 'bleed' },
 	})
-	return [whatsappRoute.addChildren([emptyRoute, threadRoute])]
+	return [whatsappRoute.addChildren([conversationsRoute, threadRoute])]
 }

@@ -16,6 +16,7 @@ import {
 	NavigationList,
 	NavigationScreen,
 	RenameDialog,
+	SMALL_VIEWPORT,
 	UnsavedChangesDialog,
 	listSearch,
 	openOnTap,
@@ -23,6 +24,7 @@ import {
 	useDialogRun,
 	useListRun,
 	useListView,
+	useMediaQuery,
 	useRowOrder,
 	useToaster,
 	useUnsavedText,
@@ -81,6 +83,11 @@ test('hands plugins the list view helpers the admin keeps its lists in, the very
 		[listSearch, openOnTap, useListView],
 		[godminRouter.listSearch, godminRouter.openOnTap, godminRouter.useListView],
 	)
+})
+
+test('hands plugins the small screen query and the hook that reads it, the very ones godmin ships', () => {
+	expectGodminOwn([useMediaQuery], [godmin.useMediaQuery])
+	expect(SMALL_VIEWPORT).toBe(godmin.SMALL_VIEWPORT)
 })
 
 test('hands plugins the list view types godmin writes them in, the view a DataViews view', () => {

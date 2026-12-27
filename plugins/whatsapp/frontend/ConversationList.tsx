@@ -2,6 +2,9 @@
 
 import {
 	Badge,
+	ErrorNotice,
+	ListEmpty,
+	ListNoResults,
 	LoadingScreen,
 	NavigationItem,
 	NavigationList,
@@ -13,7 +16,7 @@ import {
 	comment,
 	useGraphQuery,
 } from '@alphone/frontend-sdk'
-import { useState } from 'react'
+import { useSyncExternalStore } from 'react'
 
 import { formatListTime } from './format'
 import type { WhatsAppConversationsQuery } from './gql/graphql'
@@ -28,27 +31,53 @@ type Conversation = WhatsAppConversationsQuery['whatsAppConversations'][number]
 /** chosenNumberKey names where the browser tab keeps the number the list is narrowed to. */
 const chosenNumberKey = 'alphone-whatsapp-chosen-number'
 
+/** chosenNumberListeners are the functions called each time the chosen number changes. */
+const chosenNumberListeners = new Set<() => void>()
+
 /** everyNumber is the value of the filter's entry for every number. */
 const everyNumber = 'every-number'
 
 /**
- * useChosenNumber holds the number the list is narrowed to in the tab.
- * @param offered - The numbers the filter offers, none when it shows no filter.
- * @returns The chosen number, absent for every number, beside the function choosing another.
+ * Adds a function to call each time the chosen number changes.
+ * @param listener - The function to call.
+ * @returns The function that removes it.
  */
-function useChosenNumber(offered: readonly ConnectedNumber[]) {
-	const [held, setHeld] = useState(() => sessionStorage.getItem(chosenNumberKey))
-	return {
-		chosen: offered.find((number) => number.identifier === held)?.identifier,
-		choose: (next: string | null) => {
-			setHeld(next)
-			if (next === null) {
-				sessionStorage.removeItem(chosenNumberKey)
-				return
-			}
-			sessionStorage.setItem(chosenNumberKey, next)
-		},
+function subscribeToChosenNumber(listener: () => void): () => void {
+	chosenNumberListeners.add(listener)
+	return () => {
+		chosenNumberListeners.delete(listener)
 	}
+}
+
+/**
+ * Returns the chosen number the browser tab stores.
+ * @returns The identifier of the number, null for every number.
+ */
+function storedChosenNumber(): string | null {
+	return sessionStorage.getItem(chosenNumberKey)
+}
+
+/**
+ * Saves the chosen number in the browser tab and tells every list.
+ * @param identifier - The identifier of the number, null for every number.
+ */
+function saveChosenNumber(identifier: string | null) {
+	if (identifier === null) {
+		sessionStorage.removeItem(chosenNumberKey)
+	} else {
+		sessionStorage.setItem(chosenNumberKey, identifier)
+	}
+	chosenNumberListeners.forEach((listener) => listener())
+}
+
+/**
+ * Returns the number every list in the tab is narrowed to.
+ * @param selectableNumbers - The numbers the filter lists, none when it is not shown.
+ * @returns The identifier of the chosen number, absent for every number.
+ */
+function useChosenNumber(selectableNumbers: readonly ConnectedNumber[]): string | undefined {
+	const storedIdentifier = useSyncExternalStore(subscribeToChosenNumber, storedChosenNumber)
+	return selectableNumbers.find((number) => number.identifier === storedIdentifier)?.identifier
 }
 
 /**
@@ -67,12 +96,12 @@ function statusLabels(): Record<string, string> {
  */
 function NumberFilter({
 	numbers,
-	chosen,
+	chosenNumberIdentifier,
 	onChoose,
 }: {
 	numbers: readonly ConnectedNumber[]
-	chosen: string | undefined
-	onChoose: (number: string | null) => void
+	chosenNumberIdentifier: string | undefined
+	onChoose: (identifier: string | null) => void
 }) {
 	const items = [
 		{ value: everyNumber, label: __('All numbers', 'alphone-whatsapp') },
@@ -83,7 +112,7 @@ function NumberFilter({
 			className="alphone-conversation-filter"
 			label={__('Filter by number', 'alphone-whatsapp')}
 			items={items}
-			value={items.find((item) => item.value === (chosen ?? everyNumber))}
+			value={items.find((item) => item.value === (chosenNumberIdentifier ?? everyNumber))}
 			onValueChange={(item) => onChoose(
 				numbers.find((number) => number.identifier === item?.value)?.identifier ?? null,
 			)}
@@ -107,10 +136,10 @@ function statusLabel(status: string): string {
  */
 function ConversationSummary({
 	conversation,
-	showNumber,
+	showsNumber,
 }: {
 	conversation: Conversation
-	showNumber: boolean
+	showsNumber: boolean
 }) {
 	return (
 		<span className="alphone-conversation">
@@ -125,7 +154,7 @@ function ConversationSummary({
 					{formatListTime(new Date(conversation.lastActivityAt), new Date())}
 				</time>
 			</span>
-			{showNumber && conversation.number ? (
+			{showsNumber && conversation.number ? (
 				<span className="alphone-conversation__number">
 					<VisuallyHidden render={<span />}>
 						{__('WhatsApp number', 'alphone-whatsapp')}
@@ -147,34 +176,66 @@ function ConversationSummary({
 }
 
 /**
- * Renders the conversation rows, or a status message while loading, on error, or when empty.
- * @returns The rows or the status message.
+ * Renders the failure to load the conversations, as a notice on the page or one line in the sidebar.
+ * @returns The message.
+ */
+function ConversationsLoadFailure({ isOnPage }: { isOnPage: boolean }) {
+	const message = __('Conversations could not be loaded.', 'alphone-whatsapp')
+	return isOnPage ? <ErrorNotice>{message}</ErrorNotice> : <Text role="alert">{message}</Text>
+}
+
+/**
+ * Renders the message of an empty list, as an empty state on the page or one line in the sidebar.
+ * @returns The message.
+ */
+function NoConversations({
+	chosenNumberIdentifier,
+	isOnPage,
+}: {
+	chosenNumberIdentifier: string | undefined
+	isOnPage: boolean
+}) {
+	if (isOnPage) {
+		return chosenNumberIdentifier === undefined ? (
+			<ListEmpty icon={comment} title={__('No conversations yet', 'alphone-whatsapp')} />
+		) : (
+			<ListNoResults />
+		)
+	}
+	return (
+		<Text role="status">
+			{chosenNumberIdentifier === undefined
+				? __('No conversations yet.', 'alphone-whatsapp')
+				: __('No conversations on this number.', 'alphone-whatsapp')}
+		</Text>
+	)
+}
+
+/**
+ * Renders the conversation rows, or a message while loading, on error, or when empty.
+ * @returns The rows or the message.
  */
 function ConversationRows({
-	error,
+	hasError,
 	rows,
-	chosen,
-	showNumber,
+	chosenNumberIdentifier,
+	showsNumber,
+	isOnPage,
 }: {
-	error: boolean
+	hasError: boolean
 	rows: readonly Conversation[] | undefined
-	chosen: string | undefined
-	showNumber: boolean
+	chosenNumberIdentifier: string | undefined
+	showsNumber: boolean
+	isOnPage: boolean
 }) {
-	if (error) {
-		return <Text role="alert">{__('Conversations could not be loaded.', 'alphone-whatsapp')}</Text>
+	if (hasError) {
+		return <ConversationsLoadFailure isOnPage={isOnPage} />
 	}
 	if (!rows) {
 		return <LoadingScreen label={__('Loading conversations…', 'alphone-whatsapp')} />
 	}
 	if (rows.length === 0) {
-		return (
-			<Text role="status">
-				{chosen === undefined
-					? __('No conversations yet.', 'alphone-whatsapp')
-					: __('No conversations on this number.', 'alphone-whatsapp')}
-			</Text>
-		)
+		return <NoConversations chosenNumberIdentifier={chosenNumberIdentifier} isOnPage={isOnPage} />
 	}
 	return (
 		<NavigationList>
@@ -185,7 +246,7 @@ function ConversationRows({
 					params={{ conversationId: conversation.id }}
 					icon={comment}
 				>
-					<ConversationSummary conversation={conversation} showNumber={showNumber} />
+					<ConversationSummary conversation={conversation} showsNumber={showsNumber} />
 				</NavigationItem>
 			))}
 		</NavigationList>
@@ -193,27 +254,30 @@ function ConversationRows({
 }
 
 /**
- * Renders the sidebar conversation list, with live updates and a filter when the workspace holds more than one number.
- * @returns The filter beside the conversation rows or their status message.
+ * Renders the conversation list, with live updates and a filter when the workspace holds more than one number.
+ * @returns The filter beside the conversation rows or their message.
  */
-export function ConversationList() {
+export function ConversationList({ isOnPage = false }: { isOnPage?: boolean }) {
 	useLiveUpdates()
 	const numbers = useConnectedNumbers()
-	const manyNumbers = numbers.length > 1
-	const { chosen, choose } = useChosenNumber(manyNumbers ? numbers : [])
+	const hasManyNumbers = numbers.length > 1
+	const chosenNumberIdentifier = useChosenNumber(hasManyNumbers ? numbers : [])
 	const [conversations] = useGraphQuery({
 		query: conversationsQuery,
-		variables: { number: chosen },
+		variables: { number: chosenNumberIdentifier },
 		requestPolicy: 'cache-and-network',
 	})
 	return (
 		<>
-			{manyNumbers ? <NumberFilter numbers={numbers} chosen={chosen} onChoose={choose} /> : null}
+			{hasManyNumbers ? (
+				<NumberFilter numbers={numbers} chosenNumberIdentifier={chosenNumberIdentifier} onChoose={saveChosenNumber} />
+			) : null}
 			<ConversationRows
-				error={conversations.error !== undefined}
+				hasError={conversations.error !== undefined}
 				rows={conversations.data?.whatsAppConversations}
-				chosen={chosen}
-				showNumber={manyNumbers}
+				chosenNumberIdentifier={chosenNumberIdentifier}
+				showsNumber={hasManyNumbers}
+				isOnPage={isOnPage}
 			/>
 		</>
 	)

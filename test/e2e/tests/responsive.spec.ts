@@ -107,10 +107,7 @@ test.describe('on a phone', () => {
 		await deliverInboundText(request, `1888${stamp}`, contactName, 'hello')
 
 		await page.goto('/whatsapp')
-		// The conversation list is this section's sidebar, so on a phone it is
-		// reached through the drawer.
-		await page.getByRole('button', { name: 'Open navigation panel' }).click()
-		await page.getByRole('dialog').getByText(contactName).click()
+		await page.getByRole('link').filter({ hasText: contactName }).click()
 		await expect(page.getByRole('log', { name: 'Messages' })).toBeVisible()
 
 		const geometry = await page.evaluate(() => {
@@ -147,6 +144,33 @@ test.describe('on a phone', () => {
 
 		await expect(page.getByRole('heading', { level: 2, name: 'Contacts' })).toBeVisible()
 		await expect(drawer).toBeHidden()
+	})
+})
+
+test.describe('the conversations page on a phone', () => {
+	test.use({ viewport: phone })
+
+	test('spans the screen with each conversation row and draws its focus ring inside the row', async ({
+		page,
+		request,
+	}) => {
+		const stamp = Date.now()
+		const contactName = `Maria ${stamp}`
+		await deliverInboundText(request, `1889${stamp}`, contactName, 'hello')
+
+		await page.goto('/whatsapp')
+		const row = page.getByRole('link').filter({ hasText: contactName })
+		await row.focus()
+
+		const geometry = await row.evaluate((element) => {
+			const { left, right } = element.getBoundingClientRect()
+			const { outlineOffset, outlineStyle, outlineWidth } = getComputedStyle(element)
+			const ringWidth = parseFloat(outlineWidth)
+			return { left, right, outlineStyle, ringWidth, ringOutset: parseFloat(outlineOffset) + ringWidth }
+		})
+
+		expect(geometry).toMatchObject({ left: 0, right: phone.width, outlineStyle: 'solid', ringOutset: 0 })
+		expect(geometry.ringWidth).toBeGreaterThan(0)
 	})
 })
 

@@ -1628,6 +1628,17 @@ chevron. `MenuCount` draws a count. Pass it as the `suffix` of a
 `NavigationItem` or a `DrilldownItem`, for example
 `suffix={<MenuCount count={3} label="3 drafts" />}`.
 
+On a small screen the sub menu is inside the drawer, out of sight. If
+the first page of your section only asks the reader to pick a row, show
+the rows on that page while `useMediaQuery(SMALL_VIEWPORT)` is true, as
+the WhatsApp page does. Both come from `@alphone/frontend-sdk`, and
+`SMALL_VIEWPORT` matches as long as the sidebar is a drawer.
+
+On a page, a `NavigationItem` cannot check what the reader may do. When
+its route or the section's route names a `capability`, the row stays
+hidden there, even from a reader who holds it. In such a section, ask
+`can` on the page and list the rows yourself with the router's `Link`.
+
 A sub menu may load on demand as a `lazyRouteComponent`. Give the
 section route a `loader` that preloads it, as
 `plugins/whatsapp/frontend/routes.tsx` does:

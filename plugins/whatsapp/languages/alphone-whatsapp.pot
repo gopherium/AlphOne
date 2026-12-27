@@ -88,6 +88,9 @@ msgstr ""
 msgid "No conversations on this number."
 msgstr ""
 
+msgid "No conversations yet"
+msgstr ""
+
 msgid "No conversations yet."
 msgstr ""
 

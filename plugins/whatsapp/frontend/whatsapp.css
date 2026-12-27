@@ -1,0 +1,35 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.alphone-plugin-whatsapp-conversations .alphone-conversation-filter {
+	margin-block-end: 0;
+}
+
+.alphone-plugin-whatsapp-conversations .godmin-navigation-list {
+	margin-inline: calc(-1 * var(--godmin-canvas-gutter));
+}
+
+.alphone-plugin-whatsapp-conversations .godmin-navigation-list > li {
+	border-block-start: var(--wpds-border-width-xs) solid var(--wpds-color-stroke-surface-neutral-weak);
+}
+
+.alphone-plugin-whatsapp-conversations .godmin-navigation-item {
+	margin: 0;
+	padding-block: var(--wpds-dimension-padding-sm);
+	padding-inline: calc(var(--godmin-canvas-gutter) - var(--wpds-dimension-padding-xs)) var(--godmin-canvas-gutter);
+	border: 0;
+	border-radius: 0;
+	color: var(--wpds-color-foreground-content-neutral-weak);
+}
+
+.alphone-plugin-whatsapp-conversations .godmin-navigation-item:is(:hover, :focus) {
+	background: var(--wpds-color-background-interactive-neutral-weak-active);
+	color: var(--wpds-color-foreground-interactive-neutral-active);
+}
+
+.alphone-plugin-whatsapp-conversations .godmin-navigation-item:focus-visible {
+	outline-offset: calc(-1 * var(--wpds-border-width-focus));
+}
+
+.alphone-plugin-whatsapp-conversations .alphone-conversation__name {
+	font-weight: var(--wpds-typography-font-weight-emphasis);
+}
