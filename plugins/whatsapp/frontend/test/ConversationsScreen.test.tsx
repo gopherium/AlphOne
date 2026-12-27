@@ -81,7 +81,7 @@ test.each([
 })
 
 test('swaps the prompt for the conversations once the screen turns too narrow for the sidebar', async () => {
-	setViewport({ width: desktopWidth })
+	setViewport({ width: 1024 })
 	renderPluginAt(plugin, '/whatsapp', { session: adminSession })
 	const page = await conversationsPage()
 	await within(page).findByText('No conversation selected')
