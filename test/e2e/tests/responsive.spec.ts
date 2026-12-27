@@ -107,7 +107,6 @@ test.describe('on a phone', () => {
 		await deliverInboundText(request, `1888${stamp}`, contactName, 'hello')
 
 		await page.goto('/whatsapp')
-		// On a phone the conversation list is shown on the page itself.
 		await page.getByRole('link').filter({ hasText: contactName }).click()
 		await expect(page.getByRole('log', { name: 'Messages' })).toBeVisible()
 

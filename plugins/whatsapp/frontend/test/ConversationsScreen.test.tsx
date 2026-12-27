@@ -8,11 +8,11 @@ import {
 	server,
 	setViewport,
 } from '@alphone/frontend-sdk/testing'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test } from 'vitest'
 
-import { handlers, twoNumbers } from '../handlers'
+import { conversationID, handlers, twoNumbers } from '../handlers'
 import { plugin } from '../index'
 
 /** phoneWidth is the width of a phone in pixels. */
@@ -60,6 +60,42 @@ async function chooseNumberIn(container: HTMLElement, optionName: string) {
 	await userEvent.click(await within(container).findByRole('combobox', { name: 'Filter by number' }))
 	await userEvent.click(await screen.findByRole('option', { name: optionName }))
 }
+
+test.each([phoneWidth, 781, 782, 1023, 1024, desktopWidth])(
+	'lists each conversation once at %i pixels, on the page or in the sidebar beside it',
+	async (width) => {
+		setViewport({ width })
+		renderPluginAt(plugin, '/whatsapp', { session: adminSession })
+		await conversationsPage()
+
+		expect(await screen.findAllByRole('link', { name: /John Doe/ })).toHaveLength(1)
+	},
+)
+
+test('swaps the prompt for the conversations once the screen turns too narrow for the sidebar', async () => {
+	setViewport({ width: desktopWidth })
+	renderPluginAt(plugin, '/whatsapp', { session: adminSession })
+	const page = await conversationsPage()
+	await within(page).findByText('No conversation selected')
+
+	act(() => setViewport({ width: phoneWidth }))
+
+	expect(await within(page).findByRole('link', { name: /John Doe/ })).toBeInTheDocument()
+	expect(screen.queryByText('No conversation selected')).toBeNull()
+})
+
+test('lists a conversation that arrives while the page is open', async () => {
+	setViewport({ width: phoneWidth })
+	server.use(noConversations)
+	const { emit } = renderPluginAt(plugin, '/whatsapp', { session: adminSession })
+	const page = await conversationsPage()
+	await within(page).findByRole('heading', { name: 'No conversations yet' })
+
+	server.use(...handlers)
+	emit({ whatsAppConversationEvent: conversationID })
+
+	expect(await within(page).findByRole('link', { name: /John Doe/ })).toBeInTheDocument()
+})
 
 test('narrows the page to the number chosen in the drawer', async () => {
 	setViewport({ width: phoneWidth })

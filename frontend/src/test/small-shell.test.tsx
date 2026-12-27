@@ -63,11 +63,13 @@ test('names the menu button in Spanish from the words godmin ships', async () =>
 	expect(await screen.findByRole('button', { name: 'Abrir el panel de navegación' })).toBeInTheDocument()
 })
 
-test('lists the conversations on the page of a narrow viewport, not in the drawer alone', async () => {
+test('lists the conversations on the page of a small screen, without opening the drawer', async () => {
 	setViewport({ matches: true })
 	renderAt('/whatsapp')
 
-	expect(await screen.findByText('John Doe')).toBeInTheDocument()
+	const page = await screen.findByRole('main')
+	expect(await within(page).findByRole('link', { name: /John Doe/ })).toBeInTheDocument()
+	expect(within(page).queryByText('No conversation selected')).toBeNull()
 	expect(screen.queryByRole('dialog')).toBeNull()
 })
 
