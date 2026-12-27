@@ -118,7 +118,7 @@ test('narrows the page to the number chosen in the drawer', async () => {
 	await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
 	expect(await within(page).findByRole('combobox', { name: 'Filter by number' })).toHaveTextContent('Sales line')
-	expect(within(page).queryByRole('link', { name: /John Doe/ })).toBeNull()
+	expect(await within(page).findByRole('heading', { name: 'No results found' })).toBeInTheDocument()
 })
 
 test('narrows the drawer to the number chosen on the page', async () => {
@@ -131,7 +131,7 @@ test('narrows the drawer to the number chosen on the page', async () => {
 
 	const drawer = await screen.findByRole('dialog', { name: 'Navigation' })
 	expect(await within(drawer).findByRole('combobox', { name: 'Filter by number' })).toHaveTextContent('Sales line')
-	expect(within(drawer).queryByRole('link', { name: /John Doe/ })).toBeNull()
+	expect(await within(drawer).findByText('No conversations on this number.')).toBeInTheDocument()
 })
 
 test('says that no conversation exists in the empty state every list page has', async () => {
