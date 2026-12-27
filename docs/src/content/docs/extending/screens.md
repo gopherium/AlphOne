@@ -772,9 +772,12 @@ cached page at once, asks the server anyway, and swaps in the fresh
 page when it arrives.
 
 A read that fails stores nothing in the cache. Its result holds the
-`error` and no `data`, even when the server answered part of it, so a
-failed read never takes away what the reader already sees. A list read
-with `useConnection` keeps its rows too, and sets `isError`.
+`error` and no `data`, even when the server answered part of it. The
+cache still holds what earlier reads brought. A list read with
+`useConnection` keeps its rows and sets `isError`. A form keeps its
+values with `useLastAnswer`, as [Failures in forms](#failures-in-forms)
+says. Do not use `useLastAnswer` for a list with a search or pages. When
+the read of a new search fails, it would show the rows of the old one.
 
 Each account that signs in gets a cache of its own. It starts empty, so
 the first screen that account opens always asks the server.
