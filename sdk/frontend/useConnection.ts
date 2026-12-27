@@ -16,7 +16,7 @@ export interface ConnectionPage<TNode> {
 export interface ConnectionResult<TNode, TData = unknown> {
 	/** rows are every node loaded so far, first page first, each listed once. */
 	rows: TNode[]
-	/** data is the whole document of the first page query's newest answer. */
+	/** data is the whole document of the newest first page read, kept while a reread of it fails. */
 	data: TData | undefined
 	/** isPending reports that the first page has not arrived. */
 	isPending: boolean
@@ -56,11 +56,19 @@ interface pageLoader<TNode> extends loaderSnapshot<TNode> {
 	isRereadWanted: boolean
 }
 
+/** listDocument is a document of a list's first page beside the variables it was read with. */
+interface listDocument<TData> {
+	variablesKey: string
+	data: TData | undefined
+}
+
 /** loaderInput is what a loader reads with: the graph client, the options, the first page and the pause flag. */
 interface loaderInput<TData, TVariables extends AnyVariables, TNode> {
 	client: Client
 	options: ConnectionOptions<TData, TVariables, TNode>
 	firstPage: ConnectionPage<TNode> | undefined
+	/** onFirstPageRead takes the document each time the loader has read the first page. */
+	onFirstPageRead: (data: TData) => void
 	isPaused: boolean
 }
 
@@ -93,13 +101,15 @@ export function useConnection<TData, TVariables extends AnyVariables, TNode exte
 		pause: options.pause,
 		requestPolicy: 'cache-and-network',
 	})
-	const queryPage = pageIn(result.data, options.select)
-	const firstPage = answers(result, variables) ? queryPage : undefined
+	const { data, onFirstPageRead } = useListData(result, variables, variablesKey)
+	const queryPage = pageIn(data, options.select)
+	const firstPage = isAnswerTo(result, variables) ? queryPage : undefined
 	const [snapshot, setSnapshot] = useState<loaderSnapshot<TNode>>(() => emptySnapshot(variablesKey))
 	const isPaused = options.pause === true
-	const inputRef = useRef<loaderInput<TData, TVariables, TNode>>({ client: graph.client, options, firstPage, isPaused })
+	const input = { client: graph.client, options, firstPage, onFirstPageRead, isPaused }
+	const inputRef = useRef<loaderInput<TData, TVariables, TNode>>(input)
 	useEffect(() => {
-		inputRef.current = { client: graph.client, options, firstPage, isPaused }
+		inputRef.current = input
 	})
 	const loader = usePageLoader<TData, TVariables, TNode>(
 		graph,
@@ -116,7 +126,7 @@ export function useConnection<TData, TVariables extends AnyVariables, TNode exte
 	const lastPage = snapshotForVariables.pages.at(-1) ?? firstPage
 	return {
 		rows: rowsOf(snapshotForVariables.pages.length > 0 ? snapshotForVariables.pages : [queryPage]),
-		data: result.data,
+		data,
 		isPending: result.fetching && queryPage === undefined,
 		isError: result.error !== undefined || snapshotForVariables.hasFailed,
 		hasNextPage: lastPage?.pageInfo.hasNextPage === true,
@@ -127,6 +137,25 @@ export function useConnection<TData, TVariables extends AnyVariables, TNode exte
 			await runWaitingJobs(loader, inputRef, showPages)
 		},
 	}
+}
+
+/**
+ * Returns the data a list shows: the query's own or, while it has none, the last the query or the loader read.
+ * @param result - The query state.
+ * @param variables - The variables the query runs with now.
+ * @param variablesKey - The key of the variables the list is read with.
+ * @returns The data, undefined when none was read with these variables, beside the listener of first page reads.
+ */
+function useListData<TData>(result: UseQueryState<TData>, variables: object, variablesKey: string) {
+	const [lastDocument, setLastDocument] = useState<listDocument<TData>>({ variablesKey, data: undefined })
+	const lastData = lastDocument.variablesKey === variablesKey ? lastDocument.data : undefined
+	const queryData = isAnswerTo(result, variables) ? result.data : undefined
+	if (queryData !== undefined && queryData !== lastData) {
+		setLastDocument({ variablesKey, data: queryData })
+	}
+	const onFirstPageRead = (data: TData) =>
+		setLastDocument((current) => (current.variablesKey === variablesKey ? { variablesKey, data } : current))
+	return { data: result.data ?? lastData, onFirstPageRead }
 }
 
 /**
@@ -342,8 +371,7 @@ async function reread<TData, TVariables extends AnyVariables, TNode extends rowW
 		return
 	}
 	const hasNewerRefetch = () => loader.refetchCount !== refetchCount
-	const { client, options } = inputRef.current
-	const pages = await rereadPages(client, options, loadedRowsOf(loader.pages), hasNewerRefetch)
+	const pages = await rereadPages(inputRef.current, loadedRowsOf(loader.pages), hasNewerRefetch)
 	if (resetCount !== loader.resetCount || hasNewerRefetch()) {
 		return
 	}
@@ -408,53 +436,49 @@ async function pagesReadByLoadMore<TData, TVariables extends AnyVariables, TNode
 	hasNewerRefetch: () => boolean,
 ): Promise<ConnectionPage<TNode>[] | undefined> {
 	if (lastKeptPage === undefined) {
-		return firstTwoPages(input.client, input.options, hasNewerRefetch)
+		return firstTwoPages(input, hasNewerRefetch)
 	}
-	const nextPage = await readPage(input.client, input.options, lastKeptPage.pageInfo.endCursor)
+	const nextPage = await readPage(input, lastKeptPage.pageInfo.endCursor)
 	return nextPage === undefined ? undefined : [nextPage]
 }
 
 /**
  * Reads the first page and, when the list goes on past it, the page after it.
- * @param client - The graph client reading the pages.
- * @param options - The connection's document, variables and page selector.
+ * @param input - What the loader reads with.
  * @param hasNewerRefetch - Reports whether a refetch of the list came after the Load more started.
  * @returns The pages read, undefined when a read failed or a newer refetch came while the first page was read.
  */
 async function firstTwoPages<TData, TVariables extends AnyVariables, TNode>(
-	client: Client,
-	options: ConnectionOptions<TData, TVariables, TNode>,
+	input: loaderInput<TData, TVariables, TNode>,
 	hasNewerRefetch: () => boolean,
 ): Promise<ConnectionPage<TNode>[] | undefined> {
-	const firstPage = await readPage(client, options, undefined)
+	const firstPage = await readPage(input, undefined)
 	if (firstPage === undefined || hasNewerRefetch()) {
 		return undefined
 	}
 	if (!firstPage.pageInfo.hasNextPage) {
 		return [firstPage]
 	}
-	const secondPage = await readPage(client, options, firstPage.pageInfo.endCursor)
+	const secondPage = await readPage(input, firstPage.pageInfo.endCursor)
 	return secondPage === undefined ? undefined : [firstPage, secondPage]
 }
 
 /**
  * Reads the first page and the pages after it by cursor, past the loaded count while the pages bring back loaded rows.
- * @param client - The graph client reading the pages.
- * @param options - The connection's document, variables and page selector.
+ * @param input - What the loader reads with.
  * @param rowsBeforeReread - The rows loaded before the reread.
  * @param hasNewerRefetch - Reports whether a refetch of the list came after the reread started.
  * @returns The first page and the pages past it the list keeps, undefined when a read failed or a newer refetch came.
  */
 async function rereadPages<TData, TVariables extends AnyVariables, TNode extends rowWithId>(
-	client: Client,
-	options: ConnectionOptions<TData, TVariables, TNode>,
+	input: loaderInput<TData, TVariables, TNode>,
 	rowsBeforeReread: loadedRows,
 	hasNewerRefetch: () => boolean,
 ): Promise<ConnectionPage<TNode>[] | undefined> {
 	const pages: ConnectionPage<TNode>[] = []
 	let cursor: string | null | undefined
 	do {
-		const page = await readPage(client, options, cursor)
+		const page = await readPage(input, cursor)
 		if (page === undefined || hasNewerRefetch()) {
 			return undefined
 		}
@@ -536,19 +560,22 @@ function idsOf<TNode extends rowWithId>(pages: (ConnectionPage<TNode> | undefine
 
 /**
  * Reads one page after the given cursor from the network, sending null as the cursor of the first page.
- * @param client - The graph client reading the page.
- * @param options - The connection's document, variables and page selector.
+ * @param input - What the loader reads with.
  * @param after - The cursor the page starts after, none for the first page.
  * @returns The page, or undefined when it could not be read.
  */
 async function readPage<TData, TVariables extends AnyVariables, TNode>(
-	client: Client,
-	options: ConnectionOptions<TData, TVariables, TNode>,
+	input: loaderInput<TData, TVariables, TNode>,
 	after: string | null | undefined,
 ): Promise<ConnectionPage<TNode> | undefined> {
-	const variables = { ...options.variables, after: after ?? null } as TVariables
-	const answer = await client.query(options.query, variables, { requestPolicy: 'network-only' }).toPromise()
-	return pageIn(answer.data, options.select)
+	const { client, options, onFirstPageRead } = input
+	const cursor = after ?? null
+	const variables = { ...options.variables, after: cursor } as TVariables
+	const result = await client.query(options.query, variables, { requestPolicy: 'network-only' }).toPromise()
+	if (cursor === null && result.data !== undefined) {
+		onFirstPageRead(result.data)
+	}
+	return pageIn(result.data, options.select)
 }
 
 /**
@@ -557,7 +584,7 @@ async function readPage<TData, TVariables extends AnyVariables, TNode>(
  * @param variables - The variables the query runs with now.
  * @returns Whether the state belongs to them.
  */
-function answers<TData>(result: UseQueryState<TData>, variables: object): boolean {
+function isAnswerTo<TData>(result: UseQueryState<TData>, variables: object): boolean {
 	return JSON.stringify(result.operation?.variables) === JSON.stringify(variables)
 }
 

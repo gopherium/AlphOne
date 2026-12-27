@@ -278,6 +278,7 @@ test('titles the header generically while the conversation is unknown', async ()
 	)
 	renderThread()
 
+	expect(await screen.findByText('No messages yet.')).toBeInTheDocument()
 	expect(
 		await screen.findByRole('heading', { level: 2, name: 'Conversation' }),
 	).toBeInTheDocument()
@@ -696,12 +697,20 @@ test('keeps the oldest loaded row listed when a new message rereads the pages', 
 	expect(screen.queryByRole('button', OLDER)).toBeNull()
 })
 
-test('shows a notice when an older page cannot be reached and keeps the log and the composer', async () => {
+test.each([
+	{ failure: 'cannot be reached', answer: () => HttpResponse.error() },
+	{
+		failure: 'comes back with an error and no conversation',
+		answer: () =>
+			HttpResponse.json({
+				data: { whatsAppConversation: null },
+				errors: [{ message: 'internal error', path: ['whatsAppConversation', 'messages'] }],
+			}),
+	},
+])('shows a notice when an older page $failure, and keeps the log and the composer', async ({ answer }) => {
 	const user = userEvent.setup()
 	chatInPagesOfTwo(chatOf(4))
-	server.use(
-		graphql.query('WhatsAppThread', ({ variables }) => (variables.after ? HttpResponse.error() : undefined)),
-	)
+	server.use(graphql.query('WhatsAppThread', ({ variables }) => (variables.after ? answer() : undefined)))
 	renderThread()
 
 	await user.click(await screen.findByRole('button', OLDER))
@@ -710,4 +719,19 @@ test('shows a notice when an older page cannot be reached and keeps the log and 
 	expect(within(screen.getByRole('log')).queryByRole('alert')).toBeNull()
 	expect(screen.getByText('Message 3')).toBeInTheDocument()
 	expect(screen.getByRole('textbox', { name: /reply/i })).toBeInTheDocument()
+	expect(screen.getByRole('button', OLDER)).toBeInTheDocument()
+})
+
+test('keeps the log and a typed reply under a notice when a refresh of the chat fails', async () => {
+	const user = userEvent.setup()
+	threadOf(message())
+	const { graph } = renderThread()
+	await user.type(await screen.findByRole('textbox', { name: /reply/i }), 'Ready at 5pm')
+	server.use(graphql.query('WhatsAppThread', () => HttpResponse.error()))
+
+	act(() => graph.refetch(['WhatsAppThread']))
+
+	expect(await screen.findByRole('alert')).toHaveTextContent('Messages could not be loaded.')
+	expect(screen.getByText('Hi, is the order ready?')).toBeInTheDocument()
+	expect(screen.getByRole('textbox', { name: /reply/i })).toHaveValue('Ready at 5pm')
 })

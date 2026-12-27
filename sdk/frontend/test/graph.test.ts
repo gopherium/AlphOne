@@ -50,6 +50,32 @@ const uploadMutation = gql`
 	}
 `
 
+const shelfQuery = gql`
+	query Shelf($id: ID!, $offset: Int) {
+		shelf(id: $id) {
+			id
+			name
+			books(offset: $offset) {
+				id
+				title
+			}
+		}
+	}
+`
+
+const renameShelfMutation = gql`
+	mutation RenameShelf($id: ID!, $name: String!) {
+		renameShelf(id: $id, name: $name) {
+			id
+			name
+			books(offset: 0) {
+				id
+				title
+			}
+		}
+	}
+`
+
 /** Returns a client whose session expiry is observable. */
 function newClient() {
 	const onSessionExpired = vi.fn()
@@ -300,6 +326,52 @@ const adminSettingsQuery = gql`
 		}
 	}
 `
+
+test.each([
+	{ place: 'the record itself', path: ['shelf'] },
+	{ place: 'a field inside the record', path: ['shelf', 'books'] },
+])('keeps what one read of a record stored when another read of it fails on $place', async ({ path }) => {
+	const books = [{ __typename: 'Book', id: 'b1', title: 'First book' }]
+	server.use(
+		graphql.query('Shelf', ({ variables }) =>
+			variables.offset === 0
+				? HttpResponse.json({ data: { shelf: { __typename: 'Shelf', id: 's1', name: 'New books', books } } })
+				: HttpResponse.json({ data: { shelf: null }, errors: [{ message: 'internal error', path }] }),
+		),
+	)
+	const { graph } = newClient()
+	const answersOnScreen: unknown[] = []
+	const { unsubscribe } = pipe(
+		graph.client.query(shelfQuery, { id: 's1', offset: 0 }),
+		subscribe((result) => answersOnScreen.push(result.data)),
+	)
+	onTestFinished(unsubscribe)
+	const firstPage = { shelf: { id: 's1', name: 'New books', books: [{ id: 'b1', title: 'First book' }] } }
+	await vi.waitFor(() => expect(answersOnScreen).toEqual([firstPage]))
+
+	const result = await graph.client.query(shelfQuery, { id: 's1', offset: 1 }).toPromise()
+
+	expect(result.error?.graphQLErrors[0].message).toBe('internal error')
+	expect(result.data).toBeUndefined()
+	expect(answersOnScreen).toEqual([firstPage])
+})
+
+test('stores what a write answers beside an error, since the write may have gone through', async () => {
+	server.use(
+		graphql.mutation('RenameShelf', () =>
+			HttpResponse.json({
+				data: { renameShelf: { __typename: 'Shelf', id: 's1', name: 'Old books', books: null } },
+				errors: [{ message: 'internal error', path: ['renameShelf', 'books'] }],
+			}),
+		),
+	)
+	const { graph } = newClient()
+
+	const result = await graph.client.mutation(renameShelfMutation, { id: 's1', name: 'Old books' }).toPromise()
+
+	expect(result.error?.graphQLErrors[0].message).toBe('internal error')
+	expect(result.data).toEqual({ renameShelf: { id: 's1', name: 'Old books', books: null } })
+})
 
 test('keys every embedded core type the graph returns without warning', async () => {
 	const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})

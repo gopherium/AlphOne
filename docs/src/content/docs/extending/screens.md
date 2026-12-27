@@ -771,6 +771,15 @@ Give every list that must show changes made somewhere else
 cached page at once, asks the server anyway, and swaps in the fresh
 page when it arrives.
 
+A read that fails stores nothing in the cache. Its result holds the
+`error` and no `data`, even when the server answered part of it. The
+cache still holds what earlier reads brought. When a refresh fails, a
+list read with `useConnection` keeps its rows and sets `isError`. A form
+keeps its values with `useLastAnswer`, as
+[Failures in forms](#failures-in-forms) says. Do not use `useLastAnswer`
+for a list with a search or pages. When the read of a new search fails,
+it would show the rows of the old one.
+
 Each account that signs in gets a cache of its own. It starts empty, so
 the first screen that account opens always asks the server.
 
@@ -1388,6 +1397,12 @@ A screen that reads again after a failed write passes what the read holds to
 `useLastAnswer`, so a read that fails too leaves the form and its edits on
 screen. The screen still shows `ErrorNotice` for that read, and frees anything
 that was waiting for it.
+
+`useLastAnswer` keeps the last answer even when the screen moves on to another
+record. So give the screen of a record the record's id as its `key`, such as
+`<InvoiceScreen key={invoiceId} invoiceId={invoiceId} />`. Without the `key`, a
+reader who opens another invoice can see the values of the one before, and save
+them there.
 
 A check before sending stays under its field. `ErrorNotice` is for a failed
 load. A record page whose save failed draws a `Notice` with **Try again**. A
