@@ -771,6 +771,11 @@ Give every list that must show changes made somewhere else
 cached page at once, asks the server anyway, and swaps in the fresh
 page when it arrives.
 
+A read that fails stores nothing in the cache. Its result holds the
+`error` and no `data`, even when the server answered part of it, so a
+failed read never takes away what the reader already sees. A list read
+with `useConnection` keeps its rows too, and sets `isError`.
+
 Each account that signs in gets a cache of its own. It starts empty, so
 the first screen that account opens always asks the server.
 
