@@ -13,7 +13,7 @@ import {
 	comment,
 	useGraphQuery,
 } from '@alphone/frontend-sdk'
-import { useState } from 'react'
+import { useSyncExternalStore } from 'react'
 
 import { formatListTime } from './format'
 import type { WhatsAppConversationsQuery } from './gql/graphql'
@@ -28,27 +28,53 @@ type Conversation = WhatsAppConversationsQuery['whatsAppConversations'][number]
 /** chosenNumberKey names where the browser tab keeps the number the list is narrowed to. */
 const chosenNumberKey = 'alphone-whatsapp-chosen-number'
 
+/** chosenNumberListeners are the functions called each time the chosen number changes. */
+const chosenNumberListeners = new Set<() => void>()
+
 /** everyNumber is the value of the filter's entry for every number. */
 const everyNumber = 'every-number'
 
 /**
- * Returns the number the list is narrowed to in the tab.
- * @param selectableNumbers - The numbers the filter lists, none when it is not shown.
- * @returns The identifier of the chosen number, absent for every number, beside the function choosing another.
+ * Adds a function to call each time the chosen number changes.
+ * @param listener - The function to call.
+ * @returns The function that removes it.
  */
-function useChosenNumber(selectableNumbers: readonly ConnectedNumber[]) {
-	const [storedIdentifier, setStoredIdentifier] = useState(() => sessionStorage.getItem(chosenNumberKey))
-	return {
-		chosenNumberIdentifier: selectableNumbers.find((number) => number.identifier === storedIdentifier)?.identifier,
-		chooseNumber: (identifier: string | null) => {
-			setStoredIdentifier(identifier)
-			if (identifier === null) {
-				sessionStorage.removeItem(chosenNumberKey)
-				return
-			}
-			sessionStorage.setItem(chosenNumberKey, identifier)
-		},
+function subscribeToChosenNumber(listener: () => void): () => void {
+	chosenNumberListeners.add(listener)
+	return () => {
+		chosenNumberListeners.delete(listener)
 	}
+}
+
+/**
+ * Returns the chosen number the browser tab stores.
+ * @returns The identifier of the number, null for every number.
+ */
+function storedChosenNumber(): string | null {
+	return sessionStorage.getItem(chosenNumberKey)
+}
+
+/**
+ * Saves the chosen number in the browser tab and tells every list.
+ * @param identifier - The identifier of the number, null for every number.
+ */
+function saveChosenNumber(identifier: string | null) {
+	if (identifier === null) {
+		sessionStorage.removeItem(chosenNumberKey)
+	} else {
+		sessionStorage.setItem(chosenNumberKey, identifier)
+	}
+	chosenNumberListeners.forEach((listener) => listener())
+}
+
+/**
+ * Returns the number every list in the tab is narrowed to.
+ * @param selectableNumbers - The numbers the filter lists, none when it is not shown.
+ * @returns The identifier of the chosen number, absent for every number.
+ */
+function useChosenNumber(selectableNumbers: readonly ConnectedNumber[]): string | undefined {
+	const storedIdentifier = useSyncExternalStore(subscribeToChosenNumber, storedChosenNumber)
+	return selectableNumbers.find((number) => number.identifier === storedIdentifier)?.identifier
 }
 
 /**
@@ -200,7 +226,7 @@ export function ConversationList() {
 	useLiveUpdates()
 	const numbers = useConnectedNumbers()
 	const hasManyNumbers = numbers.length > 1
-	const { chosenNumberIdentifier, chooseNumber } = useChosenNumber(hasManyNumbers ? numbers : [])
+	const chosenNumberIdentifier = useChosenNumber(hasManyNumbers ? numbers : [])
 	const [conversations] = useGraphQuery({
 		query: conversationsQuery,
 		variables: { number: chosenNumberIdentifier },
@@ -209,7 +235,7 @@ export function ConversationList() {
 	return (
 		<>
 			{hasManyNumbers ? (
-				<NumberFilter numbers={numbers} chosenNumberIdentifier={chosenNumberIdentifier} onChoose={chooseNumber} />
+				<NumberFilter numbers={numbers} chosenNumberIdentifier={chosenNumberIdentifier} onChoose={saveChosenNumber} />
 			) : null}
 			<ConversationRows
 				hasError={conversations.error !== undefined}
