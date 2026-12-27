@@ -34,8 +34,8 @@ export interface RowControls {
 	pendingID: string
 }
 
-/** ClockRoom holds the widest times the format locale writes, one each side of noon, sizing every time column. */
-interface ClockRoom {
+/** WidestTimes holds the widest times the format locale writes, one each side of noon, sizing every time column. */
+interface WidestTimes {
 	morning: string
 	evening: string
 }
@@ -55,7 +55,7 @@ export function TaskList({
 	controls: RowControls
 	showDueDate?: boolean
 }) {
-	const room = { morning: formatTime('10:00'), evening: formatTime('22:00') }
+	const widestTimes = { morning: formatTime('10:00'), evening: formatTime('22:00') }
 	return (
 		<Stack
 			direction="column"
@@ -69,7 +69,7 @@ export function TaskList({
 					task={task}
 					controls={controls}
 					showDueDate={showDueDate}
-					room={room}
+					widestTimes={widestTimes}
 				/>
 			))}
 		</Stack>
@@ -80,13 +80,17 @@ export function TaskList({
  * Renders the time a task is due at in the column before its title, blank for a task with no time.
  * @returns The time column.
  */
-function DueTime({ time, room }: { time: string | null; room: ClockRoom }) {
-	const column = { className: 'alphone-tasks__time', 'data-morning': room.morning, 'data-evening': room.evening }
+function DueTime({ time, widestTimes }: { time: string | null; widestTimes: WidestTimes }) {
+	const columnProps = {
+		className: 'alphone-tasks__time',
+		'data-morning': widestTimes.morning,
+		'data-evening': widestTimes.evening,
+	}
 	if (time === null) {
-		return <Text variant="body-md" {...column} />
+		return <Text variant="body-md" {...columnProps} />
 	}
 	return (
-		<Text variant="body-md" {...column} render={<time dateTime={time} />}>
+		<Text variant="body-md" {...columnProps} render={<time dateTime={time} />}>
 			{formatTime(time)}
 		</Text>
 	)
@@ -100,14 +104,14 @@ function TaskRow({
 	task,
 	controls,
 	showDueDate,
-	room,
+	widestTimes,
 }: {
 	task: ListedTask
 	controls: RowControls
 	showDueDate: boolean
-	room: ClockRoom
+	widestTimes: WidestTimes
 }) {
-	const done = task.status === 'done'
+	const isDone = task.status === 'done'
 	return (
 		<Stack
 			direction="row"
@@ -118,17 +122,17 @@ function TaskRow({
 			render={<li />}
 		>
 			<Checkbox
-				aria-label={done ? __('Reopen', 'alphone') : __('Complete', 'alphone')}
-				checked={done}
+				aria-label={isDone ? __('Reopen', 'alphone') : __('Complete', 'alphone')}
+				checked={isDone}
 				disabled={controls.pendingID === task.id}
 				className="alphone-tasks__check"
 				onCheckedChange={() => controls.onChange(task)}
 			/>
 			<Stack direction="row" gap="md" align="start" className="alphone-tasks__lead">
-				<DueTime time={task.dueTime} room={room} />
+				<DueTime time={task.dueTime} widestTimes={widestTimes} />
 				<Text
 					variant="body-md"
-					className={`alphone-tasks__title${done ? ' alphone-tasks__title--done' : ''}`}
+					className={`alphone-tasks__title${isDone ? ' alphone-tasks__title--done' : ''}`}
 				>
 					<Link
 						variant="unstyled"
@@ -151,7 +155,7 @@ function TaskRow({
 						{formatDue(task.dueOn)}
 					</Text>
 				) : null}
-				{done ? null : (
+				{isDone ? null : (
 					<Button
 						variant="minimal"
 						tone="neutral"
