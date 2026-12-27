@@ -61,16 +61,24 @@ async function chooseNumberIn(container: HTMLElement, optionName: string) {
 	await userEvent.click(await screen.findByRole('option', { name: optionName }))
 }
 
-test.each([phoneWidth, 781, 782, 1023, 1024, desktopWidth])(
-	'lists each conversation once at %i pixels, on the page or in the sidebar beside it',
-	async (width) => {
-		setViewport({ width })
-		renderPluginAt(plugin, '/whatsapp', { session: adminSession })
-		await conversationsPage()
+test.each([
+	[phoneWidth, 'on the page'],
+	[781, 'on the page'],
+	[782, 'on the page'],
+	[1023, 'on the page'],
+	[1024, 'in the sidebar'],
+	[desktopWidth, 'in the sidebar'],
+])('lists each conversation once at %i pixels, %s', async (width, expectedPlace) => {
+	setViewport({ width })
+	renderPluginAt(plugin, '/whatsapp', { session: adminSession })
+	const page = await conversationsPage()
 
-		expect(await screen.findAllByRole('link', { name: /John Doe/ })).toHaveLength(1)
-	},
-)
+	const conversationLinks = await screen.findAllByRole('link', { name: /John Doe/ })
+
+	expect(conversationLinks.map((link) => (page.contains(link) ? 'on the page' : 'in the sidebar'))).toEqual([
+		expectedPlace,
+	])
+})
 
 test('swaps the prompt for the conversations once the screen turns too narrow for the sidebar', async () => {
 	setViewport({ width: desktopWidth })
