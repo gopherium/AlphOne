@@ -574,7 +574,10 @@ test('keeps the contact and an unsaved name when a later page of tasks fails, th
 	server.use(
 		graphql.query('ContactDetail', ({ variables }) => {
 			if (variables.after && isLaterPageFailing) {
-				return HttpResponse.json({ data: null, errors: [{ message: 'internal error' }] })
+				return HttpResponse.json({
+					data: { contact: null },
+					errors: [{ message: 'internal error', path: ['contact', 'tasks'] }],
+				})
 			}
 			return HttpResponse.json({
 				data: {
@@ -601,6 +604,31 @@ test('keeps the contact and an unsaved name when a later page of tasks fails, th
 
 	expect(await screen.findByText('Send the quote')).toBeInTheDocument()
 	expect(within(contactTasksBlock).queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('keeps the contact and an unsaved name when the refresh after an added task fails', async () => {
+	let isDetailFailing = false
+	server.use(
+		graphql.query('ContactDetail', ({ variables }) =>
+			isDetailFailing
+				? HttpResponse.error()
+				: HttpResponse.json({
+						data: { contact: contactDetail(String(variables.id), [taskRow(callID, 'Call her back', today)]) },
+					}),
+		),
+	)
+	renderAt(`/contacts/${contactID}`)
+	await screen.findByText('Call her back')
+	const contactTasksBlock = screen.getByRole('heading', { name: 'Tasks' }).parentElement as HTMLElement
+	await userEvent.type(screen.getByLabelText('Name (Required)'), ' Ltd')
+
+	isDetailFailing = true
+	await userEvent.type(screen.getByRole('textbox', { name: 'Task title' }), 'Send the quote')
+	await userEvent.click(screen.getByRole('button', { name: 'Add task' }))
+
+	expect(await within(contactTasksBlock).findByRole('alert')).toHaveTextContent('Tasks could not be loaded.')
+	expect(screen.getByText('Call her back')).toBeInTheDocument()
+	expect(screen.getByLabelText('Name (Required)')).toHaveValue('Maria Perez Ltd')
 })
 
 test('draws Load more tasks as the quiet compact button of a long list', async () => {
