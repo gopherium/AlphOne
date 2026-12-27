@@ -134,6 +134,22 @@ test.describe('on a phone', () => {
 		expect(geometry.canvasOverflows).toBe(false)
 	})
 
+	test('reaches another section through the drawer', async ({ page }) => {
+		await page.goto('/tasks')
+		await page.getByRole('button', { name: 'Open navigation panel' }).click()
+
+		const drawer = page.getByRole('dialog', { name: 'Navigation' })
+		await expect(drawer).toBeVisible()
+		await drawer.getByRole('link', { name: 'Contacts' }).click()
+
+		await expect(page.getByRole('heading', { level: 2, name: 'Contacts' })).toBeVisible()
+		await expect(drawer).toBeHidden()
+	})
+})
+
+test.describe('the conversations page on a phone', () => {
+	test.use({ viewport: phone })
+
 	test('spans the screen with each conversation row and draws its focus ring inside the row', async ({
 		page,
 		request,
@@ -153,18 +169,6 @@ test.describe('on a phone', () => {
 		})
 
 		expect(geometry).toEqual({ left: 0, right: phone.width, outlineStyle: 'solid', ringOutset: 0 })
-	})
-
-	test('reaches another section through the drawer', async ({ page }) => {
-		await page.goto('/tasks')
-		await page.getByRole('button', { name: 'Open navigation panel' }).click()
-
-		const drawer = page.getByRole('dialog', { name: 'Navigation' })
-		await expect(drawer).toBeVisible()
-		await drawer.getByRole('link', { name: 'Contacts' }).click()
-
-		await expect(page.getByRole('heading', { level: 2, name: 'Contacts' })).toBeVisible()
-		await expect(drawer).toBeHidden()
 	})
 })
 
