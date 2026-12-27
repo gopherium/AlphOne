@@ -7,9 +7,13 @@ reviews:
         never how or why. Do not ask for inline comments, TODO markers, or section markers.
         Report every added or renamed name that does not say what the value is, or what the
         function returns, checks or does: a prose word, a lone adjective or participle such as
-        held, said or plain, or a coined metaphor. A one or two letter name is fine for i, r, w,
-        ctx, t and receivers, or within about seven lines, and the further a name is used from
-        its declaration, the fuller it should be.
+        held, said or plain, or a coined metaphor. Any other name that the library in use, the
+        standard library or this repository uses by convention is fine, so never ask to rename
+        it. A one or two letter name is fine for i, r, w, ctx, t, sc (godog's ScenarioContext),
+        s (the scenario godog steps run on), tc (a test case), f (a test fixture), receivers and
+        the value a constructor returns, or within about seven lines. The usual cfg, cmd, dir,
+        err and out are fine too. The further a name is used from its declaration, the fuller it
+        should be.
     - path: "**/*_test.go"
       instructions: >-
         Test functions here deliberately carry no doc comment. Their name states what they verify
