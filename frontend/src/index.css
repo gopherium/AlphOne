@@ -340,6 +340,10 @@
 	min-width: 0;
 }
 
+.alphone-tasks__row:has(.alphone-tasks__push) .alphone-tasks__lead {
+	margin-block: calc((var(--wpds-dimension-size-md) - var(--wpds-typography-line-height-sm)) / 2);
+}
+
 .alphone-tasks__title {
 	flex: 1;
 	min-width: 0;

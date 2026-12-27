@@ -112,9 +112,18 @@ test('gives the time and the title one lead group that takes the row share, the 
 })
 
 test('keeps the due date and Postpone in one group that wraps whole and never shrinks, Postpone at its end', () => {
-	expect(declarations('.alphone-tasks__schedule')).toEqual({ flex: '1 0 auto' })
+	expect(declarations('.alphone-tasks__schedule')).toEqual({ flex: '1 0 auto', 'align-self': 'flex-start' })
 	expect(declarations('.alphone-tasks__schedule:empty')).toEqual({ display: 'none' })
 	expect(declarations('.alphone-tasks__push')).toEqual({ flex: 'none', 'margin-inline-start': 'auto' })
+})
+
+test('lowers the first title line to the middle of Postpone, on the rows that show Postpone', () => {
+	const buttonHeight = '--wpds-dimension-size-md'
+	const lineHeight = '--wpds-typography-line-height-sm'
+
+	expect(declarations('.alphone-tasks__row:has(.alphone-tasks__push) .alphone-tasks__lead')).toEqual({
+		'margin-block': `calc((var(${buttonHeight}) - var(${lineHeight})) / 2)`,
+	})
 })
 
 test('keeps the High badge at its own width, centred on the first title line without growing the line', () => {
