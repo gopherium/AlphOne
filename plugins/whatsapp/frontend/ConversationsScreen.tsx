@@ -18,7 +18,7 @@ export function ConversationsScreen() {
 			className="alphone-plugin-whatsapp-conversations"
 		>
 			{isSmallViewport ? (
-				<ConversationList />
+				<ConversationList isOnPage />
 			) : (
 				<ListEmpty
 					icon={comment}

@@ -2,6 +2,9 @@
 
 import {
 	Badge,
+	ErrorNotice,
+	ListEmpty,
+	ListNoResults,
 	LoadingScreen,
 	NavigationItem,
 	NavigationList,
@@ -173,34 +176,66 @@ function ConversationSummary({
 }
 
 /**
- * Renders the conversation rows, or a status message while loading, on error, or when empty.
- * @returns The rows or the status message.
+ * Renders the failure to load the conversations, as a notice on the page or one line in the sidebar.
+ * @returns The message.
+ */
+function ConversationsLoadFailure({ isOnPage }: { isOnPage: boolean }) {
+	const message = __('Conversations could not be loaded.', 'alphone-whatsapp')
+	return isOnPage ? <ErrorNotice>{message}</ErrorNotice> : <Text role="alert">{message}</Text>
+}
+
+/**
+ * Renders the message of an empty list, as an empty state on the page or one line in the sidebar.
+ * @returns The message.
+ */
+function NoConversations({
+	chosenNumberIdentifier,
+	isOnPage,
+}: {
+	chosenNumberIdentifier: string | undefined
+	isOnPage: boolean
+}) {
+	if (isOnPage) {
+		return chosenNumberIdentifier === undefined ? (
+			<ListEmpty icon={comment} title={__('No conversations yet', 'alphone-whatsapp')} />
+		) : (
+			<ListNoResults />
+		)
+	}
+	return (
+		<Text role="status">
+			{chosenNumberIdentifier === undefined
+				? __('No conversations yet.', 'alphone-whatsapp')
+				: __('No conversations on this number.', 'alphone-whatsapp')}
+		</Text>
+	)
+}
+
+/**
+ * Renders the conversation rows, or a message while loading, on error, or when empty.
+ * @returns The rows or the message.
  */
 function ConversationRows({
 	hasError,
 	rows,
 	chosenNumberIdentifier,
 	showsNumber,
+	isOnPage,
 }: {
 	hasError: boolean
 	rows: readonly Conversation[] | undefined
 	chosenNumberIdentifier: string | undefined
 	showsNumber: boolean
+	isOnPage: boolean
 }) {
 	if (hasError) {
-		return <Text role="alert">{__('Conversations could not be loaded.', 'alphone-whatsapp')}</Text>
+		return <ConversationsLoadFailure isOnPage={isOnPage} />
 	}
 	if (!rows) {
 		return <LoadingScreen label={__('Loading conversations…', 'alphone-whatsapp')} />
 	}
 	if (rows.length === 0) {
-		return (
-			<Text role="status">
-				{chosenNumberIdentifier === undefined
-					? __('No conversations yet.', 'alphone-whatsapp')
-					: __('No conversations on this number.', 'alphone-whatsapp')}
-			</Text>
-		)
+		return <NoConversations chosenNumberIdentifier={chosenNumberIdentifier} isOnPage={isOnPage} />
 	}
 	return (
 		<NavigationList>
@@ -220,9 +255,9 @@ function ConversationRows({
 
 /**
  * Renders the conversation list, with live updates and a filter when the workspace holds more than one number.
- * @returns The filter beside the conversation rows or their status message.
+ * @returns The filter beside the conversation rows or their message.
  */
-export function ConversationList() {
+export function ConversationList({ isOnPage = false }: { isOnPage?: boolean }) {
 	useLiveUpdates()
 	const numbers = useConnectedNumbers()
 	const hasManyNumbers = numbers.length > 1
@@ -242,6 +277,7 @@ export function ConversationList() {
 				rows={conversations.data?.whatsAppConversations}
 				chosenNumberIdentifier={chosenNumberIdentifier}
 				showsNumber={hasManyNumbers}
+				isOnPage={isOnPage}
 			/>
 		</>
 	)

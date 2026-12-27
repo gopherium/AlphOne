@@ -30,6 +30,12 @@ test('speaks Spanish for every word about a number', async () => {
 	})
 })
 
+test('answers the Spanish title of a page without conversations', async () => {
+	const catalog = await plugin.locale?.load('es-ES')
+
+	expect(catalog).toMatchObject({ 'No conversations yet': ['Todavía no hay conversaciones'] })
+})
+
 test('answers Abierta for the open status the badge reads as Open', async () => {
 	const catalog = await plugin.locale?.load('es-ES')
 

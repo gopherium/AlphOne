@@ -18,9 +18,22 @@ import { plugin } from '../index'
 /** phoneWidth is the width of a phone in pixels. */
 const phoneWidth = 390
 
+/** desktopWidth is the width of a desktop screen in pixels. */
+const desktopWidth = 1280
+
+/** noConversations answers the list with no conversation. */
+const noConversations = graphql.query('WhatsAppConversations', () =>
+	HttpResponse.json({ data: { whatsAppConversations: [] } }),
+)
+
 /** noSalesLineConversations answers the list with no conversation when it asks for the Sales line alone. */
 const noSalesLineConversations = graphql.query('WhatsAppConversations', ({ variables }) =>
 	variables.number === '5550001' ? HttpResponse.json({ data: { whatsAppConversations: [] } }) : undefined,
+)
+
+/** conversationsFailure answers the list with an error. */
+const conversationsFailure = graphql.query('WhatsAppConversations', () =>
+	HttpResponse.json({ errors: [{ message: 'database down' }] }),
 )
 
 beforeEach(() => {
@@ -75,4 +88,42 @@ test('narrows the drawer to the number chosen on the page', async () => {
 	const drawer = await screen.findByRole('dialog', { name: 'Navigation' })
 	expect(await within(drawer).findByRole('combobox', { name: 'Filter by number' })).toHaveTextContent('Sales line')
 	expect(within(drawer).queryByRole('link', { name: /John Doe/ })).toBeNull()
+})
+
+test('says that no conversation exists in the empty state every list page has', async () => {
+	setViewport({ width: phoneWidth })
+	server.use(noConversations)
+	renderPluginAt(plugin, '/whatsapp', { session: adminSession })
+	const page = await conversationsPage()
+
+	expect(await within(page).findByRole('heading', { name: 'No conversations yet' })).toBeInTheDocument()
+})
+
+test('shows the no results state every list page has once the chosen number has no conversations', async () => {
+	setViewport({ width: phoneWidth })
+	server.use(twoNumbers, noConversations)
+	renderPluginAt(plugin, '/whatsapp', { session: adminSession })
+	const page = await conversationsPage()
+	await chooseNumberIn(page, 'Sales line')
+
+	expect(await within(page).findByRole('heading', { name: 'No results found' })).toBeInTheDocument()
+})
+
+test('reports a failed load in the notice every list page has', async () => {
+	setViewport({ width: phoneWidth })
+	server.use(conversationsFailure)
+	renderPluginAt(plugin, '/whatsapp', { session: adminSession })
+	const page = await conversationsPage()
+
+	const failureMessage = await within(page).findByText('Conversations could not be loaded.')
+	expect(failureMessage).not.toHaveAttribute('role')
+	expect(failureMessage.closest('[role="alert"]')).not.toBeNull()
+})
+
+test('reports a failed load as one line in the sidebar', async () => {
+	setViewport({ width: desktopWidth })
+	server.use(conversationsFailure)
+	renderPluginAt(plugin, '/whatsapp', { session: adminSession })
+
+	expect(await screen.findByText('Conversations could not be loaded.')).toHaveAttribute('role', 'alert')
 })

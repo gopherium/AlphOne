@@ -235,3 +235,7 @@ msgstr "Número de WhatsApp"
 msgctxt "conversation status"
 msgid "Open"
 msgstr "Abierta"
+
+#, fuzzy
+msgid "No conversations yet"
+msgstr "Todavía no hay conversaciones"
