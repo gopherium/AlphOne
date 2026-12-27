@@ -278,6 +278,7 @@ test('titles the header generically while the conversation is unknown', async ()
 	)
 	renderThread()
 
+	expect(await screen.findByText('No messages yet.')).toBeInTheDocument()
 	expect(
 		await screen.findByRole('heading', { level: 2, name: 'Conversation' }),
 	).toBeInTheDocument()
