@@ -31,13 +31,16 @@ function sidebar(): Promise<HTMLElement> {
 	return screen.findByRole('region', { name: 'Navigation' })
 }
 
-test('loads the thread screen in a chunk of its own, off the first paint', () => {
-	const rootRoute = createRootRoute()
-	const router = createRouter({ routeTree: rootRoute.addChildren(routes(rootRoute)) })
-	const { component } = router.routesById['/whatsapp/conversations/$conversationId'].options
+test.each(['/whatsapp/', '/whatsapp/conversations/$conversationId'])(
+	'loads the page of %s in a chunk of its own, off the first paint',
+	(routeId) => {
+		const rootRoute = createRootRoute()
+		const router = createRouter({ routeTree: rootRoute.addChildren(routes(rootRoute)) })
+		const { component } = router.routesById[routeId].options
 
-	expect(typeof (component as { preload?: unknown }).preload).toBe('function')
-})
+		expect(typeof (component as { preload?: unknown }).preload).toBe('function')
+	},
+)
 
 test('loads the conversation sidebar on demand, off the first paint', () => {
 	const [section] = routes(createRootRoute())

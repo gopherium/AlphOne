@@ -22,6 +22,9 @@ const graphqlPrinter = 'extend interface'
 
 const momentLibrary = 'moment construction falls back'
 
+/** conversationPreviewClass is the class every row of the WhatsApp conversation list draws its last message in. */
+const conversationPreviewClass = 'alphone-conversation__preview'
+
 /** componentsRules is the class prefix every WordPress components stylesheet rule carries. */
 const componentsRules = '.components-'
 
@@ -67,6 +70,18 @@ function eagerStylesheets(): string[] {
 }
 
 /**
+ * Returns every built asset of one file type that carries a text.
+ * @param extension - The file extension to match.
+ * @param text - The text to look for.
+ * @returns The asset file names.
+ */
+function assetsWithText(extension: string, text: string): string[] {
+	return readdirSync(assets)
+		.filter((name) => name.endsWith(extension))
+		.filter((name) => readFileSync(join(assets, name), 'utf8').includes(text))
+}
+
+/**
  * Returns every built script that carries DataViews.
  * @returns The asset file names.
  */
@@ -96,6 +111,13 @@ test('nothing loaded before first paint carries moment', () => {
 	)
 
 	expect(carrying, 'eager scripts carrying moment').toEqual([])
+})
+
+test('nothing loaded before first paint carries the WhatsApp conversation list', () => {
+	const conversationListScripts = assetsWithText('.js', conversationPreviewClass)
+
+	expect(conversationListScripts, 'one script carries the conversation list').toHaveLength(1)
+	expect(eagerScripts()).not.toContain(conversationListScripts[0])
 })
 
 test('nothing loaded before first paint carries the WordPress components stylesheet', () => {
@@ -149,7 +171,7 @@ test('the users list, the tokens list, the imports list and the import preview e
 })
 
 test('the fields, WhatsApp and import screens each load on demand', () => {
-	for (const screen of ['FieldsScreen-', 'ThreadScreen-', 'ImportScreen-']) {
+	for (const screen of ['FieldsScreen-', 'ConversationsScreen-', 'ThreadScreen-', 'ImportScreen-']) {
 		expect(eagerScripts()).not.toContain(chunk(screen, '.js'))
 	}
 })
