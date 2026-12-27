@@ -96,28 +96,28 @@ func TestAPluginEventStaysInsideTheCallersTenant(t *testing.T) {
 
 	logger := slog.New(slog.DiscardHandler)
 	hub := event.NewHub()
-	acme := uuid.Must(uuid.NewV7())
-	near := hub.Subscribe(uuid.Must(uuid.NewV7()), acme)
-	far := hub.Subscribe(uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()))
-	publisher := pluginPublisher{publisher: nudgingPublisher{
+	tenantID := uuid.Must(uuid.NewV7())
+	tenantListener := hub.Subscribe(uuid.Must(uuid.NewV7()), tenantID)
+	otherTenantListener := hub.Subscribe(uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()))
+	publisher := pluginPublisher{pluginID: "probe", publisher: nudgingPublisher{
 		dispatcher: webhook.NewDispatcher(emptyQueue{}, logger),
 		worker:     webhook.NewWorker(emptyQueue{}, logger, webhook.AddressGuard{}, webhook.DefaultPayloadAge),
 		hub:        hub,
 	}}
 
 	declareProbeEvent(t)
-	publisher.Publish(sdk.WithTenant(t.Context(), acme), probeEvent, map[string]any{"id": "abc"})
+	publisher.Publish(sdk.WithTenant(t.Context(), tenantID), probeEvent, map[string]any{"id": "abc"})
 
 	select {
-	case got := <-near:
+	case got := <-tenantListener:
 		if got != event.Name(probeEvent) {
 			t.Errorf("hub delivered %q, want %q", got, probeEvent)
 		}
 	default:
 		t.Error("hub delivered nothing to the caller's tenant, want the published name")
 	}
-	if len(far) != 0 {
-		t.Errorf("another tenant's subscriber buffered %d frames, want none", len(far))
+	if len(otherTenantListener) != 0 {
+		t.Errorf("another tenant's subscriber buffered %d frames, want none", len(otherTenantListener))
 	}
 }
 
@@ -126,8 +126,8 @@ func TestAHeadlessPluginPublishLandsInTheDefaultTenant(t *testing.T) {
 
 	logger := slog.New(slog.DiscardHandler)
 	hub := event.NewHub()
-	elsewhere := hub.Subscribe(uuid.Must(uuid.NewV7()), sdk.DefaultTenantID)
-	publisher := pluginPublisher{publisher: nudgingPublisher{
+	defaultTenantListener := hub.Subscribe(uuid.Must(uuid.NewV7()), sdk.DefaultTenantID)
+	publisher := pluginPublisher{pluginID: "probe", publisher: nudgingPublisher{
 		dispatcher: webhook.NewDispatcher(emptyQueue{}, logger),
 		worker:     webhook.NewWorker(emptyQueue{}, logger, webhook.AddressGuard{}, webhook.DefaultPayloadAge),
 		hub:        hub,
@@ -137,7 +137,7 @@ func TestAHeadlessPluginPublishLandsInTheDefaultTenant(t *testing.T) {
 	publisher.Publish(t.Context(), probeEvent, map[string]any{"id": "abc"})
 
 	select {
-	case got := <-elsewhere:
+	case got := <-defaultTenantListener:
 		if got != event.Name(probeEvent) {
 			t.Errorf("hub delivered %q, want the plugin event", got)
 		}
