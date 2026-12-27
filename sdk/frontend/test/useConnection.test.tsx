@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { expect, test, vi } from 'vitest'
 
@@ -468,30 +468,103 @@ test('keeps the list and its document and reports the failure when a reread of i
 	expect(titles(result.current.rows)).toEqual(['Call the supplier'])
 })
 
-test('lists the rows a reread brings when the query beside it fails', async () => {
-	let title = 'Call the supplier'
+/** Loads two pages, then shows in one render a reread of the given rows and a failure of the query landing last. */
+async function failQueryAfterReread(rowsAfterRefetch: TaskNode[]) {
+	let listedRows = rowsOf('Call the supplier', 'Send the quote', 'Book the courier', 'File the report')
 	let isQueryFailing = false
+	let isFailureSent = false
+	let releaseFailure = () => {}
+	const lastPagePromise = new Promise<void>((resolve) => {
+		releaseFailure = resolve
+	})
 	server.use(
 		graphql.query('Tasks', async ({ variables }) => {
 			if (isQueryFailing && !('after' in variables)) {
+				await lastPagePromise
+				await waitForAnsweredReads()
+				isFailureSent = true
 				return HttpResponse.json({ data: null, errors: [{ message: 'boom' }] })
 			}
-			if (variables.after) {
-				await delay(60)
-				return HttpResponse.json({ data: { tasks: pageOf(rowsOf('Book the courier', 'File the report'), false) } })
+			const start = startOf(listedRows, (variables.after as string | null | undefined) ?? null, false)
+			const hasNextPage = start + 2 < listedRows.length
+			if (isQueryFailing && !hasNextPage) {
+				releaseFailure()
 			}
-			return HttpResponse.json({ data: { tasks: pageOf([{ id: 'call', title }, ...rowsOf('Send the quote')], true) } })
+			return HttpResponse.json({ data: { tasks: pageOf(listedRows.slice(start, start + 2), hasNextPage) } })
 		}),
 	)
 	const { graph, result } = await renderTwoPages()
-
-	title = 'Call the new supplier'
+	listedRows = rowsAfterRefetch
 	isQueryFailing = true
+	await act(async () => {
+		graph.refetch(['Tasks'])
+		await vi.waitFor(() => expect(isFailureSent).toBe(true))
+		await waitForAnsweredReads()
+	})
+	return result
+}
+
+test.each([
+	{
+		pages: 'both pages',
+		rowsAfterRefetch: rowsOf('Call the new supplier', 'Send the quote', 'Book the courier', 'File the report'),
+	},
+	{ pages: 'the only page', rowsAfterRefetch: rowsOf('Call the new supplier') },
+])('lists $pages a reread brings when the query beside it fails', async ({ rowsAfterRefetch }) => {
+	const result = await failQueryAfterReread(rowsAfterRefetch)
+
+	expect(titles(result.current.rows)).toEqual(titles(rowsAfterRefetch))
+	expect(firstTitleIn(result.current.data)).toBe('Call the new supplier')
+	expect(result.current.hasNextPage).toBe(false)
+	expect(result.current.isError).toBe(true)
+})
+
+test('keeps the rows of its newest answer when a later refresh fails', async () => {
+	let listedRows = rowsOf('Call the supplier')
+	let isFailing = false
+	server.use(
+		graphql.query('Tasks', () =>
+			isFailing
+				? HttpResponse.json({ data: null, errors: [{ message: 'boom' }] })
+				: HttpResponse.json({ data: { tasks: pageOf(listedRows, false) } }),
+		),
+	)
+	const graph = createGraphClient({ onSessionExpired: vi.fn() })
+	const { result } = renderConnection({ first: 1 }, graph)
+	await waitFor(() => expect(titles(result.current.rows)).toEqual(['Call the supplier']))
+	listedRows = rowsOf('Send the quote')
+	graph.refetch(['Tasks'])
+	await waitFor(() => expect(titles(result.current.rows)).toEqual(['Send the quote']))
+
+	isFailing = true
 	graph.refetch(['Tasks'])
 
-	await waitFor(() => expect(result.current.rows[0]?.title).toBe('Call the new supplier'))
+	await waitFor(() => expect(result.current.isError).toBe(true))
+	expect(titles(result.current.rows)).toEqual(['Send the quote'])
+})
+
+test('keeps the rows of a new list when a page of the old list lands after a failed refresh', async () => {
+	const taskServer = serveTaskPagesByStatus((status) =>
+		status === 'done' ? rowsOf('Book the courier') : rowsOf('Call the supplier', 'Send the quote'),
+	)
+	const graph = createGraphClient({ onSessionExpired: vi.fn() })
+	const { result, rerender } = renderSwitchable({ variables: { first: 1, status: 'open' } }, graph)
+	await waitFor(() => expect(result.current.hasNextPage).toBe(true))
+	taskServer.isReadToHold = (read) => read.status === 'open'
+	void result.current.fetchNextPage()
+	await waitFor(() => expect(taskServer.reads).toHaveLength(2))
+
+	rerender({ variables: { first: 1, status: 'done' } })
+	await waitFor(() => expect(titles(result.current.rows)).toEqual(['Book the courier']))
+	server.use(graphql.query('Tasks', () => HttpResponse.error()))
+	graph.refetch(['Tasks'])
+	await waitFor(() => expect(result.current.isError).toBe(true))
+
+	taskServer.release()
+	await waitForAnsweredReads()
+
+	expect(titles(result.current.rows)).toEqual(['Book the courier'])
 	expect(result.current.isError).toBe(true)
-	expect(result.current.rows).toHaveLength(4)
 })
 
 test('keeps its rows when it is paused after a refresh failed', async () => {
