@@ -5,16 +5,14 @@ import { ListEmpty, PageScreen, SMALL_VIEWPORT, __, comment, useMediaQuery } fro
 import { ConversationList } from './ConversationList'
 
 /**
- * Renders the WhatsApp canvas placeholder shown until a conversation is chosen.
- * On a narrow viewport the sidebar folds into a drawer, so the conversation list
- * is shown on the page instead of the empty state.
- * @returns The conversation list on a narrow viewport, the empty-state message otherwise.
+ * Renders the prompt to pick a conversation, or the conversations themselves while the sidebar is a drawer.
+ * @returns The conversations page.
  */
-export function Empty() {
-	const narrow = useMediaQuery(SMALL_VIEWPORT)
+export function ConversationsScreen() {
+	const isSmallViewport = useMediaQuery(SMALL_VIEWPORT)
 	return (
 		<PageScreen title={__('Conversations', 'alphone-whatsapp')} headingLevel={2}>
-			{narrow ? (
+			{isSmallViewport ? (
 				<ConversationList />
 			) : (
 				<ListEmpty
