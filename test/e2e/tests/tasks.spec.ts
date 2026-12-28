@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 
 import { createTask, graph } from '../graph'
+import { taskRowPlacement } from '../taskrow'
 
 /** doneToggleName matches the name of the button that opens the Done group. */
 const doneToggleName = /^Done \(\d+\)$/
@@ -31,6 +32,9 @@ const overdueDay = '2000-06-19'
 
 /** badgeDay is the day the phone badge check lists its task on, kept clear of the days other tests fill. */
 const badgeDay = '2125-09-22'
+
+/** postponeDay is the day the phone Postpone check lists its tasks on, kept clear of the days other tests fill. */
+const postponeDay = '2126-02-16'
 
 /** baselineDay is the day the phone time baseline check lists its tasks on, kept clear of the days other tests fill. */
 const baselineDay = '2125-10-20'
@@ -630,6 +634,73 @@ test('keeps the High badge of a timed task on its title line on a phone in Engli
 	expect(middle, 'the badge drops below the title line').toBeLessThan(cell.bottom)
 })
 
+test('sets the due date and Postpone of a High overdue task side by side under its title, on a phone', async ({
+	page,
+	request,
+}) => {
+	const title = `Chase the unpaid invoice ${Date.now()}`
+	const task = await createTask(request, { title, dueOn: overdueDay, dueTime: '08:45', priority: 1 })
+
+	try {
+		await page.setViewportSize({ width: 390, height: 844 })
+		await page.goto('/tasks')
+		const overdueTasks = page.getByRole('list', { name: 'Overdue tasks', exact: true })
+		const placement = await taskRowPlacement(overdueTasks.getByRole('listitem', { name: title, exact: true }))
+
+		expect(placement).toMatchObject({
+			isDueOnTitleLine: false,
+			isPostponeOnTitleLine: false,
+			isDueLevelWithPostpone: true,
+		})
+		expect(placement.titleShare, 'the title is squeezed').toBeGreaterThan(0.4)
+	} finally {
+		await graph(
+			request,
+			'mutation($id: UUID!, $input: UpdateTaskInput!) { updateTask(id: $id, input: $input) { id } }',
+			{ id: task.id, input: { status: 'done' } },
+		)
+	}
+})
+
+test('keeps Postpone on the title line with and without the High badge, clear of a long word, on a phone', async ({
+	page,
+	request,
+}) => {
+	const stamp = Date.now()
+	const highTitle = `Reference ${'0123456789'.repeat(3)} ${stamp}`
+	const normalTitle = `Review the support queue ${stamp}`
+	await createTask(request, { title: highTitle, dueOn: postponeDay, dueTime: '09:30', priority: 1 })
+	await createTask(request, { title: normalTitle, dueOn: postponeDay, dueTime: '10:00' })
+
+	await page.setViewportSize({ width: 390, height: 844 })
+	await page.goto(`/tasks?date=${postponeDay}`)
+
+	for (const title of [highTitle, normalTitle]) {
+		const placement = await taskRowPlacement(page.getByRole('listitem', { name: title, exact: true }))
+		expect(placement.isPostponeOnTitleLine, `Postpone leaves the title line of ${title}`).toBe(true)
+	}
+
+	const highRow = page.getByRole('listitem', { name: highTitle, exact: true })
+	const badgePosition = await highRow.locator('.alphone-tasks__priority').evaluate((badge) => {
+		const box = badge.getBoundingClientRect()
+		return { left: box.left, middle: box.top + box.height / 2 }
+	})
+	const titleTextPosition = await highRow.getByRole('link', { name: highTitle, exact: true }).evaluate((link) => {
+		const range = document.createRange()
+		range.selectNodeContents(link)
+		const textBoxes = [...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0)
+		return {
+			right: Math.max(...textBoxes.map((box) => box.right)),
+			firstLineMiddle: textBoxes[0].top + textBoxes[0].height / 2,
+		}
+	})
+	expect(titleTextPosition.right, 'the long word runs under the badge').toBeLessThanOrEqual(badgePosition.left)
+	expect(
+		Math.abs(badgePosition.middle - titleTextPosition.firstLineMiddle),
+		'the badge sits off the first title line',
+	).toBeLessThanOrEqual(1)
+})
+
 test('sets the time level with the first line of a wrapped title and of a title with its contact, on a phone', async ({
 	page,
 	request,
@@ -774,7 +845,7 @@ test('puts the contact name on its own line under a wrapped title, flush with it
 	page,
 	request,
 }) => {
-	const titles = await seedLinkedPair(request, 'Confirm the delivery window with the warehouse team')
+	const titles = await seedLinkedPair(request, 'Confirm the delivery')
 
 	await page.setViewportSize({ width: 390, height: 844 })
 	await page.goto(`/tasks?date=${levelDay}`)

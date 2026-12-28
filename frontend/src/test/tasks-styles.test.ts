@@ -95,13 +95,50 @@ test('gives the time column one width on every row, the widest times of the form
 
 test('gives the time and the title one lead group that takes the row share, the title taking the rest of it', () => {
 	const phone = '(max-width: 639px)'
+	const dueDateListsSelector = ['.alphone-tasks__contact-block', '.alphone-tasks__overdue']
+		.map((list) => `${list} .alphone-tasks__lead`)
+		.join(',\n')
 
-	expect(declarations('.alphone-tasks__lead')).toEqual({ flex: '1', 'min-width': '0' })
-	expect(declarations('.alphone-tasks__contact-block .alphone-tasks__lead')).toEqual({ flex: '1 1 45%' })
-	expect(declarations('.alphone-tasks__lead', phone)).toEqual({ flex: '1 1 60%' })
-	expect(declarations('.alphone-tasks__title')).toEqual({ flex: '1', 'min-width': '0' })
+	expect(declarations('.alphone-tasks__lead')).toEqual({ flex: '999', 'min-width': '0' })
+	expect(declarations(dueDateListsSelector)).toEqual({ 'flex-basis': '45%' })
+	expect(declarations('.alphone-tasks__lead', phone)).toEqual({ 'flex-basis': '57%' })
+	expect(declarations('.alphone-tasks__title')).toEqual({
+		flex: '1',
+		'min-width': '0',
+		'overflow-wrap': 'anywhere',
+	})
 	expect(declarations('.alphone-tasks__contact-block .alphone-tasks__title')).toEqual({})
 	expect(declarations('.alphone-tasks__title', phone)).toEqual({})
+})
+
+test('keeps the due date and Postpone in one group, on two lines only in a row too narrow for both', () => {
+	expect(declarations('.alphone-tasks__schedule')).toEqual({
+		flex: '1 0 auto',
+		'flex-wrap': 'wrap',
+		'align-self': 'flex-start',
+		'max-width': '100%',
+	})
+	expect(declarations('.alphone-tasks__schedule:empty')).toEqual({ display: 'none' })
+	expect(declarations('.alphone-tasks__push')).toEqual({ flex: 'none', 'margin-inline-start': 'auto' })
+})
+
+test('lowers the first title line to the middle of Postpone, on the rows that show Postpone', () => {
+	const buttonHeight = '--wpds-dimension-size-md'
+	const lineHeight = '--wpds-typography-line-height-sm'
+
+	expect(declarations('.alphone-tasks__row:has(.alphone-tasks__push) .alphone-tasks__lead')).toEqual({
+		'margin-block': `calc((var(${buttonHeight}) - var(${lineHeight})) / 2)`,
+	})
+})
+
+test('keeps the High badge at its own width, centred on the first title line without growing the line', () => {
+	const lineHeight = '--wpds-typography-line-height-sm'
+	const badgeHeight = '--wpds-dimension-size-sm'
+
+	expect(declarations('.alphone-tasks__priority')).toEqual({
+		flex: 'none',
+		'margin-block': `calc((var(${lineHeight}) - var(${badgeHeight})) / 2)`,
+	})
 })
 
 test('draws each day arrow square with no side padding, as WordPress draws an icon button', () => {

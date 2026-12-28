@@ -7,7 +7,7 @@ import { beforeEach, expect, test } from 'vitest'
 
 import { sessionQueryKey } from '@gopherium/react-auth'
 import { gate } from './gate'
-import { buttonClasses, renderAt } from './render'
+import { buttonClasses, enclosingBadge, renderAt } from './render'
 
 const contactID = '0198c000-0000-7000-8000-000000000401'
 const callID = '0198c000-0000-7000-8000-000000000402'
@@ -246,6 +246,29 @@ test('leaves the contact name off the tasks on their own contact page', async ()
 	expect(within(contactTasksList).getByRole('link', { name: 'Call her back' })).toBeInTheDocument()
 	expect(within(contactTasksList).queryByRole('link', { name: 'Maria Perez' })).not.toBeInTheDocument()
 	expect(within(contactTasksList).getAllByRole('link')).toHaveLength(2)
+})
+
+test('sets the High badge right after the title, in the group that shares the row with Postpone', async () => {
+	tasks = [{ ...taskRow(callID, 'Call her back', today), priority: 1 }]
+
+	renderAt(`/contacts/${contactID}`)
+
+	const row = await screen.findByRole('listitem', { name: 'Call her back' })
+	const badge = enclosingBadge(within(row).getByText('High'))
+	expect(row.querySelector('.alphone-tasks__title')?.nextElementSibling).toBe(badge)
+	expect(badge.parentElement).toHaveClass('alphone-tasks__lead')
+})
+
+test('groups the due date with Postpone, so both move to the next line together', async () => {
+	tasks = [taskRow(callID, 'Call her back', today)]
+
+	renderAt(`/contacts/${contactID}`)
+
+	const row = await screen.findByRole('listitem', { name: 'Call her back' })
+	const group = within(row).getByText(dueLabel(today)).parentElement
+	expect(group).toHaveClass('alphone-tasks__schedule')
+	expect(group?.parentElement).toBe(row)
+	expect(group).toContainElement(within(row).getByRole('button', { name: 'Postpone' }))
 })
 
 test('opens a task from the contact page', async () => {

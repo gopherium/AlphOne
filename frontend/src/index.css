@@ -336,13 +336,23 @@
 }
 
 .alphone-tasks__lead {
-	flex: 1;
+	flex: 999;
 	min-width: 0;
+}
+
+.alphone-tasks__row:has(.alphone-tasks__push) .alphone-tasks__lead {
+	margin-block: calc((var(--wpds-dimension-size-md) - var(--wpds-typography-line-height-sm)) / 2);
 }
 
 .alphone-tasks__title {
 	flex: 1;
 	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.alphone-tasks__priority {
+	flex: none;
+	margin-block: calc((var(--wpds-typography-line-height-sm) - var(--wpds-dimension-size-sm)) / 2);
 }
 
 .alphone-tasks__title--done {
@@ -396,8 +406,20 @@
 	white-space: nowrap;
 }
 
+.alphone-tasks__schedule {
+	flex: 1 0 auto;
+	flex-wrap: wrap;
+	align-self: flex-start;
+	max-width: 100%;
+}
+
+.alphone-tasks__schedule:empty {
+	display: none;
+}
+
 .alphone-tasks__push {
 	flex: none;
+	margin-inline-start: auto;
 }
 
 .alphone-tasks__overdue .alphone-tasks__list {
@@ -437,12 +459,9 @@
 	flex-wrap: wrap;
 }
 
-.alphone-tasks__contact-block .alphone-tasks__lead {
-	flex: 1 1 45%;
-}
-
-.alphone-tasks__contact-block .alphone-tasks__push {
-	margin-left: auto;
+.alphone-tasks__contact-block .alphone-tasks__lead,
+.alphone-tasks__overdue .alphone-tasks__lead {
+	flex-basis: 45%;
 }
 
 .alphone-tasks__add .godmin-form__row > :not(.godmin-form__grow) {
@@ -480,11 +499,7 @@
 	}
 
 	.alphone-tasks__lead {
-		flex: 1 1 60%;
-	}
-
-	.alphone-tasks__push {
-		margin-left: auto;
+		flex-basis: 57%;
 	}
 
 	.alphone-tasks__open-contact {
