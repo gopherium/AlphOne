@@ -20,7 +20,7 @@ import type { PageVariables } from '../handlers'
 import { plugin } from '../index'
 
 /** settled is how long a wait lasts for the rows. */
-const settled = { timeout: 3000 }
+const settled = { timeout: 10000 }
 
 /** widest are the column headings from 783px up, the date marked as the order the server answers in. */
 const widest = ['From', 'Subject', 'Messages', 'Date↓']

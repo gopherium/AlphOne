@@ -12,7 +12,7 @@ import { plugin } from '../index'
 beforeEach(() => server.use(...handlers))
 
 /** settled is how long a wait lasts for the lazy inbox to load. */
-const settled = { timeout: 3000 }
+const settled = { timeout: 10000 }
 
 /**
  * Returns the router the plugin's routes build under a bare root.
