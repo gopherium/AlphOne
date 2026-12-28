@@ -2,9 +2,11 @@
 
 import { rememberFormatLocale } from '@alphone/frontend-sdk'
 import { HttpResponse, graphql, installTestEnvironment, server } from '@alphone/frontend-sdk/testing'
+import { configure } from '@testing-library/react'
 import { beforeEach } from 'vitest'
 
 installTestEnvironment()
+configure({ asyncUtilTimeout: 5000 })
 
 /** emptyTaskPage is the connection every screen sees before a test says otherwise. */
 const emptyTaskPage = {

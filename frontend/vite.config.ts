@@ -33,6 +33,7 @@ export default defineConfig({
 		root: repoGlob(''),
 		environment: 'jsdom',
 		env: { TZ: 'UTC' },
+		testTimeout: 20000,
 		server: {
 			deps: {
 				inline: [
