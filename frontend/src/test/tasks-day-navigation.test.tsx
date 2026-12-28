@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { HttpResponse, graphql, server } from '@alphone/frontend-sdk/testing'
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test } from 'vitest'
 
@@ -101,12 +101,16 @@ test('offers a way back to today only when looking at another day', async () => 
 	renderAt('/tasks')
 	await screen.findByText('Call the supplier')
 
-	const disabledToday = screen.getByRole('button', { name: 'Today' })
-	expect(disabledToday).toHaveAttribute('aria-disabled', 'true')
-	expect([...disabledToday.classList]).toEqual(expect.arrayContaining(compactClasses()))
+	const todayButton = screen.getByRole('button', { name: 'Today' })
+	expect(todayButton).toHaveAttribute('aria-disabled', 'true')
+	expect([...todayButton.classList]).toEqual(expect.arrayContaining(compactClasses()))
 	expect(screen.queryByRole('link', { name: 'Today' })).not.toBeInTheDocument()
-	await userEvent.click(disabledToday)
-	expect(screen.getByText('Call the supplier')).toBeInTheDocument()
+	await userEvent.click(todayButton)
+	act(() => screen.getByRole('link', { name: 'Previous day' }).focus())
+	await userEvent.tab()
+	expect(todayButton).toHaveFocus()
+	await userEvent.keyboard('{Enter}')
+	expect(screen.getByRole('link', { name: 'Next day' })).toHaveAttribute('href', `/tasks?date=${tomorrow}`)
 
 	await userEvent.click(screen.getByRole('link', { name: 'Next day' }))
 	await waitFor(() => expect(listedDates).toContain(tomorrow))
