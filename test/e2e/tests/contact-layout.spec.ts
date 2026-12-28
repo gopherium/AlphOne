@@ -152,6 +152,24 @@ for (const width of [320, 390, 440]) {
 	})
 }
 
+test('keeps the due date and Postpone of a contact task inside its row at 320 pixels with double size text', async ({
+	page,
+	request,
+}) => {
+	const { stamp } = await openContact(page, request, { width: 320, height: 844 })
+	const row = page.getByRole('listitem', { name: `Approve the pricing before the renewal ${stamp}`, exact: true })
+	await page.addStyleTag({
+		content: ':root { --wpds-typography-font-size-sm: 24px; --wpds-typography-font-size-md: 26px }',
+	})
+
+	const rowBox = await boxOf(page, row)
+	const dueDateBox = await boxOf(page, row.getByText(/^Due /))
+	const postponeBox = await boxOf(page, row.getByRole('button', { name: 'Postpone', exact: true }))
+
+	expect(dueDateBox.x + dueDateBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width)
+	expect(postponeBox.x + postponeBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width)
+})
+
 test('moves the fields under the tasks on a phone', async ({ page, request }) => {
 	const { taskListBox, fieldsHeadingBox } = await openContact(page, request, { width: 390, height: 844 })
 

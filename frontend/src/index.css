@@ -408,7 +408,9 @@
 
 .alphone-tasks__schedule {
 	flex: 1 0 auto;
+	flex-wrap: wrap;
 	align-self: flex-start;
+	max-width: 100%;
 }
 
 .alphone-tasks__schedule:empty {

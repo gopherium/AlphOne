@@ -111,8 +111,13 @@ test('gives the time and the title one lead group that takes the row share, the 
 	expect(declarations('.alphone-tasks__title', phone)).toEqual({})
 })
 
-test('keeps the due date and Postpone in one group that wraps whole and never shrinks, Postpone at its end', () => {
-	expect(declarations('.alphone-tasks__schedule')).toEqual({ flex: '1 0 auto', 'align-self': 'flex-start' })
+test('keeps the due date and Postpone in one group, on two lines only in a row too narrow for both', () => {
+	expect(declarations('.alphone-tasks__schedule')).toEqual({
+		flex: '1 0 auto',
+		'flex-wrap': 'wrap',
+		'align-self': 'flex-start',
+		'max-width': '100%',
+	})
 	expect(declarations('.alphone-tasks__schedule:empty')).toEqual({ display: 'none' })
 	expect(declarations('.alphone-tasks__push')).toEqual({ flex: 'none', 'margin-inline-start': 'auto' })
 })
