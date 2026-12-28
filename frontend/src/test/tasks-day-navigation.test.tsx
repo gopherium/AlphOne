@@ -5,7 +5,7 @@ import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test } from 'vitest'
 
-import { buttonLinkClasses, compactClasses, renderAt } from './render'
+import { buttonLinkClasses, compactClasses, renderAt, renderWithRouterAt } from './render'
 import { callID, dayTasks, localDate, taskPage, taskRow, taskServer, today, tomorrow } from './tasksScreen'
 import type { TaskRow } from './tasksScreen'
 
@@ -98,7 +98,7 @@ test('walks to the next and previous day', async () => {
 })
 
 test('offers a way back to today only when looking at another day', async () => {
-	renderAt('/tasks')
+	const { router } = renderWithRouterAt('/tasks')
 	await screen.findByText('Call the supplier')
 
 	const todayButton = screen.getByRole('button', { name: 'Today' })
@@ -110,7 +110,7 @@ test('offers a way back to today only when looking at another day', async () => 
 	await userEvent.tab()
 	expect(todayButton).toHaveFocus()
 	await userEvent.keyboard('{Enter}')
-	expect(screen.getByRole('link', { name: 'Next day' })).toHaveAttribute('href', `/tasks?date=${tomorrow}`)
+	expect(router.state.location.href).toBe('/tasks')
 
 	await userEvent.click(screen.getByRole('link', { name: 'Next day' }))
 	await waitFor(() => expect(listedDates).toContain(tomorrow))
