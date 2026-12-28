@@ -10,8 +10,8 @@ postpone whatever did not happen.
 ## The day
 
 The **Tasks** screen shows one day at a time. The chevrons either side of
-the heading move to the previous and next day, and a **Today** link
-appears whenever you are looking at another day.
+the heading move to the previous and next day, and **Today** brings
+you back from another day. On today itself it is disabled.
 
 Everything on the screen belongs to you. Tasks are owned by the person
 they are assigned to, and the day list only shows your own.

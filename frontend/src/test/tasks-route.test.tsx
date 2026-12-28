@@ -1076,15 +1076,21 @@ test('offers a way back to today only when looking at another day', async () => 
 	renderAt('/tasks')
 	await screen.findByText('Call the supplier')
 
+	const disabledToday = screen.getByRole('button', { name: 'Today' })
+	expect(disabledToday).toHaveAttribute('aria-disabled', 'true')
+	expect([...disabledToday.classList]).toEqual(expect.arrayContaining(compactClasses()))
 	expect(screen.queryByRole('link', { name: 'Today' })).not.toBeInTheDocument()
+	await userEvent.click(disabledToday)
+	expect(screen.getByText('Call the supplier')).toBeInTheDocument()
 
 	await userEvent.click(screen.getByRole('link', { name: 'Next day' }))
 	await waitFor(() => expect(listedDates).toContain(tomorrow))
-	await userEvent.click(await screen.findByRole('link', { name: 'Today' }))
+	const todayLink = await screen.findByRole('link', { name: 'Today' })
+	expect(screen.queryByRole('button', { name: 'Today' })).not.toBeInTheDocument()
+	await userEvent.click(todayLink)
 
-	await waitFor(() =>
-		expect(screen.queryByRole('link', { name: 'Today' })).not.toBeInTheDocument(),
-	)
+	expect(await screen.findByRole('button', { name: 'Today' })).toHaveAttribute('aria-disabled', 'true')
+	expect(screen.queryByRole('link', { name: 'Today' })).not.toBeInTheDocument()
 })
 
 test('shows overdue work above the day, with its original due date', async () => {
