@@ -231,6 +231,18 @@ async function createOpenAndDoneTask(request: APIRequestContext) {
 }
 
 /**
+ * Reads where an element sits on the page and how big it is.
+ * @param element - The element to measure.
+ * @returns The box of the element.
+ */
+async function boxOf(element: Locator) {
+	return element.evaluate((node) => {
+		const { x, y, width, height } = node.getBoundingClientRect()
+		return { x, y, width, height }
+	})
+}
+
+/**
  * Measures where the text of a button starts.
  * @param button - The button whose first child is its text.
  * @returns The left edge of the text.
@@ -422,6 +434,35 @@ test('carries work left over from an earlier day into today', async ({ page }) =
 	await page.getByRole('link', { name: 'Next day' }).click()
 
 	await expect(page.getByRole('listitem', { name: title })).toBeVisible()
+})
+
+test('keeps the day arrows in place when the day changes, on a desktop and on a phone', async ({ page }) => {
+	for (const size of [
+		{ width: 1280, height: 800 },
+		{ width: 390, height: 844 },
+	]) {
+		await page.setViewportSize(size)
+		await page.goto('/tasks')
+		const previousDayLink = page.getByRole('link', { name: 'Previous day', exact: true })
+		const nextDayLink = page.getByRole('link', { name: 'Next day', exact: true })
+		await expect(page.getByRole('button', { name: 'Today', exact: true })).toBeDisabled()
+		const dayBefore = new URL((await previousDayLink.getAttribute('href')) ?? '', page.url()).searchParams.get('date')
+		const twoDaysBack = new Date(`${dayBefore}T00:00:00Z`)
+		twoDaysBack.setUTCDate(twoDaysBack.getUTCDate() - 1)
+		const previousBox = await boxOf(previousDayLink)
+		const nextBox = await boxOf(nextDayLink)
+		const x = previousBox.x + previousBox.width / 2
+		const y = previousBox.y + previousBox.height / 2
+
+		await page.mouse.click(x, y)
+		await expect(page).toHaveURL(`/tasks?date=${dayBefore}`)
+		await expect(page.getByRole('link', { name: 'Today', exact: true })).toBeVisible()
+		expect(await boxOf(previousDayLink), `Previous day at ${size.width} pixels`).toEqual(previousBox)
+		expect(await boxOf(nextDayLink), `Next day at ${size.width} pixels`).toEqual(nextBox)
+
+		await page.mouse.click(x, y)
+		await expect(page).toHaveURL(`/tasks?date=${twoDaysBack.toISOString().slice(0, 10)}`)
+	}
 })
 
 test('draws each day arrow as a square as tall as Add Task, on a desktop and on a phone', async ({ page }) => {

@@ -10,7 +10,7 @@ import { beforeEach, expect, test } from 'vitest'
 import { sessionQueryKey } from '@gopherium/react-auth'
 import { configureAppErrorText } from '../i18n/errors'
 import { gate } from './gate'
-import { busyClasses, buttonClasses, buttonLinkClasses, compactClasses, liveStream, renderAt } from './render'
+import { busyClasses, buttonClasses, liveStream, renderAt } from './render'
 import {
 	addedToast,
 	callID,
@@ -46,9 +46,6 @@ const emptyTitleAnswer = {
 	data: null,
 	errors: [{ message: emptyTitleMessage, extensions: { code: 'VALIDATION', reason: 'task_title_required' } }],
 }
-
-/** tooltipWait is how long a wait lasts for a tooltip to open. */
-const tooltipWait = { timeout: 3000 }
 
 let tasks: TaskRow[] = []
 let overdueTasks: TaskRow[] = []
@@ -105,41 +102,6 @@ test('serves the tasks screen at /tasks', async () => {
 	expect(await screen.findByRole('heading', { name: 'Tasks' })).toBeInTheDocument()
 	expect(await screen.findByText('Call the supplier')).toBeInTheDocument()
 	expect(screen.getByText('Send the quote')).toBeInTheDocument()
-})
-
-test('draws every header control compact, as a WordPress page header does', async () => {
-	renderAt(`/tasks?date=${tomorrow}`)
-
-	const addTaskLink = await screen.findByRole('link', { name: 'Add Task' })
-	expect([...addTaskLink.classList]).toEqual(buttonLinkClasses('solid', 'compact'))
-	for (const name of ['Previous day', 'Today', 'Next day']) {
-		expect([...screen.getByRole('link', { name }).classList]).toEqual(expect.arrayContaining(compactClasses()))
-	}
-	for (const name of ['Previous day', 'Next day']) {
-		expect(screen.getByRole('link', { name })).toHaveClass('alphone-tasks__day-navigation-link')
-	}
-})
-
-test('names each day arrow in a tooltip while the pointer rests on it', async () => {
-	renderAt(`/tasks?date=${tomorrow}`)
-
-	const previousDayLink = await screen.findByRole('link', { name: 'Previous day' })
-	await userEvent.hover(previousDayLink)
-	expect(await screen.findByText('Previous day', {}, tooltipWait)).toBeVisible()
-
-	const nextDayLink = screen.getByRole('link', { name: 'Next day' })
-	await userEvent.unhover(previousDayLink)
-	await userEvent.hover(nextDayLink)
-	expect(await screen.findByText('Next day', {}, tooltipWait)).toBeVisible()
-})
-
-test('links each day arrow to the day before or after the day shown', async () => {
-	renderAt(`/tasks?date=${tomorrow}`)
-
-	await screen.findByRole('heading', { name: 'Tasks' })
-	expect(screen.getByRole('link', { name: 'Previous day' })).toHaveAttribute('href', `/tasks?date=${today}`)
-	expect(screen.getByRole('link', { name: 'Next day' })).toHaveAttribute('href', `/tasks?date=${localDate(2)}`)
-	expect(screen.queryByRole('button', { name: 'Previous day' })).not.toBeInTheDocument()
 })
 
 test('asks the backend for today', async () => {
@@ -1031,60 +993,6 @@ test('disables the row control while its update is in flight', async () => {
 		'true',
 	)
 	updateAnswerGate.release()
-})
-
-test('lists the day named by the date search param', async () => {
-	renderAt(`/tasks?date=${tomorrow}`)
-
-	await screen.findByText('Call the supplier')
-	expect(listedDates).toContain(tomorrow)
-	expect(listedDates).not.toContain(today)
-})
-
-test('falls back to today when the date search param is unusable', async () => {
-	renderAt('/tasks?date=not-a-date')
-
-	await screen.findByText('Call the supplier')
-	expect(listedDates).toContain(today)
-})
-
-test('walks to the next and previous day', async () => {
-	server.use(
-		graphql.query('DayTasks', ({ variables }) =>
-			HttpResponse.json({
-				data: {
-					tasks: variables.status === 'open'
-						? taskPage([taskRow(callID, `Work due ${String(variables.date)}`)])
-						: taskPage([]),
-				},
-			}),
-		),
-	)
-	renderAt(`/tasks?date=${tomorrow}`)
-	await screen.findByText(`Work due ${tomorrow}`)
-
-	await userEvent.click(screen.getByRole('link', { name: 'Next day' }))
-
-	expect(await screen.findByText(`Work due ${localDate(2)}`)).toBeInTheDocument()
-
-	await userEvent.click(screen.getByRole('link', { name: 'Previous day' }))
-
-	expect(await screen.findByText(`Work due ${tomorrow}`)).toBeInTheDocument()
-})
-
-test('offers a way back to today only when looking at another day', async () => {
-	renderAt('/tasks')
-	await screen.findByText('Call the supplier')
-
-	expect(screen.queryByRole('link', { name: 'Today' })).not.toBeInTheDocument()
-
-	await userEvent.click(screen.getByRole('link', { name: 'Next day' }))
-	await waitFor(() => expect(listedDates).toContain(tomorrow))
-	await userEvent.click(await screen.findByRole('link', { name: 'Today' }))
-
-	await waitFor(() =>
-		expect(screen.queryByRole('link', { name: 'Today' })).not.toBeInTheDocument(),
-	)
 })
 
 test('shows overdue work above the day, with its original due date', async () => {

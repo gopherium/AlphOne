@@ -88,7 +88,11 @@ function DayNavigation({ date, today }: { date: string; today: string }) {
 	return (
 		<Stack direction="row" gap="xs" align="center">
 			<DayArrowLink day={shiftDate(date, -1)} icon={chevronLeft} label={__('Previous day', 'alphone')} />
-			{date === today ? null : (
+			{date === today ? (
+				<Button variant="minimal" tone="neutral" size="compact" disabled>
+					{__('Today', 'alphone')}
+				</Button>
+			) : (
 				<ButtonLink
 					variant="minimal"
 					tone="neutral"
