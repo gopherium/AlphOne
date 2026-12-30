@@ -131,6 +131,22 @@ test('lowers the first title line to the middle of Postpone, on the rows that sh
 	})
 })
 
+test('centres the checkbox on the first title line on a phone, with and without Postpone in the row', () => {
+	const phone = '(max-width: 639px)'
+	const checkboxHeight = '--wpds-dimension-size-2xs'
+	const buttonHeight = '--wpds-dimension-size-md'
+	const lineHeight = '--wpds-typography-line-height-sm'
+
+	expect(declarations('.alphone-tasks__check')).toEqual({ flex: 'none' })
+	expect(declarations('.alphone-tasks__check', phone)).toEqual({
+		'align-self': 'flex-start',
+		'margin-block': `calc((var(${lineHeight}) - var(${checkboxHeight})) / 2)`,
+	})
+	expect(declarations('.alphone-tasks__row:has(.alphone-tasks__push) .alphone-tasks__check', phone)).toEqual({
+		'margin-block': `calc((var(${buttonHeight}) - var(${checkboxHeight})) / 2)`,
+	})
+})
+
 test('keeps the High badge at its own width, centred on the first title line without growing the line', () => {
 	const lineHeight = '--wpds-typography-line-height-sm'
 	const badgeHeight = '--wpds-dimension-size-sm'

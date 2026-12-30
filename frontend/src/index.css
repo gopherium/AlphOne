@@ -498,6 +498,15 @@
 		flex-wrap: wrap;
 	}
 
+	.alphone-tasks__check {
+		align-self: flex-start;
+		margin-block: calc((var(--wpds-typography-line-height-sm) - var(--wpds-dimension-size-2xs)) / 2);
+	}
+
+	.alphone-tasks__row:has(.alphone-tasks__push) .alphone-tasks__check {
+		margin-block: calc((var(--wpds-dimension-size-md) - var(--wpds-dimension-size-2xs)) / 2);
+	}
+
 	.alphone-tasks__lead {
 		flex-basis: 57%;
 	}

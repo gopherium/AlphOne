@@ -36,6 +36,9 @@ const badgeDay = '2125-09-22'
 /** postponeDay is the day the phone Postpone check lists its tasks on, kept clear of the days other tests fill. */
 const postponeDay = '2126-02-16'
 
+/** checkboxDay is the day the phone checkbox check lists its tasks on, kept clear of the days other tests fill. */
+const checkboxDay = '2126-03-23'
+
 /** baselineDay is the day the phone time baseline check lists its tasks on, kept clear of the days other tests fill. */
 const baselineDay = '2125-10-20'
 
@@ -274,6 +277,21 @@ async function rowGeometry(page: Page, title: string) {
 		.getByRole('link', { name: title, exact: true })
 		.evaluate((link) => [...link.getClientRects()].map((line) => line.top))
 	return { height: inner.height, titleTop: lines[0] - inner.top, lines: lines.length }
+}
+
+/**
+ * Measures how far the middle of a part of a task row sits below the middle of the first line of its title.
+ * @param row - The task row.
+ * @param part - The part of the row to measure.
+ * @returns The distance in pixels, negative for a part above that middle.
+ */
+async function firstLineOffset(row: Locator, part: Locator): Promise<number> {
+	const partBox = await boxOf(part)
+	const firstLineMiddle = await row.locator('.alphone-tasks__title-link').evaluate((link) => {
+		const firstLine = link.getClientRects()[0]
+		return firstLine.top + firstLine.height / 2
+	})
+	return partBox.y + partBox.height / 2 - firstLineMiddle
 }
 
 /**
@@ -767,6 +785,58 @@ test('sets the time level with the first line of a wrapped title and of a title 
 		const offset = Math.abs(level.time - level.title)
 		expect(level.cellLines, `the title cell of ${title} spans more than one line`).toBeGreaterThan(1)
 		expect(offset, `the time of ${title} sits off its first title line`).toBeLessThanOrEqual(2)
+	}
+})
+
+test('centres the checkbox and the High badge on the first title line of open and done tasks, on a phone', async ({
+	page,
+	request,
+}) => {
+	const longTitle = 'Confirm the delivery window with the warehouse team before the weekend'
+
+	await page.setViewportSize({ width: 390, height: 844 })
+	for (const status of ['open', 'done']) {
+		const stamp = Date.now()
+		const contact = await graph<{ createContact: { id: string } }>(
+			request,
+			'mutation($name: String!) { createContact(name: $name) { id } }',
+			{ name: `Maria Perez ${stamp}` },
+		)
+		const contactId = contact.createContact.id
+		const short = `Call ${stamp}`
+		const linked = `Visit ${stamp}`
+		const wrapped = `${longTitle} ${stamp}`
+		const tasks = [
+			await createTask(request, { title: short, dueOn: checkboxDay }),
+			await createTask(request, { title: linked, dueOn: checkboxDay, contactId }),
+			await createTask(request, { title: wrapped, dueOn: checkboxDay, priority: 1 }),
+		]
+		if (status === 'done') {
+			for (const task of tasks) {
+				await graph(
+					request,
+					'mutation($id: UUID!, $input: UpdateTaskInput!) { updateTask(id: $id, input: $input) { id } }',
+					{ id: task.id, input: { status } },
+				)
+			}
+		}
+
+		await page.goto(`/tasks?date=${checkboxDay}`)
+		if (status === 'done') {
+			await page.getByRole('button', { name: doneToggleName }).click()
+		}
+
+		expect((await rowGeometry(page, short)).lines, 'the short title wraps').toBe(1)
+		expect((await rowGeometry(page, linked)).lines, 'the linked title wraps').toBe(1)
+		expect((await rowGeometry(page, wrapped)).lines, 'the long title stays on one line').toBeGreaterThan(1)
+		for (const title of [short, linked, wrapped]) {
+			const row = page.getByRole('listitem', { name: title, exact: true })
+			const checkboxOffset = await firstLineOffset(row, row.getByRole('checkbox'))
+			expect(Math.abs(checkboxOffset), `the checkbox of ${title} sits off its first line`).toBeLessThanOrEqual(1)
+		}
+		const highRow = page.getByRole('listitem', { name: wrapped, exact: true })
+		const badgeOffset = await firstLineOffset(highRow, highRow.getByText('High', { exact: true }))
+		expect(Math.abs(badgeOffset), 'the High badge sits off the first title line').toBeLessThanOrEqual(1)
 	}
 })
 
