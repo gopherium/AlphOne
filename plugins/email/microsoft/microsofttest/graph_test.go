@@ -4,6 +4,8 @@ package microsofttest_test
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/mail"
@@ -97,7 +99,7 @@ func TestTheServerHoldsADownloadOpen(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
-	response, err := http.DefaultClient.Do(
+	response, err := httpClient.Do(
 		graphRequest(t, http.MethodGet, signIn(t, server), downloadURL(server, id)).WithContext(ctx))
 	if err != nil {
 		t.Fatalf("opening the download: %v", err)
@@ -107,9 +109,18 @@ func TestTheServerHoldsADownloadOpen(t *testing.T) {
 	if _, err := io.ReadFull(response.Body, firstBytes); err != nil || response.StatusCode != http.StatusOK {
 		t.Fatalf("start of the download = %d %q, %v, want its first bytes", response.StatusCode, firstBytes, err)
 	}
+	readErrs := make(chan error, 1)
+	go func() {
+		_, err := io.ReadAll(response.Body)
+		readErrs <- err
+	}()
+	signIn(t, server)
+	if len(readErrs) != 0 {
+		t.Fatalf("the download ended with %v, want it open while the server answers other calls", <-readErrs)
+	}
 	cancel()
-	if _, err := io.ReadAll(response.Body); err == nil {
-		t.Error("the download ended whole, want it open until the caller left")
+	if err := <-readErrs; !errors.Is(err, context.Canceled) {
+		t.Errorf("the download ended with %v, want it open until the caller left", err)
 	}
 }
 
@@ -124,7 +135,7 @@ func TestAClosedServerCutsTheDownloadsItHoldsOpen(t *testing.T) {
 		server.HangDownloads(id)
 		request := graphRequest(t, http.MethodGet, signIn(t, server), downloadURL(server, id))
 		var err error
-		if response, err = http.DefaultClient.Do(request.WithContext(context.WithoutCancel(t.Context()))); err != nil {
+		if response, err = httpClient.Do(request.WithContext(context.WithoutCancel(t.Context()))); err != nil {
 			t.Fatalf("opening the download: %v", err)
 		}
 	})
@@ -139,7 +150,7 @@ func TestTheServerAnswersWhatATestSetsForAMailbox(t *testing.T) {
 	t.Parallel()
 
 	for name, tc := range map[string]struct {
-		setScene   func(server *microsofttest.Server)
+		configure  func(server *microsofttest.Server)
 		status     int
 		code       string
 		retryAfter string
@@ -167,7 +178,7 @@ func TestTheServerAnswersWhatATestSetsForAMailbox(t *testing.T) {
 			token := signIn(t, server)
 			target := server.GraphURL + "/users/info@example.com/mailFolders/inbox/messages?$top=1&$select=id"
 
-			tc.setScene(server)
+			tc.configure(server)
 			got := send(t, graphRequest(t, http.MethodGet, token, target))
 			server.Allow(mailboxAddress)
 			afterAllow := send(t, graphRequest(t, http.MethodGet, token, target))
@@ -232,15 +243,18 @@ func TestTheServerSaysHowLongATokenLives(t *testing.T) {
 
 	got := send(t, tokenRequest(t, server, microsofttest.TenantID, nil))
 
-	if !strings.Contains(got.body, `"expires_in":90`) {
-		t.Errorf("answer = %s, want a life of 90 seconds", got.body)
+	var token struct {
+		ExpiresIn int `json:"expires_in"`
+	}
+	if err := json.Unmarshal([]byte(got.body), &token); err != nil || token.ExpiresIn != 90 {
+		t.Errorf("answer = %s, %v, want a life of 90 seconds", got.body, err)
 	}
 }
 
 func TestTheServerEndsATestThatNamesNothingItHolds(t *testing.T) {
 	t.Parallel()
 
-	for name, setScene := range map[string]func(server *microsofttest.Server){
+	for name, configure := range map[string]func(server *microsofttest.Server){
 		"a mailbox": func(server *microsofttest.Server) { server.Deny("nobody@example.com") },
 		"a mail":    func(server *microsofttest.Server) { server.HangDownloads("other") },
 	} {
@@ -251,7 +265,7 @@ func TestTheServerEndsATestThatNamesNothingItHolds(t *testing.T) {
 			server := microsofttest.NewServer(recorder)
 
 			var wg sync.WaitGroup
-			wg.Go(func() { setScene(server) })
+			wg.Go(func() { configure(server) })
 			wg.Wait()
 
 			if failures := recorder.failures(); len(failures) != 1 {
