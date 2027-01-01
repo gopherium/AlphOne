@@ -51,6 +51,9 @@ const enterCreateDay = '2125-12-15'
 /** doneToggleDay is the day the Done toggle checks list their tasks on, kept clear of the days other tests fill. */
 const doneToggleDay = '2126-01-19'
 
+/** titleBoxDay is the day the title box check leaves its task on, kept clear of the days other tests fill. */
+const titleBoxDay = '2126-03-16'
+
 /** ListedRow is a task row as the time checks read it, its title beside the text of its time column. */
 type ListedRow = { title: string | null; time: string }
 
@@ -413,6 +416,34 @@ test('adds, completes, and reopens a task', async ({ page }) => {
 	await page.getByRole('listitem', { name: title }).getByRole('checkbox', { name: 'Reopen' }).click()
 
 	await expect(openTasks.getByRole('link', { name: title })).toBeVisible()
+})
+
+test('keeps the title of a task in view beside its actions at 782px, and completes the task from More options', async ({
+	page,
+	request,
+}) => {
+	const title = `Approve the pricing before the renewal ${Date.now()}`
+	const { id } = await createTask(request, { title, dueOn: titleBoxDay })
+	await page.setViewportSize({ width: 782, height: 1000 })
+	await page.goto(`/tasks/${id}`)
+	const titleBox = page.locator('.godmin-bar__box')
+	const heading = titleBox.getByRole('heading', { level: 1, name: title })
+	await expect(heading).toBeVisible()
+	const headingBox = await heading.boundingBox()
+	const saveButtonBox = await titleBox.getByRole('button', { name: 'Save changes' }).boundingBox()
+	if (headingBox === null || saveButtonBox === null) {
+		throw new Error('the title box draws no title or no Save changes')
+	}
+
+	expect(headingBox.width, 'the title keeps room for a few letters').toBeGreaterThanOrEqual(48)
+	expect(headingBox.x + headingBox.width, 'the title ends before Save changes').toBeLessThanOrEqual(saveButtonBox.x)
+
+	await titleBox.getByRole('button', { name: 'More options' }).click()
+	await page.getByRole('menuitem', { name: 'Complete' }).click()
+
+	await expect(page.locator('.godmin-toast').getByText('Task completed.')).toBeVisible()
+	await titleBox.getByRole('button', { name: 'More options' }).click()
+	await expect(page.getByRole('menuitem', { name: 'Reopen' })).toBeVisible()
 })
 
 test('turns the Done chevron over while the group is open, with no animation when less motion is asked for', async ({
