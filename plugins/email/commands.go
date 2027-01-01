@@ -12,20 +12,29 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/gopherium/alphone/sdk"
 )
 
-// ingestCommandName is the command that feeds one raw mail into the mailbox of a workspace.
-const ingestCommandName = "email:ingest"
+const (
+	// ingestCommandName is the command that feeds one raw mail into the mailbox of a workspace.
+	ingestCommandName = "email:ingest"
+	// connectCommandName is the command that connects a shared mailbox of Microsoft 365 to a workspace.
+	connectCommandName = "email:connect-microsoft"
+	// disconnectCommandName is the command that stops reading the mailbox of a workspace.
+	disconnectCommandName = "email:disconnect"
+	// statusCommandName is the command that says how the mailbox of a workspace is read.
+	statusCommandName = "email:status"
+)
 
-// manageMailbox is the capability an account needs to feed mail into a mailbox.
+// manageMailbox is the capability an account needs to connect a mailbox and to feed mail into one.
 const manageMailbox = "email.manage_mailbox"
 
 const (
-	// mailboxFlag names the address of the mailbox stored for a workspace that holds none.
+	// mailboxFlag names the address of the mailbox to connect, or to store for a workspace that holds none.
 	mailboxFlag = "mailbox"
-	// aliasFlag names the other addresses that reach that new mailbox, a comma list.
+	// aliasFlag names the other addresses that reach that mailbox, a comma list.
 	aliasFlag = "alias"
 	// receivedFlag names the time the mailbox received the mail.
 	receivedFlag = "received"
@@ -78,9 +87,9 @@ func declareIngestFlags(fs *flag.FlagSet) {
 
 // feedMail feeds the raw mail on standard input into the mailbox of the workspace the call names, a preview until -yes.
 func (p *ingester) feedMail(ctx context.Context, call sdk.Call) error {
-	tenant, err := uuid.Parse(call.Args[0])
+	tenant, err := parseWorkspace(ingestCommandName, call.Args[0])
 	if err != nil {
-		return sdk.Misuse(fmt.Errorf("%s: the workspace %q is no uuid", ingestCommandName, call.Args[0]))
+		return err
 	}
 	in, err := readCommandMail(call, p.now, p.parse.MaxBytes)
 	if err != nil {
@@ -100,6 +109,24 @@ func (p *ingester) feedMail(ctx context.Context, call sdk.Call) error {
 	}
 	_, err = fmt.Fprintln(call.Stdout, answer)
 	return err
+}
+
+// parseWorkspace returns the id of the workspace text names on a line of the command named command.
+func parseWorkspace(command, text string) (uuid.UUID, error) {
+	tenant, err := uuid.Parse(text)
+	if err != nil {
+		return uuid.Nil, sdk.Misuse(fmt.Errorf("%s: the workspace %q is no uuid", command, text))
+	}
+	return tenant, nil
+}
+
+// askCommandGate reports whether the workspace tenant takes mail, an error of command for one that does not exist.
+func (p *ingester) askCommandGate(ctx context.Context, command string, tenant uuid.UUID) (bool, error) {
+	takesMail, err := p.askGate(sdk.WithTenant(ctx, tenant), tenant)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, fmt.Errorf("%s: no workspace has the id %s", command, tenant)
+	}
+	return takesMail, err
 }
 
 // readCommandMail reads the raw mail on the standard input of call within limit and the flags that describe it.

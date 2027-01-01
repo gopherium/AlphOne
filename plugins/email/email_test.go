@@ -317,7 +317,7 @@ func TestThePluginTakesEachOptionalPartItUses(t *testing.T) {
 		{"TenantGateConsumer", implements[sdk.TenantGateConsumer](p), true},
 		{"RoleCheckerConsumer", implements[sdk.RoleCheckerConsumer](p), false},
 		{"SettingStoreConsumer", implements[sdk.SettingStoreConsumer](p), true},
-		{"EncrypterConsumer", implements[sdk.EncrypterConsumer](p), false},
+		{"EncrypterConsumer", implements[sdk.EncrypterConsumer](p), true},
 		{"FileStoreConsumer", implements[sdk.FileStoreConsumer](p), true},
 		{"ScreenGate", implements[sdk.ScreenGate](p), true},
 	}
@@ -379,16 +379,27 @@ func TestRolesGiveAdminTheMailboxAndBothDeleteCapabilities(t *testing.T) {
 	}
 }
 
-func TestCommandsOfferEmailIngestUnderTheMailboxCapability(t *testing.T) {
+func TestCommandsOfferEveryWriteUnderTheMailboxCapability(t *testing.T) {
 	t.Parallel()
 
-	got := newPlugin(t).Commands()
+	commands := newPlugin(t).Commands()
 
-	if len(got) != 1 {
-		t.Fatalf("Commands() = %+v, want email:ingest alone", got)
+	var got []string
+	for _, command := range commands {
+		got = append(got, fmt.Sprintf("%s %v writes %t under %q", command.Name, command.Args, command.Writes,
+			command.Capability))
+		if command.Summary == "" {
+			t.Errorf("Commands() says nothing about %s, want a summary", command.Name)
+		}
 	}
-	if got[0].Name != "email:ingest" || got[0].Capability != "email.manage_mailbox" {
-		t.Errorf("Commands() = %+v, want email:ingest under email.manage_mailbox", got)
+	want := []string{
+		`email:ingest [workspace] writes true under "email.manage_mailbox"`,
+		`email:connect-microsoft [workspace] writes true under "email.manage_mailbox"`,
+		`email:disconnect [workspace] writes true under "email.manage_mailbox"`,
+		`email:status [workspace] writes false under ""`,
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("Commands() = %q, want %q", got, want)
 	}
 }
 
