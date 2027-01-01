@@ -186,15 +186,16 @@ func TestTheClientFollowsNoRedirect(t *testing.T) {
 	}
 }
 
+// unreachableURL is the address of a port no server listens on.
+const unreachableURL = "http://127.0.0.1:1"
+
 func TestACallThatGetsNoAnswerNamesTheCauseAndNoMailbox(t *testing.T) {
 	t.Parallel()
 
-	closedServer := httptest.NewServer(http.NotFoundHandler())
-	closedServer.Close()
 	login := httptest.NewServer(http.HandlerFunc(grantToken))
 	t.Cleanup(login.Close)
-	for name, loginURL := range map[string]string{"no Graph": login.URL, "no login": closedServer.URL} {
-		client := newClient(t, testConfig(t, closedServer.URL, loginURL))
+	for name, loginURL := range map[string]string{"no Graph": login.URL, "no login": unreachableURL} {
+		client := newClient(t, testConfig(t, unreachableURL, loginURL))
 		for kind, call := range callsOf(client.Mailbox(mailboxAddress, microsoft.Credentials{TenantID: "tenant"})) {
 			err := call(t.Context())
 

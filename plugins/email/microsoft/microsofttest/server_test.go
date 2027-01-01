@@ -40,6 +40,9 @@ func (r *failureRecorder) failures() []string {
 	return slices.Clone(r.messages)
 }
 
+// httpClient calls the servers over connections of its own, which no server of another test closes.
+var httpClient = &http.Client{Transport: &http.Transport{}}
+
 // answer is one answer of the server read whole.
 type answer struct {
 	status int
@@ -50,7 +53,7 @@ type answer struct {
 // send sends one request and returns its answer.
 func send(t *testing.T, request *http.Request) answer {
 	t.Helper()
-	response, err := http.DefaultClient.Do(request)
+	response, err := httpClient.Do(request)
 	if err != nil {
 		t.Fatalf("calling the server: %v", err)
 	}
