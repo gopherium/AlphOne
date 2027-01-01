@@ -189,6 +189,58 @@ func TestIngestTriesAgainAMailWhoseOnlyRunWasCancelled(t *testing.T) {
 	}
 }
 
+func TestIngestAnnouncesAMailWhoseCallerStopsDuringItsCommit(t *testing.T) {
+	t.Parallel()
+
+	it := newIngestTest(t)
+	holder := it.blockCommits()
+	ctx, stop := context.WithCancel(t.Context())
+	ran := make(chan error, 1)
+	go func() {
+		_, err := it.ingester.ingest(ctx, sdk.DefaultTenantID, it.incoming(lampMail(), "file:quote"))
+		ran <- err
+	}()
+	it.awaitLockWaits(1)
+
+	stop()
+	if err := holder.Rollback(t.Context()); err != nil {
+		t.Fatalf("letting the commit go on: %v", err)
+	}
+
+	if err := <-ran; err != nil || len(it.events()) != 1 {
+		t.Errorf("ingest() error = %v with %d events, want the stored mail announced", err, len(it.events()))
+	}
+}
+
+func TestCommitMailEndsAtTheCleanupTimeout(t *testing.T) {
+	t.Parallel()
+
+	it := newIngestTest(t, func(cfg *settings) { cfg.times.cleanupTimeout = 50 * time.Millisecond })
+	mail, row, kept := it.prepareMail(lampMail(), "file:quote", false)
+	it.blockCommits()
+
+	_, err := it.ingester.commitMail(t.Context(), sdk.DefaultTenantID, mail, row, kept)
+
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("commitMail() error = %v, want the end of its time", err)
+	}
+}
+
+func TestCommitMailStoresNothingForACallerThatStoppedBefore(t *testing.T) {
+	t.Parallel()
+
+	it := newIngestTest(t)
+	mail, row, kept := it.prepareMail(lampMail(), "file:quote", false)
+	ctx, stop := context.WithCancel(t.Context())
+	stop()
+
+	_, err := it.ingester.commitMail(ctx, sdk.DefaultTenantID, mail, row, kept)
+
+	if mails := it.mails(); !errors.Is(err, context.Canceled) || mails != 0 {
+		t.Errorf("commitMail() after the stop error = %v with %d mails, want the stop and none", err, mails)
+	}
+}
+
 func TestIngestStopsRecordingAFailureAtTheCleanupTimeout(t *testing.T) {
 	t.Parallel()
 

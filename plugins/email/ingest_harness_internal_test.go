@@ -236,6 +236,20 @@ func (it *ingestTest) holdMailbox() pgx.Tx {
 	return tx
 }
 
+// blockCommits keeps every commit of a new mail waiting until the transaction it returns ends.
+func (it *ingestTest) blockCommits() pgx.Tx {
+	it.t.Helper()
+	it.exec(`CREATE FUNCTION wait_at_commit() RETURNS trigger LANGUAGE plpgsql AS
+		'BEGIN PERFORM pg_advisory_xact_lock(1); RETURN NULL; END'`)
+	it.exec(`CREATE CONSTRAINT TRIGGER wait_at_commit AFTER INSERT ON plugin_email.messages
+		DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION wait_at_commit()`)
+	tx := beginTx(it.t, it.pool)
+	if _, err := tx.Exec(it.t.Context(), "SELECT pg_advisory_xact_lock(1)"); err != nil {
+		it.t.Fatalf("blocking the commits: %v", err)
+	}
+	return tx
+}
+
 // awaitLockWaits returns once count other sessions of the test's database wait on a lock.
 func (it *ingestTest) awaitLockWaits(count int) {
 	it.t.Helper()

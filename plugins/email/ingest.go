@@ -167,7 +167,9 @@ func newIngester(pool *pgxpool.Pool, deps sdk.Deps, s settings) *ingester {
 func (p *ingester) ingest(ctx context.Context, tenant uuid.UUID, in Incoming) (Outcome, error) {
 	outcome, arrival, err := p.store(ctx, tenant, in)
 	if arrival.id != uuid.Nil {
-		publishArrival(ctx, p.publisher, tenant, arrival, p.caps.eventTextMaxBytes)
+		publishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), p.times.cleanupTimeout)
+		defer cancel()
+		publishArrival(publishCtx, p.publisher, tenant, arrival, p.caps.eventTextMaxBytes)
 	}
 	return outcome, err
 }
@@ -612,17 +614,22 @@ func referenceOf(mail parsedMail, id uuid.UUID) providerRef {
 	return providerRef{mailboxID: mail.box.id, ref: mail.in.ProviderRef, messageID: id, sentCopy: mail.in.SentCopy}
 }
 
-// commitMail stores mail with its kept files in one transaction, or links it to the stored mail it copies.
+// commitMail stores or links mail with its kept files in one transaction, its commit not cut by the end of ctx.
 func (p *ingester) commitMail(
-	ctx context.Context, tenant uuid.UUID, mail parsedMail, row messageRow, kept []keptFile,
+	ctx context.Context, tenant uuid.UUID, mail parsedMail, row messageRow, keptFiles []keptFile,
 ) (committedMail, error) {
-	var written committedMail
-	err := pgx.BeginFunc(ctx, p.pool, func(tx pgx.Tx) error {
-		var err error
-		written, err = p.writeMail(ctx, tx, tenant, mail, row, kept)
-		return err
-	})
-	return written, err
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return committedMail{}, fmt.Errorf("email: begin storing a mail: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	storedMail, err := p.writeMail(ctx, tx, tenant, mail, row, keptFiles)
+	if err != nil {
+		return committedMail{}, err
+	}
+	commitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), p.times.cleanupTimeout)
+	defer cancel()
+	return storedMail, tx.Commit(commitCtx)
 }
 
 // writeMail stores mail as a new row or links it to its copy inside tx under the mailbox lock, unless it was deleted.
