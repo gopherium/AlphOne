@@ -91,7 +91,7 @@ type connection struct {
 	nextPollAt time.Time
 	// leaseToken names the lease of the worker that reads the mailbox, uuid.Nil when none does.
 	leaseToken uuid.UUID
-	// lastPolledAt is when the run that finished the last round started, zero until the first import is done.
+	// lastPolledAt is when the last finished round started, zero until the first import is done.
 	lastPolledAt time.Time
 	// lastProgressAt is when the mailbox was connected, a page was saved or a run finished a mail.
 	lastProgressAt time.Time
@@ -248,12 +248,13 @@ type listedPage struct {
 	endsRound bool
 }
 
-// savePage returns conn moved past page, its round finished at the time of the claim when page ends it.
+// savePage returns conn moved past page, its round started at the claim of the run that saved its first page.
 func savePage(ctx context.Context, db rowQuerier, conn connection, page listedPage) (connection, error) {
 	return updateUnderLease(ctx, db, conn, "save the page", `UPDATE plugin_email.mailbox_connections
 		SET sync_cursor = $4, listed_mails = listed_mails + $5, matched_mails = matched_mails + $6,
 			skipped_refs = '{}', last_progress_at = now(),
-			last_polled_at = CASE WHEN $7 THEN $8 ELSE last_polled_at END,
+			round_started_at = CASE WHEN $7 THEN NULL ELSE coalesce(round_started_at, $8) END,
+			last_polled_at = CASE WHEN $7 THEN coalesce(round_started_at, $8) ELSE last_polled_at END,
 			restarted_rounds = CASE WHEN $7 THEN 0 ELSE restarted_rounds END`+
 		leaseCondition+` RETURNING `+connectionColumns,
 		page.cursor, page.listedMails, page.matchedMails, page.endsRound, conn.readAt)
@@ -262,15 +263,16 @@ func savePage(ctx context.Context, db rowQuerier, conn connection, page listedPa
 // restartRound returns conn back at the start of its listing, mail from before its last finished round counted as old.
 func restartRound(ctx context.Context, db rowQuerier, conn connection) (connection, error) {
 	return updateUnderLease(ctx, db, conn, "start the round over", `UPDATE plugin_email.mailbox_connections
-		SET sync_cursor = '', skipped_refs = '{}', listed_mails = 0, matched_mails = 0,
+		SET sync_cursor = '', skipped_refs = '{}', listed_mails = 0, matched_mails = 0, round_started_at = NULL,
 			restarted_rounds = restarted_rounds + 1, backfill_before = coalesce(last_polled_at, backfill_before)`+
 		leaseCondition+` RETURNING `+connectionColumns)
 }
 
-// saveGap stores that nobody listed the mail the mailbox of conn received from start to end.
+// saveGap stores that nobody listed the mail conn's mailbox received from start to end, never shorter within a round.
 func saveGap(ctx context.Context, db statementRunner, conn connection, start, end time.Time) error {
-	return execUnderLease(ctx, db, conn, "save the gap",
-		"UPDATE plugin_email.mailbox_connections SET gap_start = $4, gap_end = $5"+leaseCondition, start, end)
+	return execUnderLease(ctx, db, conn, "save the gap", `UPDATE plugin_email.mailbox_connections
+		SET gap_start = $4, gap_end = CASE WHEN round_started_at IS NULL THEN $5 ELSE greatest(gap_end, $5) END`+
+		leaseCondition, start, end)
 }
 
 // settlement is how a run over a mailbox ended.

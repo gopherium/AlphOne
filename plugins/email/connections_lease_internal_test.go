@@ -321,6 +321,34 @@ func TestSavePageOfTheLastPageFinishesTheRoundAtTheTimeOfTheClaim(t *testing.T) 
 	}
 }
 
+func TestSavePageFinishesARoundOfManyRunsAtTheTimeOfItsFirstClaim(t *testing.T) {
+	t.Parallel()
+
+	pool := newMigratedPool(t)
+	connect(t, pool, sdk.DefaultTenantID, valuesAt("info@example.com"))
+	claimAndSave := func(page listedPage) connection {
+		t.Helper()
+		setColumns(t, pool, sdk.DefaultTenantID, "leased_until = NULL")
+		conn := claim(t, pool)
+		if _, err := savePage(t.Context(), pool, conn, page); err != nil {
+			t.Fatalf("savePage() of %+v error = %v, want nil", page, err)
+		}
+		return conn
+	}
+
+	firstClaim := claimAndSave(listedPage{cursor: "the second page"})
+	claimAndSave(listedPage{cursor: "the last page"})
+	claimAndSave(listedPage{cursor: "the next round", endsRound: true})
+
+	if conn := storedConnection(t, pool, sdk.DefaultTenantID); !conn.lastPolledAt.Equal(firstClaim.readAt) {
+		t.Errorf("the round of three runs started at %v, want %v", conn.lastPolledAt, firstClaim.readAt)
+	}
+	nextClaim := claimAndSave(listedPage{cursor: "the round after", endsRound: true})
+	if conn := storedConnection(t, pool, sdk.DefaultTenantID); !conn.lastPolledAt.Equal(nextClaim.readAt) {
+		t.Errorf("the next round started at %v, want %v", conn.lastPolledAt, nextClaim.readAt)
+	}
+}
+
 func TestRestartRoundStartsTheListingAnewAndMovesTheBackfillTime(t *testing.T) {
 	t.Parallel()
 
@@ -336,21 +364,21 @@ func TestRestartRoundStartsTheListingAnewAndMovesTheBackfillTime(t *testing.T) {
 			pool := newMigratedPool(t)
 			connect(t, pool, sdk.DefaultTenantID, valuesAt("info@example.com"))
 			setColumns(t, pool, sdk.DefaultTenantID, `sync_cursor = 'the third page', skipped_refs = '{microsoft:a}',
-				restarted_rounds = 1, listed_mails = 200, matched_mails = 7, backfill_before = $2, last_polled_at = $3`,
-				mailReceived, test.polledAt)
-			claimed := claim(t, pool)
+				restarted_rounds = 1, listed_mails = 200, matched_mails = 7, backfill_before = $2, last_polled_at = $3,
+				round_started_at = now()`, mailReceived, test.polledAt)
+			conn := claim(t, pool)
 
-			restarted, err := restartRound(t.Context(), pool, claimed)
+			restartedConnection, err := restartRound(t.Context(), pool, conn)
 
-			want := claimed
+			want := conn
 			want.syncCursor, want.listedMails, want.matchedMails, want.restartedRounds = "", 0, 0, 2
 			want.backfillBefore = test.want
-			if err != nil || !reflect.DeepEqual(restarted, want) {
-				t.Errorf("restartRound() = %+v, %v, want %+v", restarted, err, want)
+			if err != nil || !reflect.DeepEqual(restartedConnection, want) {
+				t.Errorf("restartRound() = %+v, %v, want %+v", restartedConnection, err, want)
 			}
-			if rows := countRows(t, pool, "SELECT count(*) FROM plugin_email.mailbox_connections WHERE skipped_refs = $1",
-				[]string{}); rows != 1 {
-				t.Error("the new round keeps the skipped references of the old one, want none")
+			if rows := countRows(t, pool, `SELECT count(*) FROM plugin_email.mailbox_connections
+				WHERE skipped_refs = $1 AND round_started_at IS NULL`, []string{}); rows != 1 {
+				t.Error("the new round keeps the start or the skipped references of the old one, want neither")
 			}
 		})
 	}

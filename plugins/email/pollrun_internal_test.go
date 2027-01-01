@@ -343,6 +343,32 @@ func TestARunThatStartsOverOnceLogsTheCauseAndNoFault(t *testing.T) {
 	}
 }
 
+func TestMailReceivedDuringTheFirstImportStaysNewWhenTheNextRoundStartsOver(t *testing.T) {
+	t.Parallel()
+
+	pt := newPollTest(t)
+	connectedAt := pt.connectedAt.Add(-10 * 24 * time.Hour)
+	setColumns(t, pt.pool, sdk.DefaultTenantID,
+		"sync_cursor = 'the last page', backfill_before = $2, round_started_at = $2", connectedAt)
+	pt.setLastPage("the last page")
+	pt.setLastPage("", pt.order(1, receivedAt(connectedAt.Add(-time.Hour))),
+		pt.order(2, receivedAt(connectedAt.Add(time.Hour))))
+	pt.provider.beforeList = func(cursor string) error {
+		if cursor == "the next round" {
+			return provider.ErrCursorExpired
+		}
+		return nil
+	}
+
+	pt.poll()
+	pt.poll()
+
+	if events := pt.eventSubjects(); !slices.Equal(events, []string{"Order 2"}) || pt.mails() != 2 {
+		t.Errorf("the runs stored %d mails and raised the events %q, want 2 and that of the mail since the connect",
+			pt.mails(), events)
+	}
+}
+
 func TestARunDropsALinkThatKeepsFailing(t *testing.T) {
 	t.Parallel()
 
@@ -406,10 +432,12 @@ func TestARunKeepsALinkThatWorkedForAPage(t *testing.T) {
 	}
 }
 
+// gapLine is the message of the line a run logs when mail from before the sync window was not read.
+const gapLine = "email: the mail a mailbox received before the sync window was not read"
+
 func TestARunWritesTheGapAfterAStopLongerThanTheWindow(t *testing.T) {
 	t.Parallel()
 
-	const gapLine = "email: the mail a mailbox received before the sync window was not read"
 	pt := newPollTest(t)
 	setColumns(t, pt.pool, sdk.DefaultTenantID, "last_polled_at = now() - interval '40 days'")
 	before := storedConnection(t, pt.pool, sdk.DefaultTenantID)
@@ -435,6 +463,71 @@ func TestARunWritesTheGapAfterAStopLongerThanTheWindow(t *testing.T) {
 		t.Errorf("the connection = %+v after two whole rounds, want its gap kept", lastConn)
 	}
 	pt.logLine(gapLine)
+}
+
+func TestARunWritesTheGapAfterALongStopWithinARound(t *testing.T) {
+	t.Parallel()
+
+	roundStart := mailReceived.Add(time.Hour)
+	for name, test := range map[string]struct {
+		polledAt  *time.Time
+		wantStart time.Time
+	}{
+		"the first import": {nil, roundStart},
+		"a later round":    {new(mailReceived), mailReceived},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			pt := newPollTest(t)
+			setColumns(t, pt.pool, sdk.DefaultTenantID, `sync_cursor = 'the last page', backfill_before = $2,
+				round_started_at = $2, last_polled_at = $3`, roundStart, test.polledAt)
+			pt.setLastPage("the last page")
+
+			pt.poll()
+			conn := pt.claim()
+			pt.fetcher.poll(t.Context(), conn)
+			lastConn := pt.poll()
+
+			wantEnd := conn.readAt.Add(-defaultSyncWindow)
+			if !lastConn.gapStart.Equal(test.wantStart) || !lastConn.gapEnd.Equal(wantEnd) {
+				t.Errorf("the gap goes from %v to %v, want %v to %v", lastConn.gapStart, lastConn.gapEnd, test.wantStart,
+					wantEnd)
+			}
+			pt.logLine(gapLine)
+		})
+	}
+}
+
+func TestALongerWindowShortensTheGapOnlyBeforeTheFirstPageOfARound(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		columns     string
+		shortensGap bool
+	}{
+		"before the first page": {"round_started_at = NULL", true},
+		"within the round":      {"round_started_at = now(), sync_cursor = 'the last page'", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			pt := newPollTest(t)
+			setColumns(t, pt.pool, sdk.DefaultTenantID, test.columns+`, last_polled_at = now() - interval '40 days',
+				gap_start = now() - interval '40 days', gap_end = now() - interval '7 days'`)
+			pt.setLastPage("the last page")
+			conn := pt.claim()
+
+			pt.fetcher.poll(t.Context(), conn)
+
+			lastConn, wantEnd := storedConnection(t, pt.pool, sdk.DefaultTenantID), conn.gapEnd
+			if test.shortensGap {
+				wantEnd = conn.readAt.Add(-defaultSyncWindow)
+			}
+			if !lastConn.gapStart.Equal(conn.gapStart) || !lastConn.gapEnd.Equal(wantEnd) {
+				t.Errorf("the gap goes from %v to %v, want %v to %v", lastConn.gapStart, lastConn.gapEnd, conn.gapStart,
+					wantEnd)
+			}
+		})
+	}
 }
 
 func TestARunWritesNoGapWithinTheWindow(t *testing.T) {

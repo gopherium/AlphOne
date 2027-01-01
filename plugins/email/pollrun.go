@@ -170,10 +170,14 @@ func (r *pollRun) recordGap(ctx context.Context) error {
 	if gapStart.IsZero() || !gapStart.Before(r.windowStart) {
 		return nil
 	}
+	extendsGap := gapStart.Before(r.conn.gapEnd)
+	if extendsGap {
+		gapStart = r.conn.gapStart
+	}
 	if err := saveGap(ctx, r.pool, r.conn, gapStart, r.windowStart); err != nil {
 		return err
 	}
-	if !gapStart.Equal(r.conn.gapStart) {
+	if !extendsGap {
 		r.logger.WarnContext(ctx, "email: the mail a mailbox received before the sync window was not read",
 			"gap_start", gapStart, "gap_end", r.windowStart)
 	}

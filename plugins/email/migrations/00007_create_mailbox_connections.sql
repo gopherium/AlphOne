@@ -17,6 +17,7 @@ CREATE TABLE plugin_email.mailbox_connections (
     next_poll_at timestamptz NOT NULL,
     leased_until timestamptz,
     lease_token uuid,
+    round_started_at timestamptz,
     last_polled_at timestamptz,
     last_progress_at timestamptz NOT NULL,
     gap_start timestamptz,
