@@ -193,7 +193,8 @@ func TestStatusAnswersEveryLineOfAConnectedMailbox(t *testing.T) {
 	lastPoll := databaseTime(t, ct.pool).Truncate(time.Second)
 	nextPoll := lastPoll.Add(time.Hour)
 	setColumns(t, ct.pool, sdk.DefaultTenantID,
-		"last_polled_at = $2, next_poll_at = $3, listed_mails = 214, matched_mails = 37", lastPoll, nextPoll)
+		"last_polled_at = $2, next_poll_at = $3, leased_until = $4, listed_mails = 214, matched_mails = 37",
+		lastPoll, nextPoll, lastPoll.Add(defaultPollLease))
 	firstTry := failedMailAt("microsoft:d", attemptInterrupted, mailReceived, nextPoll)
 	firstTry.failure.lastFailedAt = lastPoll
 	storeFailures(t, ct.pool, sdk.DefaultTenantID, box,
@@ -215,6 +216,27 @@ func TestStatusAnswersEveryLineOfAConnectedMailbox(t *testing.T) {
 		"  received 2026-11-02T09:00:00Z  provider_error\n"
 	if got != want {
 		t.Errorf("email:status =\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestStatusCountsAFirstTryOnceItsRunIsOver(t *testing.T) {
+	t.Parallel()
+
+	ct := newCommandTest(t)
+	connect(t, ct.pool, sdk.DefaultTenantID, valuesAt("info@example.com"))
+	firstTry := Incoming{ProviderRef: microsoftRef, ReceivedAt: mailReceived}
+	mustStartAttempt(t, ct.pool, claim(t, ct.pool), firstTry, time.Minute)
+
+	for name, remainingLease := range map[string]*time.Duration{
+		"its lease ended":               new(time.Duration(0)),
+		"another run reads the mailbox": new(defaultPollLease),
+		"somebody connected again":      nil,
+	} {
+		setColumns(t, ct.pool, sdk.DefaultTenantID, "leased_until = now() + $2::interval", remainingLease)
+
+		if got := ct.status(); !strings.Contains(got, "to try again    1 mail\n") {
+			t.Errorf("email:status when %s =\n%s\nwant the mail whose first try nobody makes any more", name, got)
+		}
 	}
 }
 

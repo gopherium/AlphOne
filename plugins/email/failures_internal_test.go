@@ -549,17 +549,23 @@ func TestCountMailsToRetryLeavesOutAFirstTryAndTheMailSetAside(t *testing.T) {
 		failedMailAt("microsoft:second-try", providerError, mailReceived, now),
 		failedMailAt("microsoft:died", attemptInterrupted, mailReceived, now),
 		failedMailAt("microsoft:set-aside", providerError, mailReceived, time.Time{}))
-	for _, ref := range []string{"microsoft:first-try", "microsoft:other-first-try", "microsoft:second-try"} {
+	for _, ref := range []string{
+		"microsoft:first-try", "microsoft:other-first-try", "microsoft:second-try", "microsoft:failed-first-try",
+	} {
 		mustStartAttempt(t, pool, conn, Incoming{ProviderRef: ref, ReceivedAt: mailReceived}, time.Minute)
 	}
-
-	count, err := countMailsToRetry(t.Context(), pool, sdk.DefaultTenantID, time.Minute)
-
-	if err != nil || count != 4 {
-		t.Errorf("countMailsToRetry() = %d, %v, want the due, the waiting, the one at its second try and the one whose "+
-			"run died", count, err)
+	err := failAttempt(t.Context(), pool, conn, "microsoft:failed-first-try", providerError, time.Minute)
+	if err != nil {
+		t.Fatalf("failAttempt() error = %v, want nil", err)
 	}
-	if acmeCount, err := countMailsToRetry(t.Context(), pool, acme, time.Minute); err != nil || acmeCount != 0 {
+
+	count, err := countMailsToRetry(t.Context(), pool, sdk.DefaultTenantID, claimLease)
+
+	if err != nil || count != 5 {
+		t.Errorf("countMailsToRetry() = %d, %v, want the due, the waiting, the one at its second try, the one whose "+
+			"first try failed and the one whose run died", count, err)
+	}
+	if acmeCount, err := countMailsToRetry(t.Context(), pool, acme, claimLease); err != nil || acmeCount != 0 {
 		t.Errorf("countMailsToRetry() in another workspace = %d, %v, want none", acmeCount, err)
 	}
 }
