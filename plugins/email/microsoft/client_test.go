@@ -217,11 +217,16 @@ func TestParseBaseURLRejectsAnAddressMicrosoftCannotAnswerAt(t *testing.T) {
 	t.Parallel()
 
 	for text, want := range map[string]string{
-		"graph.example.com/v1.0":            "must be an http or https address",
-		"ftp://graph.example.com":           "must be an http or https address",
-		"https:///v1.0":                     "must be an http or https address",
-		"https://graph.example.com:port":    "must be an http or https address",
-		"https://graph.example.com/%zz":     "must be an http or https address",
+		"graph.example.com/v1.0":            "must be an https address, or an http address on localhost",
+		"ftp://graph.example.com":           "must be an https address, or an http address on localhost",
+		"ftp://localhost":                   "must be an https address, or an http address on localhost",
+		"https:///v1.0":                     "must be an https address, or an http address on localhost",
+		"https://:443/v1.0":                 "must be an https address, or an http address on localhost",
+		"https://graph.example.com:port":    "must be an https address, or an http address on localhost",
+		"https://graph.example.com/%zz":     "must be an https address, or an http address on localhost",
+		"http://graph.example.com/v1.0":     "must be an https address, or an http address on localhost",
+		"http://localhost.example.com":      "must be an https address, or an http address on localhost",
+		"http://192.0.2.7:4790":             "must be an https address, or an http address on localhost",
 		"https://graph.example.com/v1.0?a=": "must carry no query or fragment",
 		"https://graph.example.com/v1.0?":   "must carry no query or fragment",
 		"https://graph.example.com/v1.0#a":  "must carry no query or fragment",
@@ -230,6 +235,23 @@ func TestParseBaseURLRejectsAnAddressMicrosoftCannotAnswerAt(t *testing.T) {
 
 		if want = fmt.Sprintf("%s, got %q", want, text); err == nil || err.Error() != want {
 			t.Errorf("ParseBaseURL(%q) error = %v, want %q", text, err, want)
+		}
+	}
+}
+
+func TestParseBaseURLTakesHTTPSAndPlainHTTPOnLocalhost(t *testing.T) {
+	t.Parallel()
+
+	for text, want := range map[string]string{
+		"https://graph.example.com/v1.0": "https://graph.example.com/v1.0",
+		"https://Graph.Example.com/V1.0": "https://graph.example.com/V1.0",
+		"http://localhost:4790/v1.0":     "http://localhost:4790/v1.0",
+		"http://Localhost:4790/v1.0":     "http://localhost:4790/v1.0",
+		"http://127.0.0.1:4790/v1.0":     "http://127.0.0.1:4790/v1.0",
+		"http://[::1]:4790/v1.0":         "http://[::1]:4790/v1.0",
+	} {
+		if baseURL, err := microsoft.ParseBaseURL(text); err != nil || baseURL.String() != want {
+			t.Errorf("ParseBaseURL(%q) = %v, %v, want %s", text, baseURL, err, want)
 		}
 	}
 }

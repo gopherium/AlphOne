@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/tls"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -82,22 +83,27 @@ func rejectRedirect(*http.Request, []*http.Request) error {
 	return http.ErrUseLastResponse
 }
 
-// ParseBaseURL returns the address of a server that text names, an error for one no call can go to.
+// ParseBaseURL returns the address of a server that text names, an error for one no secret may go to.
 func ParseBaseURL(text string) (*url.URL, error) {
 	baseURL, err := url.Parse(text)
-	if err != nil || !isWebAddress(baseURL) {
-		return nil, fmt.Errorf("must be an http or https address, got %q", text)
+	if err != nil || !isSecureAddress(baseURL) {
+		return nil, fmt.Errorf("must be an https address, or an http address on localhost, got %q", text)
 	}
 	if strings.ContainsAny(text, "?#") {
 		return nil, fmt.Errorf("must carry no query or fragment, got %q", text)
 	}
-	baseURL.Path = cmp.Or(baseURL.Path, "/")
+	baseURL.Host, baseURL.Path = strings.ToLower(baseURL.Host), cmp.Or(baseURL.Path, "/")
 	return baseURL, nil
 }
 
-// isWebAddress reports whether u is an http or https address with a host.
-func isWebAddress(u *url.URL) bool {
-	return u.Host != "" && (u.Scheme == "http" || u.Scheme == "https")
+// isSecureAddress reports whether u is an https address with a host, or an http address on this computer.
+func isSecureAddress(u *url.URL) bool {
+	return u.Scheme == "https" && u.Hostname() != "" || u.Scheme == "http" && isLoopbackHost(u.Hostname())
+}
+
+// isLoopbackHost reports whether host names this computer.
+func isLoopbackHost(host string) bool {
+	return strings.EqualFold(host, "localhost") || net.ParseIP(host).IsLoopback()
 }
 
 // isSameOrigin reports whether a and b share their scheme and their host.

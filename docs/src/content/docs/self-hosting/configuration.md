@@ -445,7 +445,7 @@ much mail takes longer.
 | `ALPHONE_EMAIL_POLL_ATTEMPTS_MAX` | How many times in a row one mail may stop AlphOne, use up the time of a read or break the code that reads it, before it is set aside. Defaults to 3. |
 | `ALPHONE_EMAIL_PROVIDER_TIMEOUT` | How long Microsoft may take for one page, one sign-in or the start of a download. Defaults to `30s`. It must be at most `ALPHONE_EMAIL_DOWNLOAD_TIMEOUT`. A longer time needs a longer `ALPHONE_EMAIL_POLL_BUDGET` and `ALPHONE_EMAIL_POLL_LEASE` too. |
 | `ALPHONE_EMAIL_DOWNLOAD_TIMEOUT` | How long the download of one mail may take. Defaults to `2m`. A longer time needs a longer `ALPHONE_EMAIL_POLL_BUDGET` and `ALPHONE_EMAIL_POLL_LEASE` too. |
-| `ALPHONE_EMAIL_MICROSOFT_GRAPH_URL` | The address of Microsoft Graph, where AlphOne reads the mail. Defaults to `https://graph.microsoft.com/v1.0`. It must be an `http` or `https` address with no query or fragment. Only override it for testing. |
+| `ALPHONE_EMAIL_MICROSOFT_GRAPH_URL` | The address of Microsoft Graph, where AlphOne reads the mail. Defaults to `https://graph.microsoft.com/v1.0`. It must be an `https` address with no query or fragment, and only an address on `localhost` may use `http`. Only override it for testing. |
 | `ALPHONE_EMAIL_MICROSOFT_LOGIN_URL` | The address where AlphOne signs in at Microsoft. Defaults to `https://login.microsoftonline.com`, and is checked the same way. Only override it together with the one above. |
 
 A time that does not fit the others stops AlphOne the same way, with an

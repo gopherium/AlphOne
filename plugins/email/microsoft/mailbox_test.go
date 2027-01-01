@@ -388,7 +388,7 @@ func TestListReportsAStoredLinkToAnotherHostAsExpired(t *testing.T) {
 	server, mailbox := newServer(t)
 	_, cursor := listRound(t, mailbox, "")
 	for name, graphURL := range map[string]string{
-		"another host":   "http://graph.example.com/v1.0",
+		"another host":   strings.Replace(server.GraphURL, "127.0.0.1", "localhost", 1),
 		"another scheme": strings.Replace(server.GraphURL, "http://", "https://", 1),
 	} {
 		client := newClient(t, testConfig(t, graphURL, server.LoginURL))
