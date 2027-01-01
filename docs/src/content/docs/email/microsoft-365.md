@@ -519,8 +519,9 @@ inbox. The mail is there.
 These arrive:
 
 - The mail of the last 30 days when you connect, the newest first, and
-  every new mail after it. Another setting than 30 days is under
-  [`ALPHONE_EMAIL_SYNC_WINDOW`](/self-hosting/configuration/#email-plugin).
+  every new mail after it. When you set
+  [`ALPHONE_EMAIL_SYNC_WINDOW`](/self-hosting/configuration/#email-plugin)
+  to another time, read that time wherever this guide says 30 days.
 - The mail in the inbox, and the mail in Sent Items, which AlphOne shows
   as sent.
 - Only mail that names a contact you have, in From, Reply-To, To or Cc,

@@ -673,12 +673,18 @@ the reason:
 | `interrupted` | AlphOne stopped in the middle of this mail. | After 3 tries in a row. |
 | `panic` | A fault in AlphOne. Please [open an issue](https://github.com/gopherium/AlphOne/issues), without the mail itself. | After 3 tries in a row. |
 
+These times and counts are the defaults. `ALPHONE_EMAIL_POLL_BACKOFF_MAX`
+sets the 30 minutes, `ALPHONE_EMAIL_SYNC_WINDOW` the 30 days,
+`ALPHONE_EMAIL_RETRY_WINDOW` the 6 hours and
+`ALPHONE_EMAIL_POLL_ATTEMPTS_MAX` the 3 tries, see
+[Email plugin](/self-hosting/configuration/#email-plugin).
+
 The list shows the newest 20. To see more, add `-limit` and a number, such
 as `-limit 100`.
 
 Run [`email:connect-microsoft`](#emailconnect-microsoft) again for the
-same mailbox to try each failed mail of the last 30 days once more. Bring
-an older one in by hand, see
+same mailbox to try each failed mail that arrived within
+`ALPHONE_EMAIL_SYNC_WINDOW` once more. Bring an older one in by hand, see
 [Bring in a mail from Outlook](#bring-in-a-mail-from-outlook).
 
 ### email:ingest
@@ -758,7 +764,8 @@ tries it once more. A mail the command stores raises
 #### Bring in a mail from Outlook
 
 Do this for a mail that `email:status` lists as set aside and that is
-older than 30 days, or for one from the days under `not read`:
+older than `ALPHONE_EMAIL_SYNC_WINDOW`, 30 days by default, or for one
+from the days under `not read`:
 
 1. Open the shared mailbox in Outlook on the web and find the mail by the
    time it arrived. `email:status` gives that time in UTC.
