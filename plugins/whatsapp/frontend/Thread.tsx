@@ -483,16 +483,17 @@ export function Thread({ conversationId }: { conversationId: string }) {
 }
 
 /**
- * useThreadScroll keeps the log on the newest message while the reader follows it, and on the same row while
- * older messages load.
+ * useThreadScroll keeps the log on the newest message while the reader follows it, whatever size the log takes, and on
+ * the same row while older messages load.
  * @param thread - The thread read.
- * @param count - How many messages the log lists.
+ * @param messageCount - How many messages the log lists.
  * @returns The log ref beside its scroll handler.
  */
-function useThreadScroll(thread: ThreadRead, count: number) {
+function useThreadScroll(thread: ThreadRead, messageCount: number) {
 	const logRef = useRef<HTMLDivElement>(null)
-	const followRef = useRef(true)
+	const isFollowingRef = useRef(true)
 	const distanceFromBottomRef = useRef<number | null>(null)
+	const isLogShown = thread.data !== undefined
 	useLayoutEffect(() => {
 		const log = logRef.current
 		if (!log) {
@@ -507,13 +508,26 @@ function useThreadScroll(thread: ThreadRead, count: number) {
 			distanceFromBottomRef.current = null
 			return
 		}
-		if (followRef.current) {
+		if (isFollowingRef.current) {
 			log.scrollTop = log.scrollHeight
 		}
-	}, [thread.data, count, thread.isFetchingNextPage])
+	}, [thread.data, messageCount, thread.isFetchingNextPage])
+	useEffect(() => {
+		const log = logRef.current
+		if (!log) {
+			return
+		}
+		const observer = new ResizeObserver(() => {
+			if (isFollowingRef.current) {
+				log.scrollTop = log.scrollHeight
+			}
+		})
+		observer.observe(log)
+		return () => observer.disconnect()
+	}, [isLogShown])
 	const onScroll = (event: UIEvent<HTMLDivElement>) => {
 		const log = event.currentTarget
-		followRef.current = log.scrollHeight - log.scrollTop - log.clientHeight < followThresholdPx
+		isFollowingRef.current = log.scrollHeight - log.scrollTop - log.clientHeight < followThresholdPx
 		if (distanceFromBottomRef.current !== null) {
 			distanceFromBottomRef.current = log.scrollHeight - log.scrollTop
 		}
