@@ -34,7 +34,7 @@ type Mail struct {
 	Subject string
 	// Text is the text body.
 	Text string
-	// ReceivedAt is when the mailbox received the mail, kept to the second, zero for now.
+	// ReceivedAt is when the mailbox received the mail, listed to the second, zero for now.
 	ReceivedAt time.Time
 }
 
@@ -98,12 +98,13 @@ func (s *Server) store(address, folderName string, mail storedMail) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	mail.folder = s.mailboxAt(address).folders[folderName]
-	mail.serial = len(s.mails) + 1
+	s.lastSerial++
+	mail.serial = s.lastSerial
 	mail.id = fmt.Sprintf("AAkALgAAAAAAHYQDEapmEc2byACqAC-EWg0A%08d", mail.serial)
 	if mail.ReceivedAt.IsZero() {
 		mail.ReceivedAt = time.Now()
 	}
-	mail.ReceivedAt = mail.ReceivedAt.UTC().Truncate(time.Second)
+	mail.ReceivedAt = mail.ReceivedAt.UTC()
 	s.mails[mail.id] = &mail
 	mail.folder.mails = append(mail.folder.mails, &mail)
 	mail.folder.changes = append(mail.folder.changes, change{mail: &mail})

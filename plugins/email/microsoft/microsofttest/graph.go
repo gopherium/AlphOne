@@ -113,10 +113,7 @@ func (s *Server) write(w http.ResponseWriter, r *http.Request, answer reply) {
 	}
 	_, _ = io.WriteString(w, answer.raw[:len(answer.raw)/2])
 	w.(http.Flusher).Flush()
-	select {
-	case <-r.Context().Done():
-	case <-s.done:
-	}
+	<-r.Context().Done()
 	panic(http.ErrAbortHandler)
 }
 

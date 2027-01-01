@@ -59,12 +59,16 @@ func openPage(t *testing.T, token, target string) listedPage {
 	return page
 }
 
+// filteredURL returns the address of a listing of the mail filter takes, newest first.
+func filteredURL(server *microsofttest.Server, path, filter string) string {
+	return server.GraphURL + "/users/info@example.com/mailFolders/" + path +
+		"?$select=subject,receivedDateTime,isDraft&$filter=" + url.QueryEscape(filter) +
+		"&$orderby=" + url.QueryEscape("receivedDateTime desc")
+}
+
 // listingURL returns the address of a listing of the mail received since a time, newest first.
 func listingURL(server *microsofttest.Server, path string, since time.Time) string {
-	return server.GraphURL + "/users/info@example.com/mailFolders/" + path +
-		"?$select=subject,receivedDateTime,isDraft&$filter=" +
-		url.QueryEscape("receivedDateTime ge "+since.UTC().Format(time.RFC3339)) +
-		"&$orderby=" + url.QueryEscape("receivedDateTime desc")
+	return filteredURL(server, path, "receivedDateTime ge "+since.UTC().Format(time.RFC3339))
 }
 
 // serverWithMails returns a server whose mailbox got count mails, one a day, the last one a day ago.
@@ -123,6 +127,34 @@ func TestTheServerShowsWhatLeftAFolderAndCameBack(t *testing.T) {
 	}
 	if round2.Entries[0].ID != id || round2.Entries[1].ID != id {
 		t.Errorf("ids = %s and %s, want %s twice", round2.Entries[0].ID, round2.Entries[1].ID, id)
+	}
+}
+
+func TestADeletedMailLeavesItsMailbox(t *testing.T) {
+	t.Parallel()
+
+	server := serverWithMails(t, 2)
+	token := signIn(t, server)
+	since := time.Now().AddDate(0, 0, -30)
+	round1 := openPage(t, token, listingURL(server, "inbox/messages/delta", since))
+	id := round1.Entries[0].ID
+
+	server.Delete(id)
+
+	if round2 := openPage(t, token, round1.DeltaLink); len(round2.Entries) != 1 || round2.Entries[0].ID != id ||
+		round2.Entries[0].Removed == nil {
+		t.Errorf("changes = %+v, want the mail that left alone", round2.Entries)
+	}
+	if got := openPage(t, token, listingURL(server, "inbox/messages", since)).subjects(); !slices.Equal(
+		got, []string{"2 days ago"}) {
+		t.Errorf("list = %q, want the other mail alone", got)
+	}
+	got := send(t, graphRequest(t, http.MethodGet, token, downloadURL(server, id)))
+	if got.status != http.StatusNotFound || !strings.Contains(got.body, "ErrorItemNotFound") {
+		t.Errorf("download = %d %s, want 404 ErrorItemNotFound", got.status, got.body)
+	}
+	if newID := server.Deliver(mailboxAddress, microsofttest.Mail{}); newID == round1.Entries[1].ID || newID == id {
+		t.Errorf("the next mail got the id %s, want one no mail had before", newID)
 	}
 }
 
@@ -187,7 +219,7 @@ func TestTheServerListsEveryMailInPages(t *testing.T) {
 	server := serverWithMails(t, 4)
 	token := signIn(t, server)
 
-	page1 := openPage(t, token, listingURL(server, "inbox/messages", time.Now().Add(-84*time.Hour)))
+	page1 := openPage(t, token, listingURL(server, "inbox/messages", time.Now().Add(-84*time.Hour))+"&$top=2")
 	page2 := openPage(t, token, page1.NextLink)
 
 	if got := page1.subjects(); !slices.Equal(got, []string{"1 days ago", "2 days ago"}) {
@@ -197,6 +229,42 @@ func TestTheServerListsEveryMailInPages(t *testing.T) {
 		page2.DeltaLink != "" {
 		t.Errorf("last page = %q with the links %q and %q, want the third mail and no link",
 			got, page2.NextLink, page2.DeltaLink)
+	}
+}
+
+func TestTheServerReadsThePageSizeOfAListFromItsTopAlone(t *testing.T) {
+	t.Parallel()
+
+	server := serverWithMails(t, 12)
+	token := signIn(t, server)
+	target := listingURL(server, "inbox/messages", time.Now().AddDate(0, 0, -30))
+
+	for top, want := range map[string]int{"": 10, "&$top=3": 3, "&$top=20": 12} {
+		if got := len(openPage(t, token, target+top).Entries); got != want {
+			t.Errorf("page for %q = %d mails, want %d", top, got, want)
+		}
+	}
+}
+
+func TestTheServerFiltersAListByTimesFinerThanTheOnesItNames(t *testing.T) {
+	t.Parallel()
+
+	server := serverWithMails(t, 0)
+	wholeSecond := time.Date(2026, time.December, 30, 9, 0, 0, 0, time.UTC)
+	for _, offset := range []time.Duration{0, 500 * time.Millisecond, 999 * time.Millisecond, time.Second} {
+		server.Deliver(mailboxAddress, microsofttest.Mail{Subject: offset.String(), ReceivedAt: wholeSecond.Add(offset)})
+	}
+
+	page := openPage(t, signIn(t, server), filteredURL(server, "inbox/messages",
+		"receivedDateTime ge 2026-12-30T09:00:00.5Z and receivedDateTime lt 2026-12-30T09:00:01Z"))
+
+	if got := page.subjects(); !slices.Equal(got, []string{"999ms", "500ms"}) {
+		t.Errorf("page = %q, want the two mails of the second half of that second", got)
+	}
+	for _, entry := range page.Entries {
+		if !entry.ReceivedAt.Equal(wholeSecond) {
+			t.Errorf("%s was received at %v, want the whole second %v", entry.Subject, entry.ReceivedAt, wholeSecond)
+		}
 	}
 }
 
@@ -241,7 +309,7 @@ func TestAFirstRoundEndsAtFiveThousandMailsAndTheListDoesNot(t *testing.T) {
 	if got := countMails(listingURL(server, "inbox/messages/delta", since)); got != 5000 {
 		t.Errorf("first round = %d mails, want 5000", got)
 	}
-	if got := countMails(listingURL(server, "inbox/messages", since)); got != 5001 {
+	if got := countMails(listingURL(server, "inbox/messages", since) + "&$top=1000"); got != 5001 {
 		t.Errorf("list = %d mails, want 5001", got)
 	}
 }
@@ -252,12 +320,27 @@ func TestTheServerRejectsAFilterMicrosoftDoesNotTake(t *testing.T) {
 	server := serverWithMails(t, 1)
 	token := signIn(t, server)
 
-	for _, path := range []string{"inbox/messages/delta", "inbox/messages"} {
-		got := send(t, graphRequest(t, http.MethodGet, token, server.GraphURL+
-			"/users/info@example.com/mailFolders/"+path+"?$filter="+url.QueryEscape("subject eq 'Opening hours'")))
+	for _, tc := range []struct {
+		path   string
+		filter string
+		code   string
+	}{
+		{"inbox/messages/delta", "subject eq 'Opening hours'", "ErrorInvalidUrlQuery"},
+		{
+			"inbox/messages/delta", "receivedDateTime ge 2026-12-30T09:00:00Z and receivedDateTime lt 2026-12-30T09:00:01Z",
+			"ErrorInvalidUrlQuery",
+		},
+		{"inbox/messages", "subject eq 'Opening hours'", "ErrorInvalidUrlQueryFilter"},
+		{"inbox/messages", "receivedDateTime ge yesterday", "ErrorInvalidUrlQueryFilter"},
+		{
+			"inbox/messages", "receivedDateTime ge 2026-12-30T09:00:00Z and receivedDateTime lt tomorrow",
+			"ErrorInvalidUrlQueryFilter",
+		},
+	} {
+		got := send(t, graphRequest(t, http.MethodGet, token, filteredURL(server, tc.path, tc.filter)))
 
-		if got.status != http.StatusBadRequest || !strings.Contains(got.body, "ErrorInvalidUrlQueryFilter") {
-			t.Errorf("%s = %d %s, want 400 ErrorInvalidUrlQueryFilter", path, got.status, got.body)
+		if got.status != http.StatusBadRequest || !strings.Contains(got.body, `"code":"`+tc.code+`"`) {
+			t.Errorf("%s with %q = %d %s, want 400 %s", tc.path, tc.filter, got.status, got.body, tc.code)
 		}
 	}
 }

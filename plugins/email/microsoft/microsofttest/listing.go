@@ -15,14 +15,14 @@ import (
 const (
 	// firstRoundLimit is the most mails Microsoft answers in the first round of a filtered listing of changes.
 	firstRoundLimit = 5000
-	// placesPerListing is how many of the last places in one listing Exchange answers for.
-	placesPerListing = 3
+	// syncStatesPerListing is how many of the last sync states of one listing Exchange answers for.
+	syncStatesPerListing = 3
 	// defaultPageSize is the page size of a call that asks for none.
 	defaultPageSize = 10
 )
 
-// filterPattern reads the one filter Microsoft takes in a listing of changes.
-var filterPattern = regexp.MustCompile(`^receivedDateTime ge (\S+)$`)
+// filterPattern reads the start of the times a listing covers, and their end when it names one.
+var filterPattern = regexp.MustCompile(`^receivedDateTime ge (\S+)(?: and receivedDateTime lt (\S+))?$`)
 
 // selection is what a listing asks for.
 type selection struct {
@@ -30,6 +30,8 @@ type selection struct {
 	fields []string
 	// since is the oldest time a listed mail was received at.
 	since time.Time
+	// before is the time every listed mail was received before, zero for no end.
+	before time.Time
 	// isNewestFirst reports a listing that starts with the mail received last.
 	isNewestFirst bool
 }
@@ -40,23 +42,23 @@ type listing struct {
 	folder *folder
 	// selection is what the listing asks for.
 	selection selection
-	// generation is the generation of places the listing started in.
+	// generation is the generation of sync states the listing started in.
 	generation int
-	// lastPlace is the number of the last place the server gave.
-	lastPlace int
+	// lastSyncStateNumber is the number of the last sync state the server gave.
+	lastSyncStateNumber int
 }
 
-// place is one place in a listing of changes.
-type place struct {
-	// listing is the listing the place stands in.
+// syncState is how far a listing of changes got at the end of one page.
+type syncState struct {
+	// listing is the listing the sync state belongs to.
 	listing *listing
-	// number counts the places from the first page to this one.
+	// number counts the sync states from the first page to this one.
 	number int
-	// entries are the entries of the round after the place.
+	// entries are the entries of the round that follow.
 	entries []map[string]any
 	// changeCount is how many changes of the folder the round covers.
 	changeCount int
-	// isRoundEnd reports a place the next round starts from.
+	// isRoundEnd reports a sync state the next round starts from.
 	isRoundEnd bool
 }
 
@@ -77,27 +79,28 @@ func (s *Server) readFolder(replyOf func(folder *folder, r *http.Request) reply)
 func (s *Server) changesReply(folder *folder, r *http.Request) reply {
 	query := r.URL.Query()
 	if token := query.Get("$skiptoken") + query.Get("$deltatoken"); token != "" {
-		return s.placeReply(token, pageSize(r))
+		return s.syncStateReply(token, pageSize(r))
 	}
 	selection, ok := readSelection(query)
-	if !ok {
-		return invalidFilterReply()
+	if !ok || !selection.before.IsZero() {
+		return errorReply(http.StatusBadRequest, "ErrorInvalidUrlQuery", "The '$filter' parameter value is not supported.")
 	}
 	entries := selection.entries(folder.mails)
-	return s.pageReply(place{
+	return s.pageReply(syncState{
 		listing:     &listing{folder: folder, selection: selection, generation: s.generation},
 		entries:     entries[:min(len(entries), firstRoundLimit)],
 		changeCount: len(folder.changes),
 	}, pageSize(r))
 }
 
-// placeReply returns the page after the place token names, an error for one Exchange no longer knows.
-func (s *Server) placeReply(token string, size int) reply {
-	start, ok := s.places[token]
+// syncStateReply returns the page after the sync state token names, an error for one Exchange no longer knows.
+func (s *Server) syncStateReply(token string, size int) reply {
+	start, ok := s.syncStates[token]
 	if !ok {
 		return errorReply(http.StatusBadRequest, "BadRequest", "Badly formed token.")
 	}
-	if start.listing.generation != s.generation || start.number <= start.listing.lastPlace-placesPerListing {
+	if start.listing.generation != s.generation ||
+		start.number <= start.listing.lastSyncStateNumber-syncStatesPerListing {
 		return errorReply(http.StatusGone, "SyncStateNotFound", "The sync state generation is not found.")
 	}
 	if start.isRoundEnd {
@@ -108,16 +111,16 @@ func (s *Server) placeReply(token string, size int) reply {
 	return s.pageReply(start, size)
 }
 
-// pageReply returns the first size entries after a place and the link to the place behind them.
-func (s *Server) pageReply(start place, size int) reply {
+// pageReply returns the first size entries after a sync state and the link to the sync state behind them.
+func (s *Server) pageReply(start syncState, size int) reply {
 	page := start.entries[:min(len(start.entries), size)]
-	end := place{
+	end := syncState{
 		listing: start.listing, number: start.number + 1, entries: start.entries[len(page):],
 		changeCount: start.changeCount, isRoundEnd: len(page) == len(start.entries),
 	}
-	end.listing.lastPlace = max(end.listing.lastPlace, end.number)
-	token := fmt.Sprintf("place-%d", len(s.places)+1)
-	s.places[token] = end
+	end.listing.lastSyncStateNumber = max(end.listing.lastSyncStateNumber, end.number)
+	token := fmt.Sprintf("state-%d", len(s.syncStates)+1)
+	s.syncStates[token] = end
 	link := s.folderURL(start.listing.folder) + "/delta?"
 	if end.isRoundEnd {
 		return listingReply(page, "@odata.deltaLink", link+"$deltatoken="+token)
@@ -130,11 +133,11 @@ func (s *Server) listReply(folder *folder, r *http.Request) reply {
 	query := r.URL.Query()
 	selection, ok := readSelection(query)
 	if !ok {
-		return invalidFilterReply()
+		return errorReply(http.StatusBadRequest, "ErrorInvalidUrlQueryFilter", "The query filter contains an error.")
 	}
-	size := pageSize(r)
-	if top, err := strconv.Atoi(query.Get("$top")); err == nil {
-		size = top
+	size, err := strconv.Atoi(query.Get("$top"))
+	if err != nil {
+		size = defaultPageSize
 	}
 	skip, _ := strconv.Atoi(query.Get("$skip"))
 	entries := selection.entries(folder.mails)
@@ -161,12 +164,7 @@ func listingReply(entries []map[string]any, linkName, link string) reply {
 	return reply{status: http.StatusOK, body: body}
 }
 
-// invalidFilterReply returns the error of a filter Microsoft does not take.
-func invalidFilterReply() reply {
-	return errorReply(http.StatusBadRequest, "ErrorInvalidUrlQueryFilter", "The query filter contains an error.")
-}
-
-// pageSize returns how many entries a call asks for on one page.
+// pageSize returns how many changes a call prefers on one page.
 func pageSize(r *http.Request) int {
 	match := pageSizePattern.FindStringSubmatch(strings.Join(r.Header.Values("Prefer"), ", "))
 	if match == nil {
@@ -190,9 +188,10 @@ func readSelection(query url.Values) (selection, bool) {
 	if match == nil {
 		return s, false
 	}
-	since, err := time.Parse(time.RFC3339, match[1])
-	s.since = since
-	return s, err == nil
+	since, sinceErr := time.Parse(time.RFC3339, match[1])
+	before, beforeErr := time.Parse(time.RFC3339, match[2])
+	s.since, s.before = since, before
+	return s, sinceErr == nil && (beforeErr == nil || match[2] == "")
 }
 
 // entries returns the entry of each mail the selection covers, in its order.
@@ -202,11 +201,16 @@ func (s selection) entries(mails []*storedMail) []map[string]any {
 	}
 	entries := make([]map[string]any, 0, len(mails))
 	for _, mail := range mails {
-		if !mail.ReceivedAt.Before(s.since) {
+		if s.covers(mail.ReceivedAt) {
 			entries = append(entries, s.entry(mail))
 		}
 	}
 	return entries
+}
+
+// covers reports whether the selection holds the mail received at a time.
+func (s selection) covers(receivedAt time.Time) bool {
+	return !receivedAt.Before(s.since) && (s.before.IsZero() || receivedAt.Before(s.before))
 }
 
 // entry returns one mail with the fields the selection names.

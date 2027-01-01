@@ -4,8 +4,11 @@
 package microsofttest
 
 import (
+	"context"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -28,8 +31,6 @@ type Server struct {
 
 	// t is the test the server fails on a call it does not take.
 	t testing.TB
-	// done ends every download still open once the server closes.
-	done chan struct{}
 
 	// mu guards every field below.
 	mu sync.Mutex
@@ -43,9 +44,11 @@ type Server struct {
 	mailboxes map[string]*mailbox
 	// mails are the mails of every mailbox by id.
 	mails map[string]*storedMail
-	// places are the places in every listing by the token their link carries.
-	places map[string]place
-	// generation counts the times the server dropped every place.
+	// lastSerial is the number of the last mail a test added.
+	lastSerial int
+	// syncStates are the sync states of every listing by the token their link carries.
+	syncStates map[string]syncState
+	// generation counts the times the server dropped every sync state.
 	generation int
 	// calls counts the requests of every kind.
 	calls int
@@ -59,22 +62,19 @@ type Server struct {
 func NewServer(t testing.TB) *Server {
 	s := &Server{
 		t:             t,
-		done:          make(chan struct{}),
 		tokens:        map[string]bool{},
 		tokenLifetime: 3900 * time.Second,
 		mailboxes:     map[string]*mailbox{},
 		mails:         map[string]*storedMail{},
-		places:        map[string]place{},
+		syncStates:    map[string]syncState{},
 	}
 	s.addSecret()
 	server := httptest.NewUnstartedServer(s.routes())
 	s.LoginURL = "http://" + server.Listener.Addr().String()
 	s.GraphURL = s.LoginURL + "/v1.0"
+	server.Config.BaseContext = func(net.Listener) context.Context { return t.Context() }
 	server.Start()
-	t.Cleanup(func() {
-		close(s.done)
-		server.Close()
-	})
+	t.Cleanup(server.Close)
 	return s
 }
 
@@ -163,6 +163,17 @@ func (s *Server) MoveOutAndBack(id string) {
 	mail.folder.changes = append(mail.folder.changes, change{mail: mail, isRemoval: true}, change{mail: mail})
 }
 
+// Delete deletes the mail id names from its mailbox.
+func (s *Server) Delete(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	mail := s.mailOf(id)
+	delete(s.mails, id)
+	folder := mail.folder
+	folder.mails = slices.DeleteFunc(folder.mails, func(m *storedMail) bool { return m == mail })
+	folder.changes = append(folder.changes, change{mail: mail, isRemoval: true})
+}
+
 // Deny answers every call about the mailbox at address as one the app has no right to, until Allow.
 func (s *Server) Deny(address string) {
 	s.Reject(address, http.StatusForbidden, "ErrorAccessDenied")
@@ -194,7 +205,7 @@ func (s *Server) setRejection(address string, rejection *reply) {
 	s.mailboxAt(address).rejection = rejection
 }
 
-// ExpireLinks drops every place in every listing, as Exchange does after a time.
+// ExpireLinks drops every sync state of every listing, as Exchange does after a time.
 func (s *Server) ExpireLinks() {
 	s.mu.Lock()
 	defer s.mu.Unlock()

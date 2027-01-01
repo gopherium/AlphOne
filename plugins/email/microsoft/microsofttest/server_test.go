@@ -204,7 +204,7 @@ func TestTheServerFailsTheTestOnACallWithoutItsHeaders(t *testing.T) {
 			server := microsofttest.NewServer(recorder)
 			server.AddMailbox(mailboxAddress)
 			request := graphRequest(t, http.MethodGet, signIn(t, server),
-				server.GraphURL+"/users/info@example.com/mailFolders/inbox/messages?$top=1&$select=id")
+				server.GraphURL+"/users/info@example.com/mailFolders/inbox/messages/delta?$select=id")
 			changeHeader(request.Header)
 
 			send(t, request)
