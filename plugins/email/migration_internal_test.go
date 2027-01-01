@@ -5,8 +5,10 @@ package email
 import (
 	"net/http"
 	"reflect"
+	"slices"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
@@ -20,6 +22,9 @@ var mailboxTables = []string{"plugin_email.mailboxes", "plugin_email.workspace_u
 
 // versionBeforeDeletes is the migration an install from before the email deletes stands on.
 const versionBeforeDeletes = 5
+
+// versionBeforeConnections is the migration an install from before the mailbox connections stands on.
+const versionBeforeConnections = 6
 
 // emailProvider returns a goose provider over the plugin's migrations and its own version table.
 func emailProvider(t *testing.T, pool *pgxpool.Pool) *goose.Provider {
@@ -158,6 +163,42 @@ func TestTheDeleteMigrationRollsBackAfterAFileDeleteAndLeavesTheFilesKeptWithNoF
 	}
 	if _, err := provider.Up(t.Context()); err != nil {
 		t.Errorf("Up() after the rollback error = %v, want nil", err)
+	}
+}
+
+func TestTheConnectionsMigrationRollsBack(t *testing.T) {
+	t.Parallel()
+
+	pool, box := failingMailbox(t)
+	for _, reason := range slices.Concat(storageReasons, attemptReasons) {
+		record(t, pool, box, "microsoft:"+reason, reason, mailReceived)
+	}
+	if _, err := pool.Exec(t.Context(), `INSERT INTO plugin_email.mailbox_connections (mailbox_id, tenant_id, provider,
+		address, provider_config, backfill_before, next_poll_at, last_progress_at)
+		VALUES ($1, $2, 'microsoft', 'info@example.com', '{}', now(), now(), now())`,
+		box.id, sdk.DefaultTenantID); err != nil {
+		t.Fatalf("storing a connection: %v", err)
+	}
+	provider := emailProvider(t, pool)
+
+	if _, err := provider.DownTo(t.Context(), versionBeforeConnections); err != nil {
+		t.Fatalf("DownTo(%d) with a connection and failed mail error = %v, want nil", versionBeforeConnections, err)
+	}
+
+	if tableExists(t, pool, "plugin_email.mailbox_connections") {
+		t.Error("plugin_email.mailbox_connections stands after the rollback, want it dropped")
+	}
+	rows, _ := pool.Query(t.Context(), "SELECT reason FROM plugin_email.failed_mail ORDER BY reason")
+	reasons, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || !slices.Equal(reasons, slices.Sorted(slices.Values(storageReasons))) {
+		t.Errorf("the failed mail after the rollback holds the reasons %q, %v, want %q alone", reasons, err, storageReasons)
+	}
+	_, err = pool.Exec(t.Context(), "UPDATE plugin_email.failed_mail SET reason = 'interrupted'")
+	if code := pgCode(err); code != checkViolation {
+		t.Errorf("a failed mail turned interrupted after the rollback error = %v, want the old check to reject it", err)
+	}
+	if _, err := provider.Up(t.Context()); err != nil || !tableExists(t, pool, "plugin_email.mailbox_connections") {
+		t.Errorf("Up() after the rollback error = %v, want nil and plugin_email.mailbox_connections created again", err)
 	}
 }
 

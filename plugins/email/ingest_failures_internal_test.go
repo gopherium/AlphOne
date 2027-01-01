@@ -385,6 +385,22 @@ func TestIngestAnswersFailedForAMailSetAsideAtItsReference(t *testing.T) {
 	}
 }
 
+func TestIngestStoresAMailWhoseLastTryWasInterrupted(t *testing.T) {
+	t.Parallel()
+
+	it := newIngestTest(t)
+	record(t, it.pool, it.box, "microsoft:quote", attemptInterrupted, ingestNow.Add(-defaultRetryWindow-time.Minute))
+
+	outcome := it.ingest(it.incoming(lampMail(), "microsoft:quote"))
+
+	if mails := it.mails(); outcome != outcomeStored || mails != 1 {
+		t.Errorf("ingest() = %q with %d mails, want %q and the mail stored", outcome, mails, outcomeStored)
+	}
+	if failures := countRows(t, it.pool, failuresAt, "microsoft:quote"); failures != 0 {
+		t.Errorf("the stored mail left %d failures, want its interrupted try removed", failures)
+	}
+}
+
 func TestIngestRemovesTheFailureOfAMailItLinksToAStoredCopy(t *testing.T) {
 	t.Parallel()
 

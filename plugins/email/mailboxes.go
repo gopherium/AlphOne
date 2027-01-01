@@ -29,14 +29,14 @@ func (m mailbox) ownAddresses() []string {
 
 // ensureMailbox returns the mailbox of the workspace tenant, storing one at address with aliases when it holds none.
 func ensureMailbox(
-	ctx context.Context, pool *pgxpool.Pool, tenant uuid.UUID, address string, aliases []string,
+	ctx context.Context, db rowQuerier, tenant uuid.UUID, address string, aliases []string,
 ) (mailbox, error) {
 	id, err := uuid.NewV7()
 	if err != nil {
 		return mailbox{}, fmt.Errorf("email: make a mailbox id: %w", err)
 	}
 	var box mailbox
-	err = pool.QueryRow(ctx, `INSERT INTO plugin_email.mailboxes (id, tenant_id, address, aliases)
+	err = db.QueryRow(ctx, `INSERT INTO plugin_email.mailboxes (id, tenant_id, address, aliases)
 		VALUES ($1, $2, $3, COALESCE($4::text[], '{}'))
 		ON CONFLICT (tenant_id) DO UPDATE SET tenant_id = EXCLUDED.tenant_id
 		RETURNING id, address, aliases`,
@@ -63,11 +63,20 @@ func readMailbox(ctx context.Context, pool *pgxpool.Pool, tenant, id uuid.UUID) 
 
 // readWorkspaceMailbox returns the mailbox of the workspace tenant, and whether the workspace holds one.
 func readWorkspaceMailbox(ctx context.Context, pool *pgxpool.Pool, tenant uuid.UUID) (mailbox, bool, error) {
+	return scanWorkspaceMailbox(pool.QueryRow(ctx,
+		"SELECT id, address, aliases FROM plugin_email.mailboxes WHERE tenant_id = $1", tenant))
+}
+
+// lockWorkspaceMailbox returns the mailbox of the workspace tenant, locked until tx ends, and whether there is one.
+func lockWorkspaceMailbox(ctx context.Context, tx pgx.Tx, tenant uuid.UUID) (mailbox, bool, error) {
+	return scanWorkspaceMailbox(tx.QueryRow(ctx,
+		"SELECT id, address, aliases FROM plugin_email.mailboxes WHERE tenant_id = $1 FOR NO KEY UPDATE", tenant))
+}
+
+// scanWorkspaceMailbox returns the mailbox row holds, and whether it holds one.
+func scanWorkspaceMailbox(row pgx.Row) (mailbox, bool, error) {
 	var box mailbox
-	err := pool.QueryRow(ctx,
-		"SELECT id, address, aliases FROM plugin_email.mailboxes WHERE tenant_id = $1",
-		tenant,
-	).Scan(&box.id, &box.address, &box.aliases)
+	err := row.Scan(&box.id, &box.address, &box.aliases)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return mailbox{}, false, nil
 	}
@@ -75,6 +84,17 @@ func readWorkspaceMailbox(ctx context.Context, pool *pgxpool.Pool, tenant uuid.U
 		return mailbox{}, false, fmt.Errorf("email: read the workspace mailbox: %w", err)
 	}
 	return box, true, nil
+}
+
+// updateMailbox stores the address and the aliases of box in the workspace tenant.
+func updateMailbox(ctx context.Context, db statementRunner, tenant uuid.UUID, box mailbox) error {
+	_, err := db.Exec(ctx, `UPDATE plugin_email.mailboxes SET address = $3, aliases = COALESCE($4::text[], '{}')
+		WHERE tenant_id = $1 AND id = $2`,
+		tenant, box.id, box.address, box.aliases)
+	if err != nil {
+		return fmt.Errorf("email: update the mailbox: %w", err)
+	}
+	return nil
 }
 
 // lockMailbox holds the row of the mailbox id names in the workspace tenant until tx ends.

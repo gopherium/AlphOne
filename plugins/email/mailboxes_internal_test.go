@@ -248,6 +248,83 @@ func TestReadWorkspaceMailboxReportsAReadThatFails(t *testing.T) {
 	}
 }
 
+func TestUpdateMailboxReplacesTheAddressAndTheAliasesOnceItsTransactionCommits(t *testing.T) {
+	t.Parallel()
+
+	pool := newMigratedPool(t)
+	box := storeMailbox(t, pool, sdk.DefaultTenantID)
+	other := storeMailbox(t, pool, storeWorkspace(t, pool))
+	tx, moved := beginTx(t, pool), mailbox{id: box.id, address: "hello@example.com"}
+
+	if err := updateMailbox(t.Context(), tx, sdk.DefaultTenantID, moved); err != nil {
+		t.Fatalf("updateMailbox() error = %v, want nil", err)
+	}
+
+	if stored, err := readMailbox(t.Context(), pool, sdk.DefaultTenantID, box.id); err != nil ||
+		!reflect.DeepEqual(stored, box) {
+		t.Errorf("the mailbox before the commit = %+v, %v, want the old %+v", stored, err, box)
+	}
+	if err := tx.Commit(t.Context()); err != nil {
+		t.Fatalf("committing the new address: %v", err)
+	}
+	want := mailbox{id: box.id, address: "hello@example.com", aliases: []string{}}
+	if stored, err := readMailbox(t.Context(), pool, sdk.DefaultTenantID, box.id); err != nil ||
+		!reflect.DeepEqual(stored, want) {
+		t.Errorf("the mailbox after the commit = %+v, %v, want %+v", stored, err, want)
+	}
+	if rows := countRows(t, pool, "SELECT count(*) FROM plugin_email.mailboxes WHERE address = $1",
+		other.address); rows != 1 {
+		t.Errorf("%d mailboxes stay at %s, want the one of the other workspace", rows, other.address)
+	}
+}
+
+func TestLockWorkspaceMailboxLocksTheMailboxOfTheWorkspaceUntilTheTransactionEnds(t *testing.T) {
+	t.Parallel()
+
+	pool := newMigratedPool(t)
+	box := storeMailbox(t, pool, sdk.DefaultTenantID)
+	first, second := beginTx(t, pool), beginTx(t, pool)
+
+	got, found, err := lockWorkspaceMailbox(t.Context(), first, sdk.DefaultTenantID)
+
+	if err != nil || !found || !reflect.DeepEqual(got, box) {
+		t.Fatalf("lockWorkspaceMailbox() = %+v, %t, %v, want %+v found", got, found, err, box)
+	}
+	if _, err := second.Exec(t.Context(), heldLockTimeout); err != nil {
+		t.Fatalf("bounding the lock wait of the second transaction: %v", err)
+	}
+	if _, _, err := lockWorkspaceMailbox(t.Context(), second, sdk.DefaultTenantID); pgCode(err) != lockNotGranted {
+		t.Errorf("lockWorkspaceMailbox() in the second transaction error = %v, want it to wait for the first", err)
+	}
+}
+
+func TestLockWorkspaceMailboxAnswersNoneForAWorkspaceWithNoMailbox(t *testing.T) {
+	t.Parallel()
+
+	pool := newMigratedPool(t)
+
+	box, found, err := lockWorkspaceMailbox(t.Context(), beginTx(t, pool), sdk.DefaultTenantID)
+
+	if err != nil || found || !reflect.DeepEqual(box, mailbox{}) {
+		t.Errorf("lockWorkspaceMailbox() = %+v, %t, %v, want none found and no error", box, found, err)
+	}
+}
+
+func TestMailboxStatementsReportAnEndedTransaction(t *testing.T) {
+	t.Parallel()
+
+	tx := endedTx(t)
+
+	err := updateMailbox(t.Context(), tx, sdk.DefaultTenantID, mailbox{address: "hello@example.com"})
+	if !errors.Is(err, pgx.ErrTxClosed) || !strings.HasPrefix(err.Error(), "email: update the mailbox: ") {
+		t.Errorf("updateMailbox() on an ended transaction error = %v, want the update named", err)
+	}
+	_, _, err = lockWorkspaceMailbox(t.Context(), tx, sdk.DefaultTenantID)
+	if !errors.Is(err, pgx.ErrTxClosed) || !strings.HasPrefix(err.Error(), "email: read the workspace mailbox: ") {
+		t.Errorf("lockWorkspaceMailbox() on an ended transaction error = %v, want the read named", err)
+	}
+}
+
 func TestLockMailboxBlocksASecondTransaction(t *testing.T) {
 	t.Parallel()
 
