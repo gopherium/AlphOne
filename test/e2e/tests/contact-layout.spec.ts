@@ -136,7 +136,7 @@ for (const width of [1280, 1920]) {
 	})
 }
 
-for (const width of [320, 390, 440]) {
+for (const width of [320, 390, 440, 782]) {
 	test(`sets the due date and Postpone of a High contact task side by side under its title at ${width} pixels`, async ({
 		page,
 		request,

@@ -93,14 +93,14 @@ test('gives the time column one width on every row, the widest times of the form
 	})
 })
 
-test('gives the time and the title one lead group that takes the row share, the title taking the rest of it', () => {
+test('gives the time and the title one lead group, 256px wide at least beside a due date, a share on a phone', () => {
 	const phone = '(max-width: 639px)'
-	const dueDateListsSelector = ['.alphone-tasks__contact-block', '.alphone-tasks__overdue']
-		.map((list) => `${list} .alphone-tasks__lead`)
-		.join(',\n')
+	const dueDateListsSelector = ':is(.alphone-tasks__contact-block, .alphone-tasks__overdue)'
 
 	expect(declarations('.alphone-tasks__lead')).toEqual({ flex: '999', 'min-width': '0' })
-	expect(declarations(dueDateListsSelector)).toEqual({ 'flex-basis': '45%' })
+	expect(declarations(`${dueDateListsSelector} .alphone-tasks__row`)).toEqual({ 'flex-wrap': 'wrap' })
+	expect(declarations(`${dueDateListsSelector} .alphone-tasks__lead`)).toEqual({ 'flex-basis': '256px' })
+	expect(declarations(`${dueDateListsSelector} .alphone-tasks__lead`, phone)).toEqual({ 'flex-basis': '45%' })
 	expect(declarations('.alphone-tasks__lead', phone)).toEqual({ 'flex-basis': '57%' })
 	expect(declarations('.alphone-tasks__title')).toEqual({
 		flex: '1',

@@ -465,13 +465,12 @@
 	gap: var(--wpds-dimension-gap-md);
 }
 
-.alphone-tasks__contact-block .alphone-tasks__row {
+:is(.alphone-tasks__contact-block, .alphone-tasks__overdue) .alphone-tasks__row {
 	flex-wrap: wrap;
 }
 
-.alphone-tasks__contact-block .alphone-tasks__lead,
-.alphone-tasks__overdue .alphone-tasks__lead {
-	flex-basis: 45%;
+:is(.alphone-tasks__contact-block, .alphone-tasks__overdue) .alphone-tasks__lead {
+	flex-basis: 256px;
 }
 
 .alphone-tasks__add .godmin-form__row > :not(.godmin-form__grow) {
@@ -510,6 +509,10 @@
 
 	.alphone-tasks__lead {
 		flex-basis: 57%;
+	}
+
+	:is(.alphone-tasks__contact-block, .alphone-tasks__overdue) .alphone-tasks__lead {
+		flex-basis: 45%;
 	}
 
 	.alphone-tasks__open-contact {

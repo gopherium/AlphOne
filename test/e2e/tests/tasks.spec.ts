@@ -746,34 +746,36 @@ test('keeps the High badge of a timed task on its title line on a phone in Engli
 	expect(middle, 'the badge drops below the title line').toBeLessThan(cell.bottom)
 })
 
-test('sets the due date and Postpone of a High overdue task side by side under its title, on a phone', async ({
-	page,
-	request,
-}) => {
-	const title = `Chase the unpaid invoice ${Date.now()}`
-	const task = await createTask(request, { title, dueOn: overdueDay, dueTime: '08:45', priority: 1 })
+for (const width of [390, 782]) {
+	test(`sets the due date and Postpone of a High overdue task side by side under its title at ${width} pixels`, async ({
+		page,
+		request,
+	}) => {
+		const title = `Chase the unpaid invoice ${Date.now()}`
+		const task = await createTask(request, { title, dueOn: overdueDay, dueTime: '08:45', priority: 1 })
 
-	try {
-		await page.setViewportSize({ width: 390, height: 844 })
-		await page.goto('/tasks')
-		const overdueTasks = page.getByRole('list', { name: 'Overdue tasks', exact: true })
-		const placement = await taskRowPlacement(overdueTasks.getByRole('listitem', { name: title, exact: true }))
+		try {
+			await page.setViewportSize({ width, height: 844 })
+			await page.goto('/tasks')
+			const overdueTasks = page.getByRole('list', { name: 'Overdue tasks', exact: true })
+			const placement = await taskRowPlacement(overdueTasks.getByRole('listitem', { name: title, exact: true }))
 
-		expect(placement).toMatchObject({
-			isCheckboxOnTitleLine: true,
-			isDueOnTitleLine: false,
-			isPostponeOnTitleLine: false,
-			isDueLevelWithPostpone: true,
-		})
-		expect(placement.titleShare, 'the title is squeezed').toBeGreaterThan(0.4)
-	} finally {
-		await graph(
-			request,
-			'mutation($id: UUID!, $input: UpdateTaskInput!) { updateTask(id: $id, input: $input) { id } }',
-			{ id: task.id, input: { status: 'done' } },
-		)
-	}
-})
+			expect(placement).toMatchObject({
+				isCheckboxOnTitleLine: true,
+				isDueOnTitleLine: false,
+				isPostponeOnTitleLine: false,
+				isDueLevelWithPostpone: true,
+			})
+			expect(placement.titleShare, 'the title is squeezed').toBeGreaterThan(0.4)
+		} finally {
+			await graph(
+				request,
+				'mutation($id: UUID!, $input: UpdateTaskInput!) { updateTask(id: $id, input: $input) { id } }',
+				{ id: task.id, input: { status: 'done' } },
+			)
+		}
+	})
+}
 
 test('keeps Postpone on the title line with and without the High badge, clear of a long word, on a phone', async ({
 	page,
