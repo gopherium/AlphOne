@@ -1,10 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { HttpResponse, graphql, server, textClasses } from '@alphone/frontend-sdk/testing'
+import {
+	HttpResponse,
+	adminSession,
+	delay,
+	getAnnouncement,
+	graphql,
+	renderPluginAt,
+	server,
+	textClasses,
+} from '@alphone/frontend-sdk/testing'
 import { createRootRoute } from '@tanstack/react-router'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeAll, beforeEach, expect, test } from 'vitest'
+import { beforeAll, beforeEach, expect, onTestFinished, test } from 'vitest'
 
 import { handlers, importID } from '../handlers'
 import { plugin } from '../index'
@@ -114,6 +123,26 @@ test('heads the loading page with the name the menu gives the section, in Spanis
 
 	const heading = await screen.findByRole('heading', { level: 1 })
 	expect([heading.textContent, plugin.nav[0].label]).toEqual(['Importar', 'Importar'])
+})
+
+test('speaks the name of the file once the import a row opens arrives, never the word Import', async () => {
+	const announcements: string[] = []
+	const observer = new MutationObserver(() => announcements.push(getAnnouncement('assertive')))
+	observer.observe(document.body, { childList: true, characterData: true, subtree: true })
+	onTestFinished(() => observer.disconnect())
+	server.use(
+		graphql.query('ImportDetail', async () => {
+			await delay(200)
+			return undefined
+		}),
+	)
+	renderPluginAt(plugin, '/import', { session: adminSession })
+
+	await userEvent.click(await screen.findByRole('link', { name: 'contacts.csv' }))
+
+	await waitFor(() => expect(getAnnouncement('assertive')).toBe('contacts.csv'))
+	expect(announcements).not.toContain('Import')
+	expect(document.title).toBe('contacts.csv ‹ Test host')
 })
 
 test('the screen names the file it is mapping', async () => {
