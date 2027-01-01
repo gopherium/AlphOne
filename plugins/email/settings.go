@@ -451,15 +451,16 @@ func readProviderSettings(deps sdk.Deps) (providerSettings, error) {
 func checkPollTimes(deps sdk.Deps, s settings) error {
 	key := deps.Env.Within("EMAIL_").Key
 	switch {
-	case s.poll.budget/2 < s.provider.downloadTimeout:
-		return fmt.Errorf("%s: must be at least twice %s %v, got %v",
-			key("POLL_BUDGET"), key("DOWNLOAD_TIMEOUT"), s.provider.downloadTimeout, s.poll.budget)
-	case s.poll.lease-s.poll.budget <= s.times.cleanupTimeout:
-		return fmt.Errorf("%s: must stand above %s %v and %s %v together, got %v", key("POLL_LEASE"),
-			key("POLL_BUDGET"), s.poll.budget, key("CLEANUP_TIMEOUT"), s.times.cleanupTimeout, s.poll.lease)
 	case s.provider.timeout > s.provider.downloadTimeout:
 		return fmt.Errorf("%s: must not exceed %s %v, got %v",
 			key("PROVIDER_TIMEOUT"), key("DOWNLOAD_TIMEOUT"), s.provider.downloadTimeout, s.provider.timeout)
+	case s.poll.budget/2-s.provider.timeout < s.provider.downloadTimeout:
+		return fmt.Errorf("%s: must be at least twice %s %v and %s %v together, got %v", key("POLL_BUDGET"),
+			key("DOWNLOAD_TIMEOUT"), s.provider.downloadTimeout, key("PROVIDER_TIMEOUT"), s.provider.timeout,
+			s.poll.budget)
+	case s.poll.lease-s.poll.budget <= s.times.cleanupTimeout:
+		return fmt.Errorf("%s: must stand above %s %v and %s %v together, got %v", key("POLL_LEASE"),
+			key("POLL_BUDGET"), s.poll.budget, key("CLEANUP_TIMEOUT"), s.times.cleanupTimeout, s.poll.lease)
 	case s.retry.backoffMax < s.poll.interval:
 		return fmt.Errorf("%s: must be at least %s %v, got %v",
 			key("POLL_BACKOFF_MAX"), key("POLL_INTERVAL"), s.poll.interval, s.retry.backoffMax)

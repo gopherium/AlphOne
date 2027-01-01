@@ -438,19 +438,19 @@ much mail takes longer.
 | `ALPHONE_EMAIL_POLL_CLAIM_INTERVAL` | How often a free worker looks for a mailbox whose time has come. Defaults to `5s`. |
 | `ALPHONE_EMAIL_POLL_WORKERS` | How many mailboxes one AlphOne process reads at once. Defaults to 2. With two or more, one of them takes no first import, so a large import does not hold up the other mailboxes. |
 | `ALPHONE_EMAIL_POLL_BATCH` | The most mails AlphOne asks for in one page of a mailbox, and the most failed mails one read tries again. Defaults to 100, and takes at most 1000. |
-| `ALPHONE_EMAIL_POLL_BUDGET` | How long one read of a mailbox may run before the next mailbox gets its turn. Defaults to `5m`. A read that runs out of time goes on at its next turn. It must be at least twice `ALPHONE_EMAIL_DOWNLOAD_TIMEOUT`. |
+| `ALPHONE_EMAIL_POLL_BUDGET` | How long one read of a mailbox may run before the next mailbox gets its turn. Defaults to `5m`. A read that runs out of time goes on at its next turn. It must be at least twice `ALPHONE_EMAIL_DOWNLOAD_TIMEOUT` and `ALPHONE_EMAIL_PROVIDER_TIMEOUT` together. |
 | `ALPHONE_EMAIL_POLL_LEASE` | How long a mailbox stays with a server that died before another one reads it. Defaults to `6m`. It must be longer than `ALPHONE_EMAIL_POLL_BUDGET` and `ALPHONE_EMAIL_CLEANUP_TIMEOUT` together. |
 | `ALPHONE_EMAIL_POLL_BACKOFF_MAX` | The longest wait after reads that fail in a row. Defaults to `30m`. The wait starts near `ALPHONE_EMAIL_POLL_INTERVAL` and about doubles with each failure. A mail that fails waits the same way. It must be at least `ALPHONE_EMAIL_POLL_INTERVAL`. |
 | `ALPHONE_EMAIL_POLL_PAUSE_MAX` | The longest pause AlphOne makes when Microsoft asks for one. Defaults to `24h`. It must be at least `ALPHONE_EMAIL_POLL_BACKOFF_MAX`. |
 | `ALPHONE_EMAIL_POLL_ATTEMPTS_MAX` | How many times in a row one mail may stop AlphOne, use up the time of a read or break the code that reads it, before it is set aside. Defaults to 3. |
-| `ALPHONE_EMAIL_PROVIDER_TIMEOUT` | How long Microsoft may take for one page, one sign-in or the start of a download. Defaults to `30s`. It must be at most `ALPHONE_EMAIL_DOWNLOAD_TIMEOUT`. |
-| `ALPHONE_EMAIL_DOWNLOAD_TIMEOUT` | How long the download of one mail may take. Defaults to `2m`. |
+| `ALPHONE_EMAIL_PROVIDER_TIMEOUT` | How long Microsoft may take for one page, one sign-in or the start of a download. Defaults to `30s`. It must be at most `ALPHONE_EMAIL_DOWNLOAD_TIMEOUT`. A longer time needs a longer `ALPHONE_EMAIL_POLL_BUDGET` and `ALPHONE_EMAIL_POLL_LEASE` too. |
+| `ALPHONE_EMAIL_DOWNLOAD_TIMEOUT` | How long the download of one mail may take. Defaults to `2m`. A longer time needs a longer `ALPHONE_EMAIL_POLL_BUDGET` and `ALPHONE_EMAIL_POLL_LEASE` too. |
 | `ALPHONE_EMAIL_MICROSOFT_GRAPH_URL` | The address of Microsoft Graph, where AlphOne reads the mail. Defaults to `https://graph.microsoft.com/v1.0`. It must be an `http` or `https` address with no query or fragment. Only override it for testing. |
 | `ALPHONE_EMAIL_MICROSOFT_LOGIN_URL` | The address where AlphOne signs in at Microsoft. Defaults to `https://login.microsoftonline.com`, and is checked the same way. Only override it together with the one above. |
 
 A time that does not fit the others stops AlphOne the same way, with an
 error that names both, such as
-`ALPHONE_EMAIL_POLL_BUDGET: must be at least twice ALPHONE_EMAIL_DOWNLOAD_TIMEOUT 2m0s, got 3m0s`.
+`ALPHONE_EMAIL_PROVIDER_TIMEOUT: must not exceed ALPHONE_EMAIL_DOWNLOAD_TIMEOUT 2m0s, got 3m0s`.
 
 ## Fields plugin
 

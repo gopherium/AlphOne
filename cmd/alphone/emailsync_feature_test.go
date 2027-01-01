@@ -32,7 +32,7 @@ var syncTimes = map[string]string{
 	"ALPHONE_EMAIL_POLL_CLAIM_INTERVAL": "50ms",
 	"ALPHONE_EMAIL_PROVIDER_TIMEOUT":    "2s",
 	"ALPHONE_EMAIL_DOWNLOAD_TIMEOUT":    "2s",
-	"ALPHONE_EMAIL_POLL_BUDGET":         "5s",
+	"ALPHONE_EMAIL_POLL_BUDGET":         "8s",
 	"ALPHONE_EMAIL_POLL_LEASE":          "1m",
 }
 

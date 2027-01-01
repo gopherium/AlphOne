@@ -331,11 +331,12 @@ func TestReadSettingsRejectsPollTimesThatDoNotFit(t *testing.T) {
 		values map[string]string
 		want   string
 	}{
-		"a budget below two downloads": {
-			map[string]string{"ALPHONE_EMAIL_POLL_BUDGET": "3m59s"},
-			"ALPHONE_EMAIL_POLL_BUDGET: must be at least twice ALPHONE_EMAIL_DOWNLOAD_TIMEOUT 2m0s, got 3m59s",
+		"a budget below two calls and two downloads": {
+			map[string]string{"ALPHONE_EMAIL_POLL_BUDGET": "4m59s"},
+			"ALPHONE_EMAIL_POLL_BUDGET: must be at least twice ALPHONE_EMAIL_DOWNLOAD_TIMEOUT 2m0s and " +
+				"ALPHONE_EMAIL_PROVIDER_TIMEOUT 30s together, got 4m59s",
 		},
-		"a budget of two downloads": {map[string]string{"ALPHONE_EMAIL_POLL_BUDGET": "4m"}, ""},
+		"a budget of two calls and two downloads": {map[string]string{"ALPHONE_EMAIL_POLL_BUDGET": "5m"}, ""},
 		"a lease that ends with the clean up": {
 			map[string]string{"ALPHONE_EMAIL_POLL_LEASE": "5m10s"},
 			"ALPHONE_EMAIL_POLL_LEASE: must stand above ALPHONE_EMAIL_POLL_BUDGET 5m0s and " +
@@ -347,7 +348,7 @@ func TestReadSettingsRejectsPollTimesThatDoNotFit(t *testing.T) {
 			"ALPHONE_EMAIL_PROVIDER_TIMEOUT: must not exceed ALPHONE_EMAIL_DOWNLOAD_TIMEOUT 2m0s, got 2m1s",
 		},
 		"a provider timeout as long as the download timeout": {
-			map[string]string{"ALPHONE_EMAIL_PROVIDER_TIMEOUT": "2m"}, "",
+			map[string]string{"ALPHONE_EMAIL_DOWNLOAD_TIMEOUT": "30s"}, "",
 		},
 		"a longest wait below the interval": {
 			map[string]string{"ALPHONE_EMAIL_POLL_BACKOFF_MAX": "59s"},
@@ -363,8 +364,8 @@ func TestReadSettingsRejectsPollTimesThatDoNotFit(t *testing.T) {
 			map[string]string{
 				"ALPHONE_EMAIL_POLL_BUDGET": "2562047h", "ALPHONE_EMAIL_DOWNLOAD_TIMEOUT": "2562047h",
 			},
-			"ALPHONE_EMAIL_POLL_BUDGET: must be at least twice ALPHONE_EMAIL_DOWNLOAD_TIMEOUT 2562047h0m0s, " +
-				"got 2562047h0m0s",
+			"ALPHONE_EMAIL_POLL_BUDGET: must be at least twice ALPHONE_EMAIL_DOWNLOAD_TIMEOUT 2562047h0m0s and " +
+				"ALPHONE_EMAIL_PROVIDER_TIMEOUT 30s together, got 2562047h0m0s",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
