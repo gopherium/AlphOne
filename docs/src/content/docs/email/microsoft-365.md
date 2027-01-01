@@ -479,6 +479,13 @@ set aside       0 mails
   [When the state is not connected](#when-the-state-is-not-connected).
 - `listed` counts the mails AlphOne looked at, and how many of them name
   a contact you have. The first number grows while the import runs.
+- `to try again` shows only when some mail failed, and counts the mails
+  AlphOne tries again by itself. A mail that stays there for hours can be
+  too large for the time its download gets. Then add the lines
+  `ALPHONE_EMAIL_DOWNLOAD_TIMEOUT=5m`, `ALPHONE_EMAIL_POLL_BUDGET=11m` and
+  `ALPHONE_EMAIL_POLL_LEASE=12m` to `.env` and run `docker compose up -d`.
+  AlphOne does not start with the first one alone, see
+  [Connected mailboxes](/self-hosting/configuration/#connected-mailboxes).
 - `set aside` counts the mails AlphOne could not store and no longer
   tries, see [Mail set aside](#mail-set-aside).
 

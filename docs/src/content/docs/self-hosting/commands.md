@@ -658,9 +658,10 @@ set aside       1 mail
 #### Mail set aside
 
 AlphOne tries a mail that failed again after a minute or two, then less
-often, at most 30 minutes apart. When that does not help, it sets the mail
-aside and stops trying. `email:status` lists each such mail by the time it
-arrived, with the reason:
+often, at most 30 minutes apart. Meanwhile a line `to try again` counts
+it. When the tries do not help, AlphOne sets the mail aside and stops
+trying. `email:status` lists each such mail by the time it arrived, with
+the reason:
 
 | Reason | What failed | When it is set aside |
 | --- | --- | --- |

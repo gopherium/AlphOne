@@ -156,6 +156,7 @@ Feature: AlphOne fetches the mail of a Microsoft 365 shared mailbox
     When AlphOne serves
     Then the contact "Maria Perez" in "Acme" soon holds the mail "Opening hours"
     And the mailbox of "Acme" is soon "connected"
+    And the status of "Acme" says "to try again"
 
   Scenario: AlphOne waits as long as Microsoft asks
     Given the administrator connected "info@example.com" to "Acme"

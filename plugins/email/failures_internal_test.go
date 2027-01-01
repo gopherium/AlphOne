@@ -537,6 +537,33 @@ func TestReadSetAsideMailsAnswersTheNewestFirstAndCountsAll(t *testing.T) {
 	}
 }
 
+func TestCountMailsToRetryLeavesOutAFirstTryAndTheMailSetAside(t *testing.T) {
+	t.Parallel()
+
+	pool, conn := claimedConnection(t)
+	box, now := mailbox{id: conn.mailboxID}, databaseTime(t, pool)
+	acme := storeWorkspace(t, pool)
+	storeFailures(t, pool, sdk.DefaultTenantID, box,
+		failedMailAt("microsoft:due", providerError, mailReceived, now),
+		failedMailAt("microsoft:waiting", temporaryDatabaseError, mailReceived, now.Add(time.Hour)),
+		failedMailAt("microsoft:second-try", providerError, mailReceived, now),
+		failedMailAt("microsoft:died", attemptInterrupted, mailReceived, now),
+		failedMailAt("microsoft:set-aside", providerError, mailReceived, time.Time{}))
+	for _, ref := range []string{"microsoft:first-try", "microsoft:other-first-try", "microsoft:second-try"} {
+		mustStartAttempt(t, pool, conn, Incoming{ProviderRef: ref, ReceivedAt: mailReceived}, time.Minute)
+	}
+
+	count, err := countMailsToRetry(t.Context(), pool, sdk.DefaultTenantID, time.Minute)
+
+	if err != nil || count != 4 {
+		t.Errorf("countMailsToRetry() = %d, %v, want the due, the waiting, the one at its second try and the one whose "+
+			"run died", count, err)
+	}
+	if acmeCount, err := countMailsToRetry(t.Context(), pool, acme, time.Minute); err != nil || acmeCount != 0 {
+		t.Errorf("countMailsToRetry() in another workspace = %d, %v, want none", acmeCount, err)
+	}
+}
+
 func TestDeleteFailedMailRemovesOnlyItsReference(t *testing.T) {
 	t.Parallel()
 
@@ -580,6 +607,10 @@ func TestFailureStatementsReportAnEndedTransaction(t *testing.T) {
 		},
 		"email: read the mail set aside: ": func() error {
 			_, err := readSetAsideMails(ctx, tx, sdk.DefaultTenantID, 1)
+			return err
+		},
+		"email: count the mail to try again: ": func() error {
+			_, err := countMailsToRetry(ctx, tx, sdk.DefaultTenantID, time.Minute)
 			return err
 		},
 	} {

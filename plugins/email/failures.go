@@ -261,6 +261,18 @@ func readDueMails(ctx context.Context, db querier, conn connection, limit int) (
 	return mails, nil
 }
 
+// countMailsToRetry counts the failed mails of the workspace tenant to try again, none whose first try may still run.
+func countMailsToRetry(ctx context.Context, db rowQuerier, tenant uuid.UUID, lease time.Duration) (int, error) {
+	var count int
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM plugin_email.failed_mail
+		WHERE tenant_id = $1 AND next_attempt_at IS NOT NULL
+			AND (attempts > 1 OR reason <> $2 OR last_failed_at <= now() - $3::interval)`,
+		tenant, attemptInterrupted, lease).Scan(&count); err != nil {
+		return 0, fmt.Errorf("email: count the mail to try again: %w", err)
+	}
+	return count, nil
+}
+
 // readSetAsideMails returns the newest mails of the workspace tenant's mailbox set aside, at least one asked for.
 func readSetAsideMails(ctx context.Context, db querier, tenant uuid.UUID, limit int) (setAsidePage, error) {
 	var page setAsidePage

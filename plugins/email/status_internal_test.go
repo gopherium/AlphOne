@@ -194,8 +194,12 @@ func TestStatusAnswersEveryLineOfAConnectedMailbox(t *testing.T) {
 	nextPoll := lastPoll.Add(time.Hour)
 	setColumns(t, ct.pool, sdk.DefaultTenantID,
 		"last_polled_at = $2, next_poll_at = $3, listed_mails = 214, matched_mails = 37", lastPoll, nextPoll)
+	firstTry := failedMailAt("microsoft:d", attemptInterrupted, mailReceived, nextPoll)
+	firstTry.failure.lastFailedAt = lastPoll
 	storeFailures(t, ct.pool, sdk.DefaultTenantID, box,
-		failedMailAt("microsoft:a", providerError, mailReceived, time.Time{}))
+		failedMailAt("microsoft:a", providerError, mailReceived, time.Time{}),
+		failedMailAt("microsoft:b", providerError, mailReceived, nextPoll),
+		failedMailAt("microsoft:c", providerError, mailReceived, nextPoll), firstTry)
 
 	got := ct.status()
 
@@ -206,6 +210,7 @@ func TestStatusAnswersEveryLineOfAConnectedMailbox(t *testing.T) {
 		"last good read  " + lastPoll.Format(time.RFC3339) + "\n" +
 		"next read       " + nextPoll.Format(time.RFC3339) + "\n" +
 		"listed          214 mails, 37 name a known contact\n" +
+		"to try again    2 mails\n" +
 		"set aside       1 mail\n" +
 		"  received 2026-11-02T09:00:00Z  provider_error\n"
 	if got != want {
@@ -396,6 +401,20 @@ func TestStatusReportsEachReadThatFails(t *testing.T) {
 				t.Errorf("email:status = %q, %v, want no answer and the error %q", answer.stdout, answer.err, want)
 			}
 		})
+	}
+}
+
+func TestStatusReportsACountOfTheMailToRetryThatFails(t *testing.T) {
+	t.Parallel()
+
+	ct := newCommandTest(t)
+	ct.exec("ALTER TABLE plugin_email.failed_mail RENAME COLUMN attempts TO renamed")
+
+	answer := ct.run("email:status", workspaceLine(sdk.DefaultTenantID))
+
+	if want := "email: count the mail to try again: "; answer.err == nil ||
+		!strings.HasPrefix(answer.err.Error(), want) || answer.stdout != "" {
+		t.Errorf("email:status = %q, %v, want no answer and the error %q", answer.stdout, answer.err, want)
 	}
 }
 

@@ -83,6 +83,8 @@ type statusReport struct {
 	isConnected bool
 	// takesMail reports a workspace that still takes mail.
 	takesMail bool
+	// mailsToRetry counts the failed mails that are tried again.
+	mailsToRetry int
 	// setAside is the newest mail set aside.
 	setAside setAsidePage
 }
@@ -154,8 +156,13 @@ func (p *Plugin) readStatusReport(ctx context.Context, tenant uuid.UUID, limit i
 	if err != nil {
 		return statusReport{}, err
 	}
+	mailsToRetry, err := countMailsToRetry(ctx, p.pool, tenant, p.fetcher.cfg.poll.lease)
+	if err != nil {
+		return statusReport{}, err
+	}
 	return statusReport{
-		box: box, conn: conn, isConnected: isConnected, takesMail: takesMail, setAside: setAside,
+		box: box, conn: conn, isConnected: isConnected, takesMail: takesMail, mailsToRetry: mailsToRetry,
+		setAside: setAside,
 	}, nil
 }
 
@@ -209,6 +216,9 @@ func (r statusReport) text(stallTimeout time.Duration) string {
 	if !r.conn.gapStart.IsZero() {
 		text += statusLine("not read", fmt.Sprintf("mail received between %s and %s, bring one in with %s",
 			r.conn.gapStart.Format(time.DateOnly), r.conn.gapEnd.Format(time.DateOnly), ingestCommandName))
+	}
+	if r.mailsToRetry > 0 {
+		text += statusLine("to try again", mailCountText(r.mailsToRetry))
 	}
 	return text + r.setAside.text()
 }
