@@ -4,11 +4,13 @@
 FROM node:26-slim AS frontend
 RUN npm install -g pnpm@12.2.1
 WORKDIR /app
-COPY pnpm-workspace.yaml pnpm-lock.yaml package.json ./
+COPY pnpm-workspace.yaml pnpm-lock.yaml ./
+RUN pnpm fetch
+COPY package.json ./
 COPY frontend ./frontend
 COPY sdk ./sdk
 COPY plugins ./plugins
-RUN pnpm install --frozen-lockfile
+RUN pnpm install --offline --frozen-lockfile
 RUN pnpm --filter @alphone/frontend build
 
 # Build the statically linked server binary.
