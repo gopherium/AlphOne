@@ -36,6 +36,7 @@ test('paints the canvas from the default WordPress palette, so its lines and gre
 
 	await screen.findByRole('heading', { name: 'Tasks' })
 
+	expect(canvasTokenValue('--wpds-color-background-surface-neutral')).toBe('#fcfcfc')
 	expect(canvasTokenValue('--wpds-color-background-surface-neutral-strong')).toBe('#fff')
 	expect(canvasTokenValue('--wpds-color-stroke-surface-neutral-weak')).toBe('#f0f0f0')
 	expect(canvasTokenValue('--wpds-color-stroke-interactive-neutral-strong')).toBe('#6c6c6c')

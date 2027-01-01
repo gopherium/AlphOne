@@ -17,7 +17,8 @@ import type { User } from '@gopherium/react-auth'
 import { seedSession } from '@gopherium/react-auth/testing'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
-import { act, render } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { onTestFinished, vi } from 'vitest'
 
 import { AppToaster } from '../AppToaster'
@@ -162,6 +163,11 @@ export function renderWithRouterAt(
  */
 export function renderWithWriteTimeoutAt(path: string, writeTimeout: number) {
 	renderAdmin(appAt(path, adminSession).tree, { writeTimeout })
+}
+
+/** Opens the Account menu of the admin bar. */
+export async function openAccountMenu() {
+	await userEvent.click(await screen.findByRole('button', { name: 'Account' }))
 }
 
 /**

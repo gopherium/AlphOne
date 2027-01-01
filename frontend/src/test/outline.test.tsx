@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { HttpResponse, graphql, server } from '@alphone/frontend-sdk/testing'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor } from '@testing-library/react'
 import { beforeAll, beforeEach, expect, test, vi } from 'vitest'
 
 vi.mock('@alphone/frontend-sdk/dataviews', () => ({
@@ -112,31 +112,27 @@ test('every leaf route is covered by the outline invariant', () => {
 })
 
 /**
- * Returns the headings of one level the canvas is showing.
- * @param tag - The tag of the heading level, such as H2.
+ * Returns the first level headings outside the menu, whose sub menus carry a title of their own.
  * @returns The heading texts.
  */
-function canvasHeadings(tag: string): (string | null)[] {
-	return within(screen.getByRole('main'))
-		.queryAllByRole('heading')
-		.filter((heading) => heading.tagName === tag)
+function screenTitles(): (string | null)[] {
+	const menu = screen.getByRole('navigation', { name: 'Admin' })
+	return screen
+		.getAllByRole('heading', { level: 1 })
+		.filter((heading) => !menu.contains(heading))
 		.map((heading) => heading.textContent)
 }
 
 test.each(Object.entries(paths))(
-	'route %s titles its page at the second level, under the sidebar title',
+	'route %s titles its screen once at the first level and names the canvas after it',
 	async (_id, path) => {
 		renderAt(path)
-		await screen.findByRole('main')
-		await waitFor(() => expect(canvasHeadings('H2')).toHaveLength(1))
+		await waitFor(() => expect(screenTitles()).toHaveLength(1))
 		await new Promise((resolve) => setTimeout(resolve, 400))
 
-		expect(canvasHeadings('H2')).toHaveLength(1)
-		expect(canvasHeadings('H1')).toEqual([])
-		const sidebar = screen.getByRole('region', { name: 'Navigation' })
-		const firstLevel = screen.getAllByRole('heading').filter((heading) => heading.tagName === 'H1')
-		expect(firstLevel).toHaveLength(1)
-		expect(sidebar).toContainElement(firstLevel[0])
+		const [screenTitle, ...otherTitles] = screenTitles()
+		expect(otherTitles).toEqual([])
+		expect(screen.getByRole('region', { name: screenTitle as string })).toHaveClass('godmin-layout__canvas')
 		cleanup()
 	},
 )
