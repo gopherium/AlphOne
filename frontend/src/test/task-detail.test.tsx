@@ -406,13 +406,17 @@ test('completes and reopens a task from its detail', async () => {
 })
 
 test('turns Complete off in the menu while the task completes, so a second press sends nothing', async () => {
-	server.use(graphql.mutation('UpdateTask', () => new Promise(() => {})))
+	const updateAnswerGate = gate()
+	server.use(graphql.mutation('UpdateTask', () => updateAnswerGate.held))
 	renderAt(`/tasks/${taskID}`)
 	await pressMoreOption('Complete')
 
-	await userEvent.click(screen.getByRole('button', { name: 'More options' }))
+	await pressMoreOption('Complete')
 
-	expect(await screen.findByRole('menuitem', { name: 'Complete' })).toHaveAttribute('aria-disabled', 'true')
+	expect(screen.getByRole('menuitem', { name: 'Complete' })).toHaveAttribute('aria-disabled', 'true')
+	updateAnswerGate.release()
+	expect(await screen.findByText('Task completed.')).toBeInTheDocument()
+	expect(taskChanges).toHaveLength(1)
 })
 
 test('links a task to the contact it belongs to', async () => {
