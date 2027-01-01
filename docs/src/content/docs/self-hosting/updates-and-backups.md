@@ -332,7 +332,11 @@ newer version migrated. It shows the stored mail but reads no mailbox, and
 `email:connect-microsoft`, `email:disconnect` and `email:status` are gone.
 The connection stays in the database with its encrypted client secret.
 When you update again, AlphOne goes on where it stopped and brings in what
-arrived meanwhile, up to 30 days back.
+arrived meanwhile, up to 30 days back by default. Rolling that migration
+back by hand deletes every connection. Before it, run `email:disconnect`
+with the newer release for each workspace with a connected mailbox,
+because the rollback stops while the database still keeps a failed mail of
+one of them.
 
 If you ever roll a migration back by hand, know that the role each
 account holds is the thing most easily lost. It lives in a `role`

@@ -48,8 +48,6 @@ CREATE INDEX failed_mail_next_attempt_at_idx
     WHERE next_attempt_at IS NOT NULL;
 
 -- +goose Down
-DELETE FROM plugin_email.failed_mail
-    WHERE reason IN ('provider_error', 'not_found', 'interrupted', 'too_slow', 'panic');
 DROP INDEX plugin_email.failed_mail_next_attempt_at_idx;
 ALTER TABLE plugin_email.failed_mail
     DROP COLUMN next_attempt_at,
