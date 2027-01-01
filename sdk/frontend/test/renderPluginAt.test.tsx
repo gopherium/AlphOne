@@ -6,9 +6,9 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { lazy } from 'react'
 import { expect, onTestFinished, test } from 'vitest'
 
-import { MANAGE_USERS, NavigationScreen, useSession } from '../index'
+import { Button, MANAGE_USERS, NavigationScreen, PageScreen, useSession } from '../index'
 import type { FrontendPlugin, MenuItem } from '../index'
-import { HttpResponse, adminSession, http, memberSession, renderPluginAt, server } from '../testing'
+import { HttpResponse, adminSession, getAnnouncement, http, memberSession, renderPluginAt, server } from '../testing'
 
 /** The path the host serves the session at. */
 const SESSION_PATH = '/api/auth/session'
@@ -116,11 +116,11 @@ const loadingSidebarPlugin: FrontendPlugin = {
 }
 
 /**
- * Returns the sidebar the test host draws.
- * @returns The region named Navigation.
+ * Returns the menu the test host draws.
+ * @returns The navigation named Admin.
  */
 function sidebar(): Promise<HTMLElement> {
-	return screen.findByRole('region', { name: 'Navigation' })
+	return screen.findByRole('navigation', { name: 'Admin' })
 }
 
 test('keeps a plugin screen on the canvas while its section sidebar loads', async () => {
@@ -169,15 +169,61 @@ const sectionPlugin: FrontendPlugin = {
 	],
 }
 
-test('draws the plugin rows as a list in the real sidebar, under the host title', async () => {
+test('draws the plugin rows as a list under the name of the host, and the host home on the canvas', async () => {
 	renderPluginAt(sectionPlugin, '/', { session: memberSession })
 
 	expect(await screen.findByText('Test host home')).toBeInTheDocument()
 	const shown = await sidebar()
-	expect(within(shown).getByRole('heading', { level: 1, name: 'Test host' })).toBeInTheDocument()
 	const rows = within(within(shown).getByRole('list')).getAllByRole('listitem')
 	expect(rows.map((row) => row.textContent)).toEqual(['Section'])
+	expect(within(shown).getByText('Test host')).toBeInTheDocument()
 	expect(document.querySelector('.godmin-layout__canvas')).toContainElement(screen.getByText('Test host home'))
+})
+
+/** A plugin with a titled page at /customers and one at /invoices that has an action too. */
+const pagePlugin: FrontendPlugin = {
+	id: 'billing',
+	nav: [{ label: 'Invoices', to: '/invoices' }],
+	routes: (parent) => [
+		createRoute({
+			getParentRoute: () => parent,
+			path: '/customers',
+			component: function CustomersScreen() {
+				return <PageScreen title="Customers">{null}</PageScreen>
+			},
+		}),
+		createRoute({
+			getParentRoute: () => parent,
+			path: '/invoices',
+			component: function InvoicesScreen() {
+				return (
+					<PageScreen title="Invoices" actions={<Button size="compact">Add</Button>}>
+						<p>invoice list</p>
+					</PageScreen>
+				)
+			},
+		}),
+	],
+}
+
+test('draws the title and the actions of a plugin page in the title box of the bar, as the admin does', async () => {
+	renderPluginAt(pagePlugin, '/invoices', { session: memberSession })
+
+	const title = await screen.findByRole('heading', { level: 1, name: 'Invoices' })
+	const titleBox = title.closest('.godmin-bar__box') as HTMLElement
+	expect(titleBox).not.toBeNull()
+	expect(within(titleBox).getByRole('button', { name: 'Add' })).toBeInTheDocument()
+	expect(document.querySelector('.godmin-layout__canvas')).not.toContainElement(title)
+})
+
+test('names the tab and speaks the title of the plugin page a row opens, as the admin does', async () => {
+	renderPluginAt(pagePlugin, '/customers', { session: memberSession })
+	await screen.findByRole('heading', { level: 1, name: 'Customers' })
+
+	fireEvent.click(await within(await sidebar()).findByRole('link', { name: 'Invoices' }))
+
+	await waitFor(() => expect(getAnnouncement('assertive')).toBe('Invoices'))
+	expect(document.title).toBe('Invoices ‹ Test host')
 })
 
 test('shows a plugin row naming a capability to a session holding it', async () => {
