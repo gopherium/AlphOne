@@ -29,7 +29,7 @@ function declarations(selector: string, media?: string): Record<string, string> 
 const oneColumn = '(max-width: 960px)'
 
 /** tablet is the condition of the block from the large breakpoint to the wide one, where the sender cap shrinks. */
-const tablet = '(min-width: 961px) and (max-width: 1279px)'
+const tablet = '(width > 960px) and (max-width: 1279px)'
 
 /**
  * Returns every selector of a sheet's rules, comments and media conditions left out.
@@ -164,7 +164,7 @@ test('keeps the width blocks at the end of the sheet, the one column block last 
 	expect(source('EmailInboxScreen.tsx')).toContain(`const ONE_COLUMN_QUERY = '${oneColumn}'`)
 })
 
-test('caps the sender and its address at 14em from 961px to 1279px, so the subject keeps room for its marks', () => {
+test('caps the sender and its address at 14em past 960px up to 1279px, so the subject keeps room for its marks', () => {
 	expect(declarations('.alphone-plugin-email-inbox__line', tablet)).toEqual({ 'max-inline-size': '14em' })
 	expect(declarations('.alphone-plugin-email-inbox__address', tablet)).toEqual({ 'max-inline-size': '14em' })
 })
