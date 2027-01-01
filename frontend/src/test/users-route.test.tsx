@@ -11,7 +11,7 @@ import { sessionQueryKey } from '@gopherium/react-auth'
 import { startAppLocale } from '../i18n/start'
 import { createAppRouter } from '../router'
 import { gate } from './gate'
-import { buttonClasses, buttonLinkClasses, compactClasses, renderAt, renderWithRouterAt } from './render'
+import { buttonClasses, renderAt, renderWithRouterAt } from './render'
 import { accountOf, barred, colleague, rowOf, serveUsers, signedIn } from './usersScreen'
 import type { account } from './usersScreen'
 
@@ -82,16 +82,16 @@ test('keeps the list toolbar while the accounts arrive', async () => {
 test('serves the users screen at /users', async () => {
 	renderAt('/users')
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'Users' })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'Users' })).toBeInTheDocument()
 	expect((await rowOf('Ada Lovelace')).getByText('ada@example.com')).toBeInTheDocument()
 })
 
 test('follows the page template like every other screen', async () => {
 	renderAt('/users')
 
-	const heading = await screen.findByRole('heading', { level: 2, name: 'Users' })
-	expect(heading.closest('.godmin-page')).not.toBeNull()
-	expect(await screen.findByRole('link', { name: 'Add User' })).toBeInTheDocument()
+	const heading = await screen.findByRole('heading', { level: 1, name: 'Users' })
+	expect(heading.closest('.godmin-bar__box')).not.toBeNull()
+	expect(await screen.findByRole('button', { name: 'Add user' })).toBeInTheDocument()
 })
 
 test('says under the title what the users tab is for', async () => {
@@ -131,27 +131,30 @@ test('keeps the Users tab current while the address holds a search', async () =>
 	expect(tabs.getByRole('link', { name: 'Users' })).toHaveClass('godmin-page-tabs__tab--current')
 })
 
-test('leaves API tokens out of the header, now that it is a tab', async () => {
+test('leaves API tokens out of the title box of the bar, now that it is a tab', async () => {
 	renderAt('/users')
 
-	const header = (await screen.findByRole('heading', { level: 2, name: 'Users' })).closest('header') as HTMLElement
-	await screen.findByRole('link', { name: 'Add User' })
-	expect(within(header).queryByRole('link', { name: 'API tokens' })).not.toBeInTheDocument()
+	const addUserButton = await screen.findByRole('button', { name: 'Add user' })
+	const titleBox = addUserButton.closest('.godmin-bar__box') as HTMLElement
+	expect(within(titleBox).queryByRole('link', { name: 'API tokens' })).not.toBeInTheDocument()
 })
 
-test('draws Add User as a compact button, as a WordPress page header does', async () => {
-	renderAt('/users')
+test('draws Add as a compact outlined button that opens the create page', async () => {
+	const { router } = renderWithRouterAt('/users')
 
-	const addUserLink = await screen.findByRole('link', { name: 'Add User' })
-	expect(addUserLink).toHaveAttribute('href', '/users/new')
-	expect([...addUserLink.classList]).toEqual(buttonLinkClasses('solid', 'compact'))
+	const addUserButton = await screen.findByRole('button', { name: 'Add user' })
+	expect(addUserButton).toHaveTextContent(/^Add$/)
+	expect([...addUserButton.classList]).toEqual(buttonClasses('outline', 'compact', 'neutral'))
+	await userEvent.click(addUserButton)
+
+	await waitFor(() => expect(router.state.location.pathname).toBe('/users/new'))
 })
 
-test('names the list region Users', async () => {
+test('names the list group Users', async () => {
 	renderAt('/users')
 
-	const region = within(await screen.findByRole('region', { name: 'Users' }))
-	expect(region.getByRole('searchbox', { name: 'Search users…' })).toBeInTheDocument()
+	const userListGroup = within(await screen.findByRole('group', { name: 'Users' }))
+	expect(userListGroup.getByRole('searchbox', { name: 'Search users…' })).toBeInTheDocument()
 })
 
 test('lines the list up with the title, out to the canvas edges', async () => {
@@ -161,27 +164,28 @@ test('lines the list up with the title, out to the canvas edges', async () => {
 	expect(search.closest('.godmin-page__list')).not.toBeNull()
 })
 
-test('shows an empty state with a solid add button at its default size when no accounts exist', async () => {
+test('shows an empty state with an outlined add button at its default size when no accounts exist', async () => {
 	holding([])
+	const { router } = renderWithRouterAt('/users')
 
-	renderAt('/users')
+	const heading = await screen.findByRole('heading', { level: 2, name: 'No users yet' })
+	const emptyState = within(heading.closest('.godmin-empty') as HTMLElement)
+	const addUserButton = emptyState.getByRole('button', { name: 'Add user' })
+	expect([...addUserButton.classList]).toEqual(buttonClasses('outline', undefined, 'neutral'))
+	await userEvent.click(addUserButton)
 
-	const heading = await screen.findByRole('heading', { level: 3, name: 'No users yet' })
-	const addUserLink = within(heading.closest('.godmin-empty') as HTMLElement).getByRole('link', { name: 'Add User' })
-	expect(addUserLink).toHaveAttribute('href', '/users/new')
-	expect(addUserLink).toHaveClass(...buttonClasses('solid').slice(-3))
-	expect(addUserLink).not.toHaveClass(...compactClasses())
+	await waitFor(() => expect(router.state.location.pathname).toBe('/users/new'))
 })
 
 test('says no result came back when a search finds no account, and offers no add button', async () => {
 	renderAt('/users?search=nobody')
 
-	const heading = await screen.findByRole('heading', { level: 3, name: 'No results found' })
+	const heading = await screen.findByRole('heading', { level: 2, name: 'No results found' })
 	const emptyState = within(heading.closest('.godmin-empty') as HTMLElement)
 	expect(
 		emptyState.getByText("Try adjusting your search or filters to find what you're looking for."),
 	).toBeInTheDocument()
-	expect(emptyState.queryByRole('link')).not.toBeInTheDocument()
+	expect(emptyState.queryByRole('button')).not.toBeInTheDocument()
 	expect(screen.queryByText('No users yet')).not.toBeInTheDocument()
 })
 
@@ -630,7 +634,7 @@ test('says in a toast that the invitation failed once the reader left the form f
 
 	await submitNewUser()
 	await userEvent.click(await usersBreadcrumb())
-	await screen.findByRole('heading', { level: 2, name: 'Users' })
+	await screen.findByRole('heading', { level: 1, name: 'Users' })
 	inviteAnswerGate.release()
 
 	expect(
