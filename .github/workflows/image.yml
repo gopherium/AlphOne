@@ -7,6 +7,7 @@ on:
       - .github/workflows/image.yml
       - Dockerfile
       - go.mod
+      - go.sum
       - package.json
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
