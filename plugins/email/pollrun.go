@@ -118,10 +118,18 @@ func (f *mailFetcher) poll(ctx context.Context, conn connection) {
 	defer f.afterFunc(budget, func() { cancel(errBudgetSpent) }).Stop()
 	r := &pollRun{
 		mailFetcher: f, conn: conn, deadline: f.now().Add(budget),
-		windowStart: conn.readAt.Add(-f.cfg.times.syncWindow),
+		windowStart: conn.windowStart(f.cfg.times.syncWindow),
 		logger:      f.ingester.logger.With("workspace", conn.tenantID, "mailbox", conn.mailboxID),
 	}
 	r.finish(ctx, r.read(ctx))
+}
+
+// windowStart returns the time syncWindow before the claim, or before the connect until the first import is done.
+func (c connection) windowStart(syncWindow time.Duration) time.Time {
+	if c.lastPolledAt.IsZero() {
+		return c.backfillBefore.Add(-syncWindow)
+	}
+	return c.readAt.Add(-syncWindow)
 }
 
 // hasTime reports whether the run has the time for one more whole download.

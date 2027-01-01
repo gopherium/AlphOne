@@ -51,11 +51,6 @@ func TestARunStoresTheMailOfKnownContactsAndDownloadsNoOther(t *testing.T) {
 	if want := []string{"", "the sent mail"}; !slices.Equal(pt.provider.listCursors, want) {
 		t.Errorf("the run listed at %q, want %q", pt.provider.listCursors, want)
 	}
-	for _, since := range pt.provider.listStarts {
-		if want := conn.readAt.Add(-defaultSyncWindow); !since.Equal(want) {
-			t.Errorf("the run listed the mail since %v, want %v", since, want)
-		}
-	}
 	storedConn := storedConnection(t, pt.pool, sdk.DefaultTenantID)
 	if storedConn.syncCursor != "the next round" || !storedConn.lastPolledAt.Equal(conn.readAt) ||
 		storedConn.lastError != "" || storedConn.leaseToken != uuid.Nil {
@@ -159,6 +154,36 @@ func TestARunPassesOverMailOlderThanTheWindowOnEveryRound(t *testing.T) {
 	pt.wantFetched("order-1", "order-4")
 	if mails := pt.mails(); mails != 2 {
 		t.Errorf("the workspace holds %d mails, want the 2 of the window", mails)
+	}
+}
+
+func TestARunCountsTheWindowFromTheConnectUntilTheFirstImportIsDone(t *testing.T) {
+	t.Parallel()
+
+	pt := newPollTest(t)
+	connectedAt := pt.connectedAt.Add(-48 * time.Hour)
+	setColumns(t, pt.pool, sdk.DefaultTenantID, "backfill_before = $2", connectedAt)
+	windowStart := connectedAt.Add(-defaultSyncWindow)
+	timeInWindow := windowStart.Add(time.Hour)
+	pt.setPageBefore("the second page", "", pt.order(1, receivedAt(timeInWindow)),
+		pt.order(2, receivedAt(windowStart.Add(-time.Hour))))
+	pt.setLastPage("the second page", pt.order(3, receivedAt(timeInWindow)))
+	pt.setLastPage("the next round", pt.order(4, receivedAt(timeInWindow)), pt.order(5))
+	pt.provider.beforeList = func(cursor string) error {
+		if cursor == "the second page" && len(pt.provider.listCursors) == 2 {
+			return provider.ErrUnavailable
+		}
+		return nil
+	}
+
+	pt.poll()
+	pt.poll()
+	conn := pt.poll()
+
+	pt.wantFetched("order-1", "order-3", "order-5")
+	want := []time.Time{windowStart, windowStart, windowStart, conn.lastPolledAt.Add(-defaultSyncWindow)}
+	if !slices.EqualFunc(pt.provider.listStarts, want, time.Time.Equal) {
+		t.Errorf("the runs listed the mail since %v, want %v", pt.provider.listStarts, want)
 	}
 }
 
