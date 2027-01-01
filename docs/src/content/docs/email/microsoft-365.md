@@ -111,7 +111,11 @@ by hand.
 ## 3. Register an app at Microsoft
 
 Microsoft lets a program in only when it knows it. An app registration is
-that entry. It is a name and a few ids, and you install nothing.
+that entry. It is a name and a few ids, and you install nothing. Each
+mailbox you connect needs an app of its own, so register one more app for
+a second mailbox. Give that one a name of its own, such as
+`AlphOne mail reader 2`, and use that name wherever this guide says
+`AlphOne mail reader`.
 
 1. Open [entra.microsoft.com](https://entra.microsoft.com) and sign in as
    the administrator. Microsoft Entra is where Microsoft 365 keeps its
@@ -202,14 +206,16 @@ PowerShell can ask before each of the two, and it can ask to install NuGet
 and to trust the place the commands come from. Type `Y` and press Enter
 each time.
 
-Put your own values into this block, then paste it. It is the only block
-of this step you change:
+Put your own values into this block, then paste it and press Enter. It is
+the only block of this step you change, and its line `$Scope` stays as it
+is:
 
 ```powershell
 $Admin = "admin@example.com"
 $Mailbox = "info@example.com"
 $OtherMailbox = "maria@example.com"
 $ClientId = "66666666-7777-4888-9999-000000000000"
+$Scope = "AlphOne " + $ClientId.Substring(0, 8)
 $ObjectId = "99999999-aaaa-4bbb-8ccc-dddddddddddd"
 ```
 
@@ -217,6 +223,9 @@ $ObjectId = "99999999-aaaa-4bbb-8ccc-dddddddddddd"
 - `$Mailbox` is the shared mailbox AlphOne reads.
 - `$OtherMailbox` is any mailbox of your organization the app must **not**
   read, such as your own. You use it for a check at the end.
+- `$Scope` is the name of the list of mailboxes the app may read. You make
+  that list below. The name holds the start of the Application (client)
+  ID, so each app gets a list of its own.
 
 PowerShell answers nothing to it. Now sign in:
 
@@ -277,24 +286,27 @@ New-ServicePrincipal -AppId $ClientId -ObjectId $ObjectId -DisplayName "AlphOne 
 ```
 
 ```powershell
-New-ManagementScope -Name "AlphOne mailbox" -RecipientRestrictionFilter "Alias -eq '$Alias'"
+New-ManagementScope -Name $Scope -RecipientRestrictionFilter "Alias -eq '$Alias'"
 ```
 
 ```powershell
-New-ManagementRoleAssignment -App $ObjectId -Role "Application Mail.Read" -CustomResourceScope "AlphOne mailbox"
+New-ManagementRoleAssignment -App $ObjectId -Role "Application Mail.Read" -CustomResourceScope $Scope
 ```
 
-Each one answers with a small table. When the first one answers with red
-text, compare `$ClientId` and `$ObjectId` with your note. The Object ID is
-the one from **Enterprise apps**.
+Each one answers with a small table. When one answers with red text, stop
+there and do not run the next one. When it is the first one, compare
+`$ClientId` and `$ObjectId` with your note. The Object ID is the one from
+**Enterprise apps**. Correct the block with your values, paste it again,
+then run the command again.
 
-:::note[When the third command is rejected]
-Exchange can answer
+:::note[When the second or the third command is rejected]
+In the first hours after `Enable-OrganizationCustomization`, Exchange can
+still ask you to run that command first. It can also answer
 `You must be assigned a delegating role assignment to the management role`
-although your account has every role it needs. This happens in the first
-hours after `Enable-OrganizationCustomization`. Wait some hours, open a
-new PowerShell window, paste the block with your values, sign in, and run
-the third command again. Do not run the first two again.
+although your account has every role it needs. Wait some hours, open a new
+PowerShell window, paste the block with your values, sign in, and run the
+block under [Find the mailbox](#find-the-mailbox). Then go on with the
+command that was rejected. Do not run the ones before it again.
 :::
 
 ### Check the right
@@ -314,7 +326,7 @@ Each one answers with a table such as this one:
 ```text
 RoleName              GrantedPermissions AllowedResourceScope ScopeType            InScope
 --------              ------------------ -------------------- ---------            -------
-Application Mail.Read Mail.Read          AlphOne mailbox      CustomRecipientScope True
+Application Mail.Read Mail.Read          AlphOne 66666666     CustomRecipientScope True
 ```
 
 `InScope` must say `True` for your mailbox and `False` for the other one.
@@ -353,7 +365,8 @@ AlphOne tries again by itself until it gets in.
 ## 6. Connect the mailbox
 
 Go back to the terminal on the server. Put your own values into this
-block, then paste it. It is the only block of this step you change:
+block, then paste it and press Enter. It is the only block of this step
+you change:
 
 ```sh
 cd /srv/alphone
@@ -660,13 +673,14 @@ When the same mailbox only got a new address, connect again as in
 [step 6](#6-connect-the-mailbox) with the new address in `MAILBOX`. When
 mail still comes in at the old address, put that one into `ALIASES`.
 
-For another mailbox, let the app read it first. Open PowerShell and sign
-in as in [step 5](#open-exchange-online), with the new address in
-`$Mailbox`. Run the block under [Find the mailbox](#find-the-mailbox),
-then point the scope to the mailbox it shows:
+For another mailbox, let the app read it first. Open PowerShell, paste the
+block with your values from [step 5](#open-exchange-online) with the new
+address in `$Mailbox`, and sign in. Run the block under
+[Find the mailbox](#find-the-mailbox), then point the scope to the mailbox
+it shows:
 
 ```powershell
-Set-ManagementScope -Identity "AlphOne mailbox" -RecipientRestrictionFilter "Alias -eq '$Alias'"
+Set-ManagementScope -Identity $Scope -RecipientRestrictionFilter "Alias -eq '$Alias'"
 ```
 
 Repeat [Check the right](#check-the-right) and
@@ -700,9 +714,10 @@ When you do not want to connect again, also delete the app. In
 then **App registrations**, then the app, and press **Delete** on its
 **Overview** page. Its right on the mailbox and its client secrets go with
 it. The scope stays in Exchange and gives nobody a right. To remove it too,
-sign in as in [step 5](#open-exchange-online) and run this. It asks
-first, so type `Y`:
+paste the block with your values and sign in as in
+[step 5](#open-exchange-online), then run this. It asks first, so type
+`Y`:
 
 ```powershell
-Remove-ManagementScope -Identity "AlphOne mailbox"
+Remove-ManagementScope -Identity $Scope
 ```
