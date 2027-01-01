@@ -165,14 +165,14 @@ importers:
         specifier: workspace:*
         version: link:../plugins/whatsapp/frontend
       '@gopherium/godmin':
-        specifier: 0.36.0
-        version: 0.36.0(52dc1ecf56c5b708d0f3c8b16a4971da)
+        specifier: 0.37.0
+        version: 0.37.0(2582c408e454a3e9439d0187f497e349)
       '@gopherium/gottext':
         specifier: 0.8.2
         version: 0.8.2(@wordpress/i18n@7.4.1)(gettext-extractor@4.0.6)(react@19.3.1)
       '@gopherium/react-auth':
-        specifier: 0.23.0
-        version: 0.23.0(e9fc16dfbb062a5192dd963c9a2d5128)
+        specifier: 0.24.0
+        version: 0.24.0(c9054f9ba020a45659b6b65d930384fc)
       '@tanstack/react-query':
         specifier: ^5.108.11
         version: 5.108.11(@types/react@19.3.4)(react@19.3.1)
@@ -434,14 +434,14 @@ importers:
   sdk/frontend:
     dependencies:
       '@gopherium/godmin':
-        specifier: 0.36.0
-        version: 0.36.0(52dc1ecf56c5b708d0f3c8b16a4971da)
+        specifier: 0.37.0
+        version: 0.37.0(2582c408e454a3e9439d0187f497e349)
       '@gopherium/gottext':
         specifier: 0.8.2
         version: 0.8.2(@wordpress/i18n@7.4.1)(gettext-extractor@4.0.6)(react@19.3.1)
       '@gopherium/react-auth':
-        specifier: 0.23.0
-        version: 0.23.0(e9fc16dfbb062a5192dd963c9a2d5128)
+        specifier: 0.24.0
+        version: 0.24.0(c9054f9ba020a45659b6b65d930384fc)
       '@tanstack/react-query':
         specifier: ^5.108.11
         version: 5.108.11(@types/react@19.3.4)(react@19.3.1)
@@ -493,6 +493,9 @@ importers:
       react:
         specifier: ^19.2.8
         version: 19.3.1
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.3.1(react@19.3.1)
       urql:
         specifier: 5.0.5
         version: 5.0.5(@urql/core@6.0.3(graphql@17.1.0))(react@19.3.1)
@@ -1130,8 +1133,8 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
-  '@gopherium/godmin@0.36.0':
-    resolution: {integrity: sha512-P0egzhaOGnJcHgmLBnCZ3RkJ5v4848qWg2PT3RLrvPOcvq6LvyNyPxOWDFEck/h/5BMNGnj0DmD1QkZpGAb+kw==}
+  '@gopherium/godmin@0.37.0':
+    resolution: {integrity: sha512-GMDSirMu273WFgu8jZvpZxUt7YM31DEZrdNidJcKcyhRCOQL/AtMNm+JiVKBC3ijyNmPtxN1nRXG66RVb/5Anw==}
     peerDependencies:
       '@tanstack/react-router': ^1.170.44
       '@testing-library/react': ^16.3.2
@@ -1148,6 +1151,7 @@ packages:
       '@wordpress/ui': '>=0.29.1 <0.30.0'
       moment: '>=2.31.0 <3.0.0'
       react: ^19.2.8
+      react-dom: ^19.2.8
       stylelint: ^16 || ^17 || ^18
       vitest: ^4.1.10 || ^5.0.0
     peerDependenciesMeta:
@@ -1181,10 +1185,10 @@ packages:
       react:
         optional: true
 
-  '@gopherium/react-auth@0.23.0':
-    resolution: {integrity: sha512-T3hyUnhF/+X16PpsHD/UhaTGOUqq2gq9BeyHQy9Nax8MWvwUEhGCOXOh+97F+vrMJ1Eqsz9b9VgKFmNGWMRHEQ==}
+  '@gopherium/react-auth@0.24.0':
+    resolution: {integrity: sha512-DNjLZBeUZ7IBuWWEd6MJs/7VhLxNUzY6REOnzmkg4wAl9JrS7HNtqzhaBKzFDHaxGPurhgDLaKNU2x/QIHuhqw==}
     peerDependencies:
-      '@gopherium/godmin': '>=0.36.0 <0.37.0'
+      '@gopherium/godmin': '>=0.37.0 <0.38.0'
       '@gopherium/gottext': '>=0.8.0 <0.9.0'
       '@tanstack/react-query': ^5.101.2
       '@testing-library/jest-dom': ^6.9.1 || ^7.0.0 || ^8.0.0
@@ -5841,7 +5845,7 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@gopherium/godmin@0.36.0(52dc1ecf56c5b708d0f3c8b16a4971da)':
+  '@gopherium/godmin@0.37.0(2582c408e454a3e9439d0187f497e349)':
     dependencies:
       '@wordpress/a11y': 5.4.1
       '@wordpress/compose': 9.4.1(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -5852,6 +5856,7 @@ snapshots:
       '@wordpress/theme': 5.2.1(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@wordpress/ui': 0.29.1(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
     optionalDependencies:
       '@tanstack/react-router': 1.171.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@testing-library/react': 16.3.3(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -5870,7 +5875,7 @@ snapshots:
       gettext-extractor: 4.0.6
       react: 19.3.1
 
-  '@gopherium/react-auth@0.23.0(e9fc16dfbb062a5192dd963c9a2d5128)':
+  '@gopherium/react-auth@0.24.0(c9054f9ba020a45659b6b65d930384fc)':
     dependencies:
       '@tanstack/react-query': 5.108.11(@types/react@19.3.4)(react@19.3.1)
       '@wordpress/i18n': 7.4.1
@@ -5878,7 +5883,7 @@ snapshots:
       zod: 4.6.7
       zxcvbn: 4.4.1
     optionalDependencies:
-      '@gopherium/godmin': 0.36.0(52dc1ecf56c5b708d0f3c8b16a4971da)
+      '@gopherium/godmin': 0.37.0(2582c408e454a3e9439d0187f497e349)
       '@gopherium/gottext': 0.8.2(@wordpress/i18n@7.4.1)(gettext-extractor@4.0.6)(react@19.3.1)
       '@testing-library/jest-dom': 8.0.0(@testing-library/dom@10.4.1)(vitest@5.1.2)
       '@testing-library/react': 16.3.3(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
