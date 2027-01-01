@@ -11,13 +11,18 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gopherium/alphone/plugins/email/provider"
 )
 
-// changesLimit is the most mails Microsoft promises in one round of the changes of a folder since a date.
-const changesLimit = 5000
+const (
+	// MaxPageSize is the most mails Microsoft answers on one page.
+	MaxPageSize = 1000
+	// changesLimit is the most mails Microsoft promises in one round of the changes of a folder since a date.
+	changesLimit = 5000
+)
 
 // folderOps are what a read of each folder is for, in the text of its errors.
 var folderOps = map[string]string{inbox: "read the inbox", sentItems: "read the sent mail"}
@@ -177,14 +182,14 @@ func (m *Mailbox) cursorAfter(currentCursor cursor, page listing, since time.Tim
 	case m.client.leavesGraph(link):
 		return cursor{}, false, fmt.Errorf("microsoft: %s: %w", op, provider.ErrUnexpectedLink)
 	case currentCursor.ListLink != "":
-		nextCursor.ListLink = m.nextListLink(folder, page, since)
+		nextCursor.ListLink = m.nextListLink(currentCursor, page, since)
 	case link == "":
 		return cursor{}, false, fmt.Errorf("microsoft: %s: %w", op, errInvalidPage)
 	default:
 		nextCursor.Links[folder] = link
 		nextCursor.EntryCount += len(page.Entries)
 		if page.NextLink == "" && nextCursor.EntryCount >= changesLimit {
-			nextCursor.ListLink = m.listLink(folder, receivedSinceFilter(since))
+			nextCursor.ListLink = m.listLink(folder, receivedSinceFilter(since), m.client.cfg.PageSize)
 		}
 	}
 	if cmp.Or(page.NextLink, nextCursor.ListLink) != "" {
@@ -194,20 +199,40 @@ func (m *Mailbox) cursorAfter(currentCursor cursor, page listing, since time.Tim
 	return nextCursor, hasMore, nil
 }
 
-// listLink returns the link to the first page of the list of the mail in folder that filter takes, newest first.
-func (m *Mailbox) listLink(folder, filter string) string {
-	query := listingQuery(filter) + "&$top=" + strconv.Itoa(m.client.cfg.PageSize)
-	return m.folderURL(folder, "", query).String()
+// listLink returns the link to the newest mails in folder that filter takes, at most pageSize of them.
+func (m *Mailbox) listLink(folder, filter string, pageSize int) string {
+	return m.folderURL(folder, "", listingQuery(filter)+"&$top="+strconv.Itoa(pageSize)).String()
 }
 
-// nextListLink returns the link to the page that follows page in the list of folder, empty after the last one.
-func (m *Mailbox) nextListLink(folder string, page listing, since time.Time) string {
-	if page.NextLink == "" || page.isWithinOneSecond() {
+// nextListLink returns the link to the page of a list after the one read at currentCursor, empty after the last one.
+func (m *Mailbox) nextListLink(currentCursor cursor, page listing, since time.Time) string {
+	pageSize := m.nextPageSize(currentCursor.ListLink, page)
+	if page.NextLink == "" || pageSize == 0 {
 		return page.NextLink
 	}
 	oldestAt := page.Entries[len(page.Entries)-1].ReceivedAt
 	before := oldestAt.Add(time.Second).UTC().Format(time.RFC3339)
-	return m.listLink(folder, receivedSinceFilter(since)+" and receivedDateTime lt "+before)
+	return m.listLink(currentCursor.Folder, receivedSinceFilter(since)+" and receivedDateTime lt "+before, pageSize)
+}
+
+// nextPageSize returns how many mails to ask for after page, read at link, 0 when only Microsoft's own link leads on.
+func (m *Mailbox) nextPageSize(link string, page listing) int {
+	if !page.isWithinOneSecond() {
+		return m.client.cfg.PageSize
+	}
+	pageSize := pageSizeOf(link)
+	if len(page.Entries) == 0 || pageSize >= MaxPageSize {
+		return 0
+	}
+	return min(2*pageSize, MaxPageSize)
+}
+
+// pageSizeOf returns how many mails link asks for, 0 when it names no number.
+func pageSizeOf(link string) int {
+	_, query, _ := strings.Cut(link, "?")
+	values, _ := url.ParseQuery(query)
+	pageSize, _ := strconv.Atoi(values.Get("$top"))
+	return pageSize
 }
 
 // listingFault returns the provider error an answer to the first page of a folder stands for.

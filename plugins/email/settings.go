@@ -74,8 +74,6 @@ const (
 	defaultPollWorkers = 2
 	// defaultPollBatch is the most mails on one page of a listing when ALPHONE_EMAIL_POLL_BATCH is unset.
 	defaultPollBatch = 100
-	// maxPollBatch is the most mails on one page ALPHONE_EMAIL_POLL_BATCH takes, the largest page Microsoft answers.
-	maxPollBatch = 1000
 	// defaultPollBudget is how long one read of a mailbox may run when ALPHONE_EMAIL_POLL_BUDGET is unset.
 	defaultPollBudget = 5 * time.Minute
 	// defaultPollLease is how long a mailbox stays with its worker when ALPHONE_EMAIL_POLL_LEASE is unset.
@@ -394,7 +392,7 @@ func readPollSettings(deps sdk.Deps) (pollSettings, error) {
 	interval, intervalErr := env.Duration("POLL_INTERVAL", defaultPollInterval)
 	claimInterval, claimIntervalErr := env.Duration("POLL_CLAIM_INTERVAL", defaultPollClaimInterval)
 	workers, workersErr := env.Count("POLL_WORKERS", defaultPollWorkers)
-	batch, batchErr := env.Count("POLL_BATCH", defaultPollBatch, sdk.AtMost(maxPollBatch))
+	batch, batchErr := env.Count("POLL_BATCH", defaultPollBatch, sdk.AtMost(microsoft.MaxPageSize))
 	budget, budgetErr := env.Duration("POLL_BUDGET", defaultPollBudget)
 	lease, leaseErr := env.Duration("POLL_LEASE", defaultPollLease)
 	if err := cmp.Or(intervalErr, claimIntervalErr, workersErr, batchErr, budgetErr, leaseErr); err != nil {

@@ -31,7 +31,7 @@ type Config struct {
 	RequestTimeout time.Duration
 	// DownloadTimeout bounds one whole download.
 	DownloadTimeout time.Duration
-	// PageSize is the most mails one page of a list holds.
+	// PageSize is the most mails to ask for on one page, unless one second brought more.
 	PageSize int
 	// TokenCacheSize is the most tokens in memory, one for each organisation, app and secret.
 	TokenCacheSize int

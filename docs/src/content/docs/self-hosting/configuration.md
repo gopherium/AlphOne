@@ -437,7 +437,7 @@ much mail takes longer.
 | `ALPHONE_EMAIL_POLL_INTERVAL` | How often AlphOne reads a connected mailbox. Defaults to `60s`. |
 | `ALPHONE_EMAIL_POLL_CLAIM_INTERVAL` | How often a free worker looks for a mailbox whose time has come. Defaults to `5s`. |
 | `ALPHONE_EMAIL_POLL_WORKERS` | How many mailboxes one AlphOne process reads at once. Defaults to 2. With two or more, one of them takes no first import, so a large import does not hold up the other mailboxes. |
-| `ALPHONE_EMAIL_POLL_BATCH` | The most mails AlphOne asks for in one page of a mailbox, and the most failed mails one read tries again. Defaults to 100, and takes at most 1000. |
+| `ALPHONE_EMAIL_POLL_BATCH` | The most mails AlphOne asks for in one page of a mailbox, and the most failed mails one read tries again. Defaults to 100, and takes at most 1000. When more mails than that arrived in one second, AlphOne can ask for a larger page, up to 1000. |
 | `ALPHONE_EMAIL_POLL_BUDGET` | How long one read of a mailbox may run before the next mailbox gets its turn. Defaults to `5m`. A read that runs out of time goes on at its next turn. It must be at least twice `ALPHONE_EMAIL_DOWNLOAD_TIMEOUT` and `ALPHONE_EMAIL_PROVIDER_TIMEOUT` together. |
 | `ALPHONE_EMAIL_POLL_LEASE` | How long a mailbox stays with a server that died before another one reads it. Defaults to `6m`. It must be longer than `ALPHONE_EMAIL_POLL_BUDGET` and `ALPHONE_EMAIL_CLEANUP_TIMEOUT` together. |
 | `ALPHONE_EMAIL_POLL_BACKOFF_MAX` | The longest wait after reads that fail in a row. Defaults to `30m`. The wait starts near `ALPHONE_EMAIL_POLL_INTERVAL` and about doubles with each failure. A mail that fails waits the same way. It must be at least `ALPHONE_EMAIL_POLL_INTERVAL`. |

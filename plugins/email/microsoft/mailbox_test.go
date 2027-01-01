@@ -246,17 +246,22 @@ func TestListFollowsALinkAsItCame(t *testing.T) {
 	}
 }
 
+// fiveThousandChanges is the answer to a round of changes at Microsoft's limit, GRAPH in place of the server.
+var fiveThousandChanges = `{"value":[` + strings.Repeat(`{"id":"one"},`, 4999) + `{"id":"one"}],` +
+	`"@odata.deltaLink":"GRAPH/changes"}`
+
 func TestListPagesTheListAfterFiveThousandChangesByTime(t *testing.T) {
 	t.Parallel()
 
-	fiveThousandChanges := `{"value":[` + strings.Repeat(`{"id":"one"},`, 4999) + `{"id":"one"}],` +
-		`"@odata.deltaLink":"GRAPH/changes"}`
 	answers := []string{
 		fiveThousandChanges,
 		`{"value":[{"receivedDateTime":"2026-12-30T09:00:05Z"},{"receivedDateTime":"2026-12-30T09:00:03Z"}],` +
 			`"@odata.nextLink":"GRAPH/after-two-seconds"}`,
 		`{"value":[{"receivedDateTime":"2026-12-30T09:00:03.7Z"},{"receivedDateTime":"2026-12-30T09:00:03.2Z"}],` +
 			`"@odata.nextLink":"GRAPH/after-one-second"}`,
+		`{"value":[{"receivedDateTime":"2026-12-30T09:00:03.7Z"},{"receivedDateTime":"2026-12-30T09:00:03.2Z"},` +
+			`{"receivedDateTime":"2026-12-30T09:00:03.1Z"},{"receivedDateTime":"2026-12-30T09:00:02Z"}],` +
+			`"@odata.nextLink":"GRAPH/after-four-mails"}`,
 		`{"value":[],"@odata.nextLink":"GRAPH/after-no-mail"}`,
 		`{"value":[{"receivedDateTime":"2026-12-30T09:00:02Z"},{"receivedDateTime":"2026-12-30T09:00:01Z"}]}`,
 		fiveThousandChanges,
@@ -283,8 +288,8 @@ func TestListPagesTheListAfterFiveThousandChangesByTime(t *testing.T) {
 	}
 	close(requestURIs)
 
-	if mailCount != 10009 {
-		t.Errorf("mails listed = %d, want the 5,000 changes of each folder and the 9 of both lists", mailCount)
+	if mailCount != 10013 {
+		t.Errorf("mails listed = %d, want the 5,000 changes of each folder and the 13 of both lists", mailCount)
 	}
 	const inboxURI, sentMailURI = "/v1.0/users/info@example.com/mailFolders/inbox/messages",
 		"/v1.0/users/info@example.com/mailFolders/sentitems/messages"
@@ -295,7 +300,8 @@ func TestListPagesTheListAfterFiveThousandChangesByTime(t *testing.T) {
 		inboxURI + "/delta" + query + orderBy,
 		inboxURI + query + orderBy + "&$top=2",
 		inboxURI + query + "+and+receivedDateTime+lt+2026-12-30T09%3A00%3A04Z" + orderBy + "&$top=2",
-		"/v1.0/after-one-second",
+		inboxURI + query + "+and+receivedDateTime+lt+2026-12-30T09%3A00%3A04Z" + orderBy + "&$top=4",
+		inboxURI + query + "+and+receivedDateTime+lt+2026-12-30T09%3A00%3A03Z" + orderBy + "&$top=2",
 		"/v1.0/after-no-mail",
 		sentMailURI + "/delta" + query + orderBy,
 		sentMailURI + query + orderBy + "&$top=2",
@@ -307,42 +313,79 @@ func TestListPagesTheListAfterFiveThousandChangesByTime(t *testing.T) {
 	}
 }
 
+func TestListAsksForALargerPageOfASecondThatFillsOneUpToTheLargest(t *testing.T) {
+	t.Parallel()
+
+	wantSizes := []string{"", "2", "4", "8", "16", "32", "64", "128", "256", "512", "1000", "", ""}
+	pageSizes := make(chan string, len(wantSizes))
+	mailbox := stubMailbox(t, func(w http.ResponseWriter, r *http.Request) {
+		answer := `{"value":[{"receivedDateTime":"2026-12-30T09:00:03.7Z"},{"receivedDateTime":"2026-12-30T09:00:03.2Z"}],` +
+			`"@odata.nextLink":"GRAPH/next"}`
+		if len(pageSizes) == 0 {
+			answer = fiveThousandChanges
+		}
+		pageSizes <- r.URL.Query().Get("$top")
+		_, _ = io.WriteString(w, strings.ReplaceAll(answer, "GRAPH", "http://"+r.Host+"/v1.0"))
+	})
+
+	cursor := ""
+	for range wantSizes {
+		cursor = listPage(t, mailbox, cursor).Cursor
+	}
+
+	for i, want := range wantSizes {
+		if got := <-pageSizes; got != want {
+			t.Errorf("page %d asks for %q mails, want %q", i+1, got, want)
+		}
+	}
+}
+
 func TestListReadsEveryMailOfALargeFolderThatMailLeavesMeanwhile(t *testing.T) {
 	t.Parallel()
 
-	const mailCount = 5020
-	server, _ := newServer(t)
-	for i := range mailCount {
-		server.Deliver(mailboxAddress, microsofttest.Mail{
-			ReceivedAt: time.Now().Add(-time.Duration(i/3) * time.Second),
+	for name, test := range map[string]struct{ mailsPerSecond, pageSize int }{
+		"seconds that fit on one page":     {3, 1000},
+		"seconds with more than one page":  {600, 500},
+		"seconds of just one page of mail": {500, 500},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			const mailCount = 6200
+			server, _ := newServer(t)
+			newestAt := time.Now().Truncate(time.Second)
+			for i := range mailCount {
+				server.Deliver(mailboxAddress, microsofttest.Mail{
+					ReceivedAt: newestAt.Add(-time.Duration(i/test.mailsPerSecond) * time.Second),
+				})
+			}
+			cfg := testConfig(t, server.GraphURL, server.LoginURL)
+			cfg.PageSize = test.pageSize
+			mailboxes := []*microsoft.Mailbox{
+				newClient(t, cfg).Mailbox(mailboxAddress, credentialsOf(server)),
+				newClient(t, cfg).Mailbox(mailboxAddress, credentialsOf(server)),
+			}
+
+			ids, cursor, hasMore := map[string]bool{}, "", true
+			for pages := 0; hasMore; pages++ {
+				page := listPage(t, mailboxes[pages%2], cursor)
+				for _, message := range page.Messages {
+					ids[message.ID] = true
+				}
+				if len(page.Messages) > 0 {
+					server.Delete(page.Messages[0].ID)
+				}
+				cursor, hasMore = page.Cursor, page.HasMore
+			}
+			if len(ids) != mailCount {
+				t.Errorf("mails listed = %d, want all %d", len(ids), mailCount)
+			}
+
+			calls := server.Calls()
+			listRound(t, mailboxes[0], cursor)
+			if got := server.Calls() - calls; got != 2 {
+				t.Errorf("calls of the round after it = %d, want one for each folder and no list", got)
+			}
 		})
-	}
-	cfg := testConfig(t, server.GraphURL, server.LoginURL)
-	cfg.PageSize = 1000
-	mailboxes := []*microsoft.Mailbox{
-		newClient(t, cfg).Mailbox(mailboxAddress, credentialsOf(server)),
-		newClient(t, cfg).Mailbox(mailboxAddress, credentialsOf(server)),
-	}
-
-	ids, cursor, hasMore := map[string]bool{}, "", true
-	for pages := 0; hasMore; pages++ {
-		page := listPage(t, mailboxes[pages%2], cursor)
-		for _, message := range page.Messages {
-			ids[message.ID] = true
-		}
-		if len(page.Messages) > 0 {
-			server.Delete(page.Messages[0].ID)
-		}
-		cursor, hasMore = page.Cursor, page.HasMore
-	}
-	if len(ids) != mailCount {
-		t.Errorf("mails listed = %d, want all %d", len(ids), mailCount)
-	}
-
-	calls := server.Calls()
-	listRound(t, mailboxes[0], cursor)
-	if got := server.Calls() - calls; got != 2 {
-		t.Errorf("calls of the round after it = %d, want one for each folder and no list", got)
 	}
 }
 
