@@ -468,7 +468,7 @@ export function Thread({ conversationId }: { conversationId: string }) {
 	return (
 		<div className="alphone-thread">
 			<header className="alphone-thread__header">
-				<PageTitle variant="heading-md" level={2}>
+				<PageTitle variant="heading-md" isRecordLoading={thread.isPending}>
 					{conversation?.contact.name ?? __('Conversation', 'alphone-whatsapp')}
 				</PageTitle>
 				{manyNumbers && conversation?.number ? (

@@ -46,6 +46,7 @@ test("a long chat opens on its newest message and reaches its oldest, keeping th
 	await page.getByText(contactName).click()
 	const log = page.getByRole('log', { name: 'Messages' })
 	await expect(log.getByText(`Message ${chatLength}`, { exact: true })).toBeInViewport()
+	await page.waitForFunction(() => !document.documentElement.matches(':active-view-transition'))
 	await expect(log.getByText('Message 1', { exact: true })).toHaveCount(0)
 
 	const older = page.getByRole('button', { name: 'Show older messages' })

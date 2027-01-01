@@ -1,11 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { HttpResponse, adminSession, graphql, renderPluginAt, server } from '@alphone/frontend-sdk/testing'
+import {
+	HttpResponse,
+	adminSession,
+	delay,
+	getAnnouncement,
+	graphql,
+	renderPluginAt,
+	server,
+} from '@alphone/frontend-sdk/testing'
 import { createRootRoute, createRouter } from '@tanstack/react-router'
 import type { AnyRouter } from '@tanstack/react-router'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 
 import { handlers } from '../handlers'
 import { plugin } from '../index'
@@ -24,11 +32,11 @@ const nextConversation = '019f4a00-0000-7000-8000-000000000002'
 const TOAST = { selector: '.godmin-toast' }
 
 /**
- * Returns the sidebar the host draws.
- * @returns The region named Navigation.
+ * Returns the menu the host draws.
+ * @returns The navigation named Admin.
  */
 function sidebar(): Promise<HTMLElement> {
-	return screen.findByRole('region', { name: 'Navigation' })
+	return screen.findByRole('navigation', { name: 'Admin' })
 }
 
 test.each(['/whatsapp/', '/whatsapp/conversations/$conversationId'])(
@@ -73,7 +81,8 @@ test('drills the host sidebar into the WhatsApp sub menu, under its title and Ba
 	expect(await within(shown).findByRole('heading', { level: 1, name: 'WhatsApp' })).toBeInTheDocument()
 	expect(within(shown).getByRole('link', { name: 'Back' })).toBeInTheDocument()
 	expect(await within(shown).findByText('John Doe')).toBeInTheDocument()
-	expect(within(screen.getByRole('main')).getByText('No conversation selected')).toBeInTheDocument()
+	const canvas = screen.getByRole('region', { name: 'Conversations' })
+	expect(within(canvas).getByText('No conversation selected')).toBeInTheDocument()
 })
 
 test('takes Back on the WhatsApp sub menu home, the focus on the WhatsApp row', async () => {
@@ -95,7 +104,28 @@ test('offers a titled empty state until a conversation is chosen', async () => {
 	expect(
 		screen.getByText('Pick one from the list to read its messages.'),
 	).toBeInTheDocument()
-	expect(screen.getByRole('heading', { level: 3, name: 'No conversation selected' })).toBeInTheDocument()
+	expect(screen.getByRole('heading', { level: 2, name: 'No conversation selected' })).toBeInTheDocument()
+})
+
+test('speaks the name of the contact once the thread a row opens arrives, never the word Conversation', async () => {
+	const user = userEvent.setup()
+	const announcements: string[] = []
+	const observer = new MutationObserver(() => announcements.push(getAnnouncement('assertive')))
+	observer.observe(document.body, { childList: true, characterData: true, subtree: true })
+	onTestFinished(() => observer.disconnect())
+	server.use(
+		graphql.query('WhatsAppThread', async () => {
+			await delay(200)
+			return undefined
+		}),
+	)
+	renderPluginAt(plugin, '/whatsapp', { session: adminSession })
+
+	await user.click(await screen.findByRole('link', { name: /John Doe/ }))
+
+	await waitFor(() => expect(getAnnouncement('assertive')).toBe('John Doe'))
+	expect(announcements).not.toContain('Conversation')
+	expect(document.title).toBe('John Doe ‹ Test host')
 })
 
 test('serves the thread for a conversation URL', async () => {

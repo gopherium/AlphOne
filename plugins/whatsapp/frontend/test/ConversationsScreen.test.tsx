@@ -42,13 +42,11 @@ beforeEach(() => {
 })
 
 /**
- * Returns the conversations page once its title shows.
- * @returns The main landmark.
+ * Returns the conversations page.
+ * @returns The region named Conversations.
  */
-async function conversationsPage(): Promise<HTMLElement> {
-	const page = await screen.findByRole('main')
-	await within(page).findByRole('heading', { name: 'Conversations' })
-	return page
+function conversationsPage(): Promise<HTMLElement> {
+	return screen.findByRole('region', { name: 'Conversations' })
 }
 
 /**
@@ -64,9 +62,7 @@ async function chooseNumberIn(container: HTMLElement, optionName: string) {
 test.each([
 	[phoneWidth, 'on the page'],
 	[781, 'on the page'],
-	[782, 'on the page'],
-	[1023, 'on the page'],
-	[1024, 'in the sidebar'],
+	[782, 'in the sidebar'],
 	[desktopWidth, 'in the sidebar'],
 ])('lists each conversation once at %i pixels, %s', async (width, expectedPlace) => {
 	setViewport({ width })
@@ -81,7 +77,7 @@ test.each([
 })
 
 test('swaps the prompt for the conversations once the screen turns too narrow for the sidebar', async () => {
-	setViewport({ width: 1024 })
+	setViewport({ width: 782 })
 	renderPluginAt(plugin, '/whatsapp', { session: adminSession })
 	const page = await conversationsPage()
 	await within(page).findByText('No conversation selected')
@@ -111,8 +107,8 @@ test('narrows the page to the number chosen in the drawer', async () => {
 	renderPluginAt(plugin, '/whatsapp', { session: adminSession })
 	const page = await conversationsPage()
 	await within(page).findByRole('link', { name: /John Doe/ })
-	await userEvent.click(await screen.findByRole('button', { name: 'Open navigation panel' }))
-	await chooseNumberIn(await screen.findByRole('dialog', { name: 'Navigation' }), 'Sales line')
+	await userEvent.click(await screen.findByRole('button', { name: 'Menu' }))
+	await chooseNumberIn(await screen.findByRole('dialog', { name: 'Admin' }), 'Sales line')
 
 	await userEvent.keyboard('{Escape}')
 	await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -127,9 +123,9 @@ test('narrows the drawer to the number chosen on the page', async () => {
 	renderPluginAt(plugin, '/whatsapp', { session: adminSession })
 	await chooseNumberIn(await conversationsPage(), 'Sales line')
 
-	await userEvent.click(await screen.findByRole('button', { name: 'Open navigation panel' }))
+	await userEvent.click(await screen.findByRole('button', { name: 'Menu' }))
 
-	const drawer = await screen.findByRole('dialog', { name: 'Navigation' })
+	const drawer = await screen.findByRole('dialog', { name: 'Admin' })
 	expect(await within(drawer).findByRole('combobox', { name: 'Filter by number' })).toHaveTextContent('Sales line')
 	expect(await within(drawer).findByText('No conversations on this number.')).toBeInTheDocument()
 })

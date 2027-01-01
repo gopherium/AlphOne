@@ -225,7 +225,7 @@ test('names the contact the conversation belongs to in its header', async () => 
 	renderThread()
 
 	expect(
-		await screen.findByRole('heading', { level: 2, name: 'John Doe' }),
+		await screen.findByRole('heading', { level: 1, name: 'John Doe' }),
 	).toBeInTheDocument()
 })
 
@@ -280,7 +280,7 @@ test('titles the header generically while the conversation is unknown', async ()
 
 	expect(await screen.findByText('No messages yet.')).toBeInTheDocument()
 	expect(
-		await screen.findByRole('heading', { level: 2, name: 'Conversation' }),
+		await screen.findByRole('heading', { level: 1, name: 'Conversation' }),
 	).toBeInTheDocument()
 })
 
