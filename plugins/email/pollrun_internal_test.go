@@ -498,21 +498,23 @@ func TestARunWritesTheGapAfterALongStopWithinARound(t *testing.T) {
 	}
 }
 
-func TestALongerWindowShortensTheGapOnlyBeforeTheFirstPageOfARound(t *testing.T) {
+func TestALongerWindowShortensTheGapOnlyBeforeTheFirstPageAfterAStop(t *testing.T) {
 	t.Parallel()
 
 	for name, test := range map[string]struct {
 		columns     string
 		shortensGap bool
 	}{
-		"before the first page": {"round_started_at = NULL", true},
-		"within the round":      {"round_started_at = now(), sync_cursor = 'the last page'", false},
+		"before the first page": {"last_polled_at = now() - interval '40 days'", true},
+		"within the round": {`last_polled_at = now() - interval '40 days', round_started_at = now(),
+			sync_cursor = 'the last page'`, false},
+		"after the round": {"last_polled_at = now(), sync_cursor = 'the last page'", false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			pt := newPollTest(t)
-			setColumns(t, pt.pool, sdk.DefaultTenantID, test.columns+`, last_polled_at = now() - interval '40 days',
-				gap_start = now() - interval '40 days', gap_end = now() - interval '7 days'`)
+			setColumns(t, pt.pool, sdk.DefaultTenantID, test.columns+`, gap_start = now() - interval '40 days',
+				gap_end = now() - interval '7 days'`)
 			pt.setLastPage("the last page")
 			conn := pt.claim()
 
