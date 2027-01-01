@@ -28,8 +28,8 @@ import { drawnView, inboxFields, newestFirst, withHeldColumns, withoutDrawnStyle
 import type { InboxThread } from './inboxFields'
 import { inboxQuery, mailboxQuery } from './operations'
 
-/** NARROW matches a viewport up to the medium breakpoint of 782px, where the inbox keeps the sender column alone. */
-const NARROW = '(max-width: 782px)'
+/** ONE_COLUMN_QUERY matches a viewport of at most 960px, where the inbox keeps the sender column alone. */
+const ONE_COLUMN_QUERY = '(max-width: 960px)'
 
 /** noThreads stands in for the list until the threads arrive. */
 const noThreads: InboxThread[] = []
@@ -38,42 +38,42 @@ const noThreads: InboxThread[] = []
 const tableOnBothSides = { wide: 'table', phone: 'table' }
 
 /**
- * Calls back each time the viewport crosses the medium breakpoint.
+ * Calls back each time the viewport crosses the large breakpoint.
  * @param onChange - The callback.
  * @returns What stops the calls.
  */
-function subscribeNarrow(onChange: () => void): () => void {
-	const query = window.matchMedia(NARROW)
-	query.addEventListener('change', onChange)
-	return () => query.removeEventListener('change', onChange)
+function subscribeToOneColumnQuery(onChange: () => void): () => void {
+	const oneColumnQuery = window.matchMedia(ONE_COLUMN_QUERY)
+	oneColumnQuery.addEventListener('change', onChange)
+	return () => oneColumnQuery.removeEventListener('change', onChange)
 }
 
 /**
- * Reports whether the viewport sits at or below the medium breakpoint now.
+ * Reports whether the viewport sits at or below the large breakpoint now.
  * @returns Whether it does.
  */
-function narrowNow(): boolean {
-	return window.matchMedia(NARROW).matches
+function isOneColumnWidth(): boolean {
+	return window.matchMedia(ONE_COLUMN_QUERY).matches
 }
 
 /**
- * Reports whether the viewport sits at or below the medium breakpoint, answering again each time it crosses it.
+ * Reports whether the viewport sits at or below the large breakpoint, answering again each time it crosses it.
  * @returns Whether it does.
  */
-function useNarrow(): boolean {
-	return useSyncExternalStore(subscribeNarrow, narrowNow)
+function useIsOneColumn(): boolean {
+	return useSyncExternalStore(subscribeToOneColumnQuery, isOneColumnWidth)
 }
 
-/** wideOnly names the columns only a wide screen draws. */
-const wideOnly = new Set(['subject', 'messages', 'date'])
+/** wideScreenColumns names the columns only a wide screen draws. */
+const wideScreenColumns = new Set(['subject', 'messages', 'date'])
 
 /**
- * Returns the fields a narrow screen offers, the ones its sender cell shows.
+ * Returns the fields the inbox offers in one column, the ones its sender cell shows.
  * @param fields - The fields the inbox shows.
  * @returns The fields left once the subject, messages and date columns are taken out.
  */
-function narrowFields(fields: Field<InboxThread>[]): Field<InboxThread>[] {
-	return fields.filter((field) => !wideOnly.has(field.id))
+function oneColumnFields(fields: Field<InboxThread>[]): Field<InboxThread>[] {
+	return fields.filter((field) => !wideScreenColumns.has(field.id))
 }
 
 /**
@@ -151,30 +151,30 @@ interface InboxTableProps {
 	settings: AdminSettings | undefined
 	/** page is the page of threads the server served, absent until it arrives. */
 	page: EmailInboxQuery['emailThreads'] | undefined
-	/** loading tells whether the page is still on its way. */
-	loading: boolean
+	/** isLoading tells whether the page is still on its way. */
+	isLoading: boolean
 }
 
 /**
  * Renders a page of threads as a table under a header row holding the view options.
  * @param props - The view, the admin settings, the page and whether it loads.
- * @returns The table, with the sender column alone on a narrow screen.
+ * @returns The table, with the sender column alone where the inbox keeps one column.
  */
-function InboxTable({ list, settings, page, loading }: InboxTableProps) {
-	const narrow = useNarrow()
-	const fields = useMemo(() => inboxFields(), [])
-	const offered = useMemo(() => narrowFields(fields), [fields])
+function InboxTable({ list, settings, page, isLoading }: InboxTableProps) {
+	const isOneColumn = useIsOneColumn()
+	const everyField = useMemo(() => inboxFields(), [])
+	const senderFields = useMemo(() => oneColumnFields(everyField), [everyField])
 	return (
 		<DataViews<InboxThread>
 			data={page?.items ?? noThreads}
 			paginationInfo={paginationOf(page)}
-			fields={narrow ? offered : fields}
-			view={drawnView(list.view, narrow)}
+			fields={isOneColumn ? senderFields : everyField}
+			view={drawnView(list.view, isOneColumn)}
 			onChangeView={(changed) =>
-				list.onChangeView(narrow ? withHeldColumns(changed, list.view) : withoutDrawnStyles(changed))
+				list.onChangeView(isOneColumn ? withHeldColumns(changed, list.view) : withoutDrawnStyles(changed))
 			}
 			defaultLayouts={list.defaultLayouts}
-			isLoading={loading || page === undefined}
+			isLoading={isLoading || page === undefined}
 			config={settings === undefined ? undefined : { perPageSizes: settings.listPageSizes }}
 			empty={<NoMail />}
 		>
@@ -202,13 +202,18 @@ function InboxList() {
 		perPage: settings?.listPageSize,
 		layouts: tableOnBothSides,
 	})
-	const waiting = settings === undefined && !failed
-	const result = useInboxPage(list.view, settings, waiting)
-	if (result.error) {
+	const isWaitingForSettings = settings === undefined && !failed
+	const inboxPage = useInboxPage(list.view, settings, isWaitingForSettings)
+	if (inboxPage.error) {
 		return <MailFailed />
 	}
 	return (
-		<InboxTable list={list} settings={settings} page={result.data?.emailThreads} loading={waiting || result.fetching} />
+		<InboxTable
+			list={list}
+			settings={settings}
+			page={inboxPage.data?.emailThreads}
+			isLoading={isWaitingForSettings || inboxPage.fetching}
+		/>
 	)
 }
 

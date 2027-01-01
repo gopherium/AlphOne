@@ -22,7 +22,7 @@ import { plugin } from '../index'
 /** settled is how long a wait lasts for the rows. */
 const settled = { timeout: 10000 }
 
-/** widest are the column headings from 783px up, the date marked as the order the server answers in. */
+/** widest are the column headings from 961px up, the date marked as the order the server answers in. */
 const widest = ['From', 'Subject', 'Messages', 'Date↓']
 
 /** asked records the variables of every page of threads the inbox asked for. */
@@ -420,8 +420,8 @@ test('reports when the mailbox cannot be read', async () => {
 	expect(screen.queryByRole('table')).not.toBeInTheDocument()
 })
 
-test('keeps the sender column alone up to 782px, the subject and its marks under the sender', async () => {
-	setViewport({ width: 782 })
+test('keeps the sender column alone up to 960px, the subject and its marks under the sender', async () => {
+	setViewport({ width: 960 })
 	openInbox()
 
 	expect(await columnHeadings()).toEqual(['From'])
@@ -432,8 +432,8 @@ test('keeps the sender column alone up to 782px, the subject and its marks under
 	expect(row.queryByText('I confirm the order of two wicker lamps.')).toBeNull()
 })
 
-test('shows every column from 783px up', async () => {
-	setViewport({ width: 783 })
+test('shows every column from 961px up', async () => {
+	setViewport({ width: 961 })
 	openInbox()
 
 	expect(await columnHeadings()).toEqual(widest)

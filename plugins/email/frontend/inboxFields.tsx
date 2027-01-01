@@ -184,17 +184,17 @@ export function inboxFields(): Field<InboxThread>[] {
 }
 
 /**
- * Returns the view the list draws, in the server's order, for a narrow or a wide screen.
+ * Returns the view the list draws, in the server's order, in one column or in all of them.
  * @param view - The view the address and the reader hold.
- * @param narrow - Whether the viewport sits at or below the medium breakpoint.
- * @returns The sender alone with the subject under it when narrow, the subject filling the free room when wide.
+ * @param isOneColumn - Whether the viewport sits at or below the large breakpoint.
+ * @returns The sender alone with the subject under it in one column, the subject filling the free room otherwise.
  */
-export function drawnView(view: View, narrow: boolean): View {
-	const ordered = { ...view, sort: newestFirst }
-	if (narrow) {
-		return { ...ordered, fields: [], descriptionField: 'subjectLine' }
+export function drawnView(view: View, isOneColumn: boolean): View {
+	const sortedView = { ...view, sort: newestFirst }
+	if (isOneColumn) {
+		return { ...sortedView, fields: [], descriptionField: 'subjectLine' }
 	}
-	return { ...ordered, layout: { ...ordered.layout, styles: subjectFills } } as View
+	return { ...sortedView, layout: { ...sortedView.layout, styles: subjectFills } } as View
 }
 
 /**

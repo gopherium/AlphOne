@@ -17,10 +17,16 @@ const plainBody = ['Could the lamps and the shade reach the hall before the open
 /** longSubject is a subject far longer than any width the inbox gives it. */
 const longSubject = 'Question about delivering the three wicker lamps and the matching shade to the new hall'
 
-/** tabletAndSmallLaptop are the sizes where the inbox shows every column with the least room for them. */
-const tabletAndSmallLaptop = [
+/** everyColumnSizes are the sizes where the inbox shows every column with the least room for them. */
+const everyColumnSizes = [
 	{ width: 1024, height: 768 },
-	{ width: 783, height: 900 },
+	{ width: 961, height: 900 },
+]
+
+/** oneColumnSizes are the tablet sizes where the menu beside the inbox leaves it the sender column alone. */
+const oneColumnSizes = [
+	{ width: 960, height: 900 },
+	{ width: 782, height: 900 },
 ]
 
 /** twoDigitMoment is a moment whose day of the month and hour each take two digits. */
@@ -285,7 +291,7 @@ test('an encrypted mail shows its badge and a fixed preview in the inbox', async
 	await expect(row).not.toContainText('BEGIN PGP')
 })
 
-for (const size of tabletAndSmallLaptop) {
+for (const size of everyColumnSizes) {
 	test(`a long subject gives way so the inbox fits the canvas at ${size.width}px`, async ({ page, request }) => {
 		const subject = await feedLongSubject(request, plainBody)
 		const sealed = await feedLongSubject(request, sealedBody)
@@ -313,6 +319,20 @@ for (const size of tabletAndSmallLaptop) {
 		await expect(row).toHaveCount(1)
 		await expect(await cellUnder(page, row, 'Date')).toHaveText(listed(new Date(twoDigitMoment)))
 		await expect.poll(() => marksOffSubjectLine(page)).toEqual([])
+	})
+}
+
+for (const size of oneColumnSizes) {
+	test(`a long subject sits under its sender beside the menu at ${size.width}px`, async ({ page, request }) => {
+		const subject = await feedLongSubject(request, sealedBody)
+		await page.setViewportSize(size)
+
+		await page.goto('/email')
+
+		await expect(threadRow(page, subject)).toHaveCount(1)
+		await expect(page.getByRole('navigation', { name: 'Admin' })).toBeVisible()
+		await expect(page.getByRole('group', { name: 'Inbox' }).getByRole('columnheader')).toHaveText(['From'])
+		await expect.poll(() => sidewaysScroll(page)).toBe(0)
 	})
 }
 
