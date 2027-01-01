@@ -40,11 +40,11 @@ notify the same person twice.
 `email.message.received` fires only when a new mail is stored, never for a
 second copy of a stored mail. It does not fire for automated mail, a copy
 from the Sent folder, a mail from the mailbox's own address or an alias, a
-mail stored with its headers only, or a mail the mailbox received before
-you connected it. AlphOne judges a mail automated by headers the sender
-writes, such as `Auto-Submitted` and `Precedence`, so a person who writes
-through a mailing list fires no event, and any sender can add
-`Precedence: bulk` to fire none.
+mail stored with its headers only, or a mail that a mailbox sync brings in
+from before you connected the mailbox. AlphOne judges a mail automated by
+headers the sender writes, such as `Auto-Submitted` and `Precedence`, so a
+person who writes through a mailing list fires no event, and any sender
+can add `Precedence: bulk` to fire none.
 [Stored mail](/email/overview/#the-event) lists every case.
 
 ## The envelope

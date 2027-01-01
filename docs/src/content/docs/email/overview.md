@@ -246,7 +246,9 @@ The event never carries HTML or attachments. It does not fire for:
 - a mail whose From is the mailbox's own address or an alias
 - a mail stored with its headers only
 - a second copy of a stored mail
-- mail a mailbox received before you connected it
+- mail that a mailbox sync brings in from before you connected the mailbox
+- mail from before the last good read of a mailbox, when AlphOne had to
+  read that mailbox from the start again
 - the sample mail that `seed` adds
 
 AlphOne judges a mail automated by headers the sender writes, such as
