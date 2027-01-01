@@ -115,7 +115,7 @@ importers:
     devDependencies:
       '@graphql-codegen/cli':
         specifier: ^8.0.0
-        version: 8.0.0(@types/node@26.6.12)(graphql@17.1.0)(typescript@6.0.3)(ws@8.22.0)
+        version: 8.0.0(@types/node@26.6.12)(graphql@17.1.0)(typescript@6.0.3)
       '@graphql-codegen/client-preset':
         specifier: ^7.0.1
         version: 7.0.1(graphql@17.1.0)
@@ -5235,8 +5235,8 @@ packages:
     resolution: {integrity: sha512-dYwyZredl67GyLLIHJnRM3h2PcOmN5SkcgC7eM5DPDEOEl6dLFqVrMg3F1Ea32usj4VSVZtd2H4MtKTNOf6nPg==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
 
-  ws@8.22.0:
-    resolution: {integrity: sha512-Ydggc987+RO0AnWtZ/7Wq9FtNvcrL1b/RO0ud9mWjUPgDrsAAwQSF51sm2hm1XofbU/4jkpGEsLFsZZxU+1DOg==}
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -5898,7 +5898,7 @@ snapshots:
       graphql: 17.1.0
       tslib: 2.9.1
 
-  '@graphql-codegen/cli@8.0.0(@types/node@26.6.12)(graphql@17.1.0)(typescript@6.0.3)(ws@8.22.0)':
+  '@graphql-codegen/cli@8.0.0(@types/node@26.6.12)(graphql@17.1.0)(typescript@6.0.3)':
     dependencies:
       '@babel/generator': 7.29.8
       '@babel/template': 7.29.7
@@ -5914,7 +5914,7 @@ snapshots:
       '@graphql-tools/json-file-loader': 9.0.10(graphql@17.1.0)
       '@graphql-tools/load': 9.1.4(graphql@17.1.0)
       '@graphql-tools/merge': 10.0.10(graphql@17.1.0)
-      '@graphql-tools/url-loader': 10.1.0(@types/node@26.6.12)(graphql@17.1.0)(ws@8.22.0)
+      '@graphql-tools/url-loader': 10.1.0(@types/node@26.6.12)(graphql@17.1.0)
       '@graphql-tools/utils': 13.2.3(graphql@17.1.0)
       '@inquirer/prompts': 8.5.2(@types/node@26.6.12)
       '@whatwg-node/fetch': 0.10.13
@@ -5923,7 +5923,7 @@ snapshots:
       debounce: 3.0.0
       detect-indent: 7.0.2
       graphql: 17.1.0
-      graphql-config: 6.0.0(@types/node@26.6.12)(graphql@17.1.0)(typescript@6.0.3)(ws@8.22.0)
+      graphql-config: 6.0.0(@types/node@26.6.12)(graphql@17.1.0)(typescript@6.0.3)
       is-glob: 4.0.3
       jiti: 2.7.0
       json-to-pretty-yaml: 1.2.2
@@ -6356,23 +6356,23 @@ snapshots:
       '@graphql-tools/utils': 12.0.3(graphql@17.1.0)
       '@whatwg-node/disposablestack': 0.0.6
       graphql: 17.1.0
-      graphql-ws: 6.5.0(graphql@17.1.0)(ws@8.22.0)
-      isows: 1.0.7(ws@8.22.0)
+      graphql-ws: 6.5.0(graphql@17.1.0)(ws@8.23.4)
+      isows: 1.0.7(ws@8.23.4)
       tslib: 2.9.1
-      ws: 8.22.0
+      ws: 8.23.4
     transitivePeerDependencies:
       - '@fastify/websocket'
       - bufferutil
       - crossws
       - utf-8-validate
 
-  '@graphql-tools/executor-graphql-ws@4.0.4(graphql@17.1.0)(ws@8.22.0)':
+  '@graphql-tools/executor-graphql-ws@4.0.4(graphql@17.1.0)':
     dependencies:
       '@graphql-tools/executor-common': 2.1.1(graphql@17.1.0)
       '@graphql-tools/utils': 13.2.3(graphql@17.1.0)
       '@whatwg-node/disposablestack': 0.1.0
       graphql: 17.1.0
-      graphql-ws: 6.5.0(graphql@17.1.0)(ws@8.22.0)
+      graphql-ws: 6.5.0(graphql@17.1.0)(ws@8.23.4)
       tslib: 2.9.1
     transitivePeerDependencies:
       - '@fastify/websocket'
@@ -6416,9 +6416,9 @@ snapshots:
       '@graphql-tools/utils': 12.0.3(graphql@17.1.0)
       '@types/ws': 8.18.1
       graphql: 17.1.0
-      isomorphic-ws: 5.0.0(ws@8.22.0)
+      isomorphic-ws: 5.0.0(ws@8.23.4)
       tslib: 2.9.1
-      ws: 8.22.0
+      ws: 8.23.4
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -6640,9 +6640,9 @@ snapshots:
       graphql: 17.1.0
       tslib: 2.9.1
 
-  '@graphql-tools/url-loader@10.1.0(@types/node@26.6.12)(graphql@17.1.0)(ws@8.22.0)':
+  '@graphql-tools/url-loader@10.1.0(@types/node@26.6.12)(graphql@17.1.0)':
     dependencies:
-      '@graphql-tools/executor-graphql-ws': 4.0.4(graphql@17.1.0)(ws@8.22.0)
+      '@graphql-tools/executor-graphql-ws': 4.0.4(graphql@17.1.0)
       '@graphql-tools/executor-http': 4.1.2(@types/node@26.6.12)(graphql@17.1.0)
       '@graphql-tools/executor-legacy-ws': 2.1.0(graphql@17.1.0)
       '@graphql-tools/utils': 13.2.3(graphql@17.1.0)
@@ -6669,10 +6669,10 @@ snapshots:
       '@whatwg-node/fetch': 0.12.1
       '@whatwg-node/promise-helpers': 2.0.2
       graphql: 17.1.0
-      isomorphic-ws: 5.0.0(ws@8.22.0)
+      isomorphic-ws: 5.0.0(ws@8.23.4)
       sync-fetch: 0.7.1
       tslib: 2.9.1
-      ws: 8.22.0
+      ws: 8.23.4
     transitivePeerDependencies:
       - '@fastify/websocket'
       - '@types/node'
@@ -8746,13 +8746,13 @@ snapshots:
 
   gradient-parser@1.2.0: {}
 
-  graphql-config@6.0.0(@types/node@26.6.12)(graphql@17.1.0)(typescript@6.0.3)(ws@8.22.0):
+  graphql-config@6.0.0(@types/node@26.6.12)(graphql@17.1.0)(typescript@6.0.3):
     dependencies:
       '@graphql-tools/graphql-file-loader': 9.1.3(graphql@17.1.0)
       '@graphql-tools/json-file-loader': 9.0.10(graphql@17.1.0)
       '@graphql-tools/load': 9.1.4(graphql@17.1.0)
       '@graphql-tools/merge': 10.0.10(graphql@17.1.0)
-      '@graphql-tools/url-loader': 10.1.0(@types/node@26.6.12)(graphql@17.1.0)(ws@8.22.0)
+      '@graphql-tools/url-loader': 10.1.0(@types/node@26.6.12)(graphql@17.1.0)
       '@graphql-tools/utils': 13.2.3(graphql@17.1.0)
       cosmiconfig: 8.3.6(typescript@6.0.3)
       graphql: 17.1.0
@@ -8776,11 +8776,11 @@ snapshots:
       graphql: 17.1.0
       tslib: 2.9.1
 
-  graphql-ws@6.5.0(graphql@17.1.0)(ws@8.22.0):
+  graphql-ws@6.5.0(graphql@17.1.0)(ws@8.23.4):
     dependencies:
       graphql: 17.1.0
     optionalDependencies:
-      ws: 8.22.0
+      ws: 8.23.4
 
   graphql-yoga@5.24.4(graphql@17.1.0):
     dependencies:
@@ -8933,13 +8933,13 @@ snapshots:
 
   isexe@2.0.0: {}
 
-  isomorphic-ws@5.0.0(ws@8.22.0):
+  isomorphic-ws@5.0.0(ws@8.23.4):
     dependencies:
-      ws: 8.22.0
+      ws: 8.23.4
 
-  isows@1.0.7(ws@8.22.0):
+  isows@1.0.7(ws@8.23.4):
     dependencies:
-      ws: 8.22.0
+      ws: 8.23.4
 
   jackspeak@4.2.3:
     dependencies:
@@ -10010,7 +10010,7 @@ snapshots:
     dependencies:
       signal-exit: 4.1.0
 
-  ws@8.22.0: {}
+  ws@8.23.4: {}
 
   xml-name-validator@5.0.0: {}
 
