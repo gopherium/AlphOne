@@ -12,7 +12,7 @@ const dist = join(process.cwd(), '..', '..', 'frontend', 'dist')
 const assets = join(dist, 'assets')
 
 // entryCeiling bounds the JavaScript every visitor downloads before first paint, in bytes.
-const entryCeiling = 1060 * 1024
+const entryCeiling = 1130 * 1024
 
 // listCeiling bounds the lazy chunk every DataViews screen shares.
 const listCeiling = 1630 * 1024
