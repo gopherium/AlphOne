@@ -44,7 +44,7 @@ test('keeps in the address only what a list view can hold', () => {
 test('serves the inbox at the address of its menu row', async () => {
 	renderPluginAt(plugin, '/email', { session: adminSession })
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'Email' }, settled)).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'Email' }, settled)).toBeInTheDocument()
 	expect(await screen.findByRole('row', { name: /Delivery date/ }, settled)).toBeInTheDocument()
 })
 
@@ -52,8 +52,8 @@ test('leads from the Email row to the inbox', async () => {
 	const user = userEvent.setup()
 	renderPluginAt(plugin, '/', { session: adminSession })
 
-	const sidebar = await screen.findByRole('region', { name: 'Navigation' })
+	const sidebar = await screen.findByRole('navigation', { name: 'Admin' })
 	await user.click(await within(sidebar).findByRole('link', { name: 'Email' }))
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'Email' }, settled)).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'Email' }, settled)).toBeInTheDocument()
 })

@@ -254,9 +254,8 @@ export function EmailInboxScreen() {
 		<PageScreen
 			className="alphone-plugin-email-inbox"
 			title={_x('Email', 'admin section', 'alphone-email')}
-			headingLevel={2}
 			subtitle={subtitleOf(mailbox.data)}
-			list
+			isList
 			listLabel={__('Inbox', 'alphone-email')}
 		>
 			<InboxContent failed={mailbox.error !== undefined} mailbox={mailbox.data} />

@@ -126,7 +126,7 @@ async function columnHeadings(): Promise<string[]> {
  * @returns The path data of its drawing.
  */
 async function emptyDrawing(title: string): Promise<string | null | undefined> {
-	const heading = await screen.findByRole('heading', { level: 3, name: title }, settled)
+	const heading = await screen.findByRole('heading', { level: 2, name: title }, settled)
 	return heading.closest('.godmin-empty')?.querySelector('svg path')?.getAttribute('d')
 }
 
@@ -167,17 +167,17 @@ test('says under the title whose mail the inbox reads', async () => {
 	expect(subtitle).toHaveClass('godmin-page__subtitle')
 })
 
-test('names the list region after the inbox', async () => {
+test('names the list group after the inbox', async () => {
 	openInbox()
 
-	expect(await screen.findByRole('region', { name: 'Inbox' }, settled)).toBeInTheDocument()
+	expect(await screen.findByRole('group', { name: 'Inbox' }, settled)).toBeInTheDocument()
 })
 
 test('draws the inbox inside the root class its sheet reaches the shared table through', async () => {
 	openInbox()
 
-	const inboxRegion = await screen.findByRole('region', { name: 'Inbox' }, settled)
-	expect(inboxRegion.closest('.alphone-plugin-email-inbox')).not.toBeNull()
+	const inboxGroup = await screen.findByRole('group', { name: 'Inbox' }, settled)
+	expect(inboxGroup.closest('.alphone-plugin-email-inbox')).not.toBeNull()
 })
 
 test('holds only the view options in the row above the list, since the server serves no search', async () => {
@@ -354,15 +354,15 @@ test('says no mailbox is connected, under the caution glyph and with no list, fo
 	expect(screen.queryByText(/Read the mail of/)).not.toBeInTheDocument()
 })
 
-test('centres the state with no mailbox in a callout box of its own inside the list region', async () => {
+test('centres the state with no mailbox in a callout box of its own inside the list group', async () => {
 	mailboxAnswers({ data: { emailMailbox: null } })
 	openInbox()
 
-	const heading = await screen.findByRole('heading', { level: 3, name: 'No mailbox is connected' }, settled)
+	const heading = await screen.findByRole('heading', { level: 2, name: 'No mailbox is connected' }, settled)
 	const callout = heading.closest('.alphone-plugin-email-inbox__callout')
 	expect(callout).not.toBeNull()
 	expect(callout).toHaveStyle({ alignItems: 'center', justifyContent: 'center' })
-	expect(screen.getByRole('region', { name: 'Inbox' })).toContainElement(callout as HTMLElement)
+	expect(screen.getByRole('group', { name: 'Inbox' })).toContainElement(callout as HTMLElement)
 })
 
 test('asks for no thread before it knows the workspace holds a mailbox', async () => {
@@ -370,7 +370,7 @@ test('asks for no thread before it knows the workspace holds a mailbox', async (
 	paging([2, 4], 2)
 	openInbox()
 
-	await screen.findByRole('heading', { level: 2, name: 'Email' }, settled)
+	await screen.findByRole('heading', { level: 1, name: 'Email' }, settled)
 	await waitFor(() => expect(held.asked).toBe(true), settled)
 	expect(asked).toEqual([])
 	held.release()
@@ -383,7 +383,7 @@ test('shows a spinner alone under the title until the mailbox read answers, then
 	const held = mailboxHeld({ data: { emailMailbox: mailbox } })
 	openInbox()
 
-	await screen.findByRole('heading', { level: 2, name: 'Email' }, settled)
+	await screen.findByRole('heading', { level: 1, name: 'Email' }, settled)
 	await waitFor(() => expect(held.asked).toBe(true), settled)
 	expect(screen.getByRole('status')).toHaveTextContent('Loading mail…')
 	expect(screen.queryByRole('button', { name: 'View options' })).toBeNull()

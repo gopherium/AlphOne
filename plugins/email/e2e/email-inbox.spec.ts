@@ -77,7 +77,7 @@ async function pinInboxDates(page: Page, at: string): Promise<void> {
  * @returns The row.
  */
 function threadRow(page: Page, subject: string): Locator {
-	return page.getByRole('region', { name: 'Inbox' }).getByRole('row').filter({ hasText: subject })
+	return page.getByRole('group', { name: 'Inbox' }).getByRole('row').filter({ hasText: subject })
 }
 
 /**
@@ -88,7 +88,7 @@ function threadRow(page: Page, subject: string): Locator {
  * @returns The cell.
  */
 async function cellUnder(page: Page, row: Locator, heading: string): Promise<Locator> {
-	const headings = await page.getByRole('region', { name: 'Inbox' }).getByRole('columnheader').allTextContents()
+	const headings = await page.getByRole('group', { name: 'Inbox' }).getByRole('columnheader').allTextContents()
 	const column = headings.findIndex((text) => text.startsWith(heading))
 	expect(column, `the inbox holds a ${heading} column`).toBeGreaterThanOrEqual(0)
 	return row.getByRole('cell').nth(column)
@@ -127,7 +127,7 @@ async function feedLongSubject(request: APIRequestContext, body: string[]): Prom
  */
 function pastCanvas(page: Page): Promise<number> {
 	return page
-		.getByRole('region', { name: 'Inbox' })
+		.getByRole('group', { name: 'Inbox' })
 		.locator('table')
 		.evaluate((table) => {
 			const canvas = table.closest('.godmin-layout__canvas')
@@ -141,8 +141,8 @@ function pastCanvas(page: Page): Promise<number> {
  * @returns The pixels short of 4em, or of its line or whole text when shorter, none when each subject keeps it.
  */
 function subjectShortOfRoom(page: Page): Promise<number> {
-	return page.getByRole('region', { name: 'Inbox' }).evaluate((region) => {
-		const lines = [...region.querySelectorAll('.alphone-plugin-email-inbox__cell > .alphone-plugin-email-inbox__line')]
+	return page.getByRole('group', { name: 'Inbox' }).evaluate((inbox) => {
+		const lines = [...inbox.querySelectorAll('.alphone-plugin-email-inbox__cell > .alphone-plugin-email-inbox__line')]
 		return Math.max(
 			0,
 			...lines.map((line) => {
@@ -161,8 +161,8 @@ function subjectShortOfRoom(page: Page): Promise<number> {
  * @returns The pixels past the column, none when each part fits, leaving out a mark wider than the whole column.
  */
 function linePastColumn(page: Page): Promise<number> {
-	return page.getByRole('region', { name: 'Inbox' }).evaluate((region) => {
-		const lines = [...region.querySelectorAll('.alphone-plugin-email-inbox__cell > .alphone-plugin-email-inbox__line')]
+	return page.getByRole('group', { name: 'Inbox' }).evaluate((inbox) => {
+		const lines = [...inbox.querySelectorAll('.alphone-plugin-email-inbox__cell > .alphone-plugin-email-inbox__line')]
 		return Math.max(
 			0,
 			...lines.flatMap((line) => {
@@ -186,8 +186,8 @@ function linePastColumn(page: Page): Promise<number> {
  * @returns The marks out of place, named by subject and words or title, none when each sits beside its subject.
  */
 function marksOffSubjectLine(page: Page): Promise<string[]> {
-	return page.getByRole('region', { name: 'Inbox' }).evaluate((region) => {
-		const lines = [...region.querySelectorAll('.alphone-plugin-email-inbox__cell > .alphone-plugin-email-inbox__line')]
+	return page.getByRole('group', { name: 'Inbox' }).evaluate((inbox) => {
+		const lines = [...inbox.querySelectorAll('.alphone-plugin-email-inbox__cell > .alphone-plugin-email-inbox__line')]
 		return lines.flatMap((line) => {
 			const column = line.closest('td') as HTMLElement
 			const edge = column.getBoundingClientRect().right - parseFloat(getComputedStyle(column).paddingRight)
@@ -211,8 +211,8 @@ function marksOffSubjectLine(page: Page): Promise<string[]> {
  * @returns The widest sideways scroll.
  */
 function sidewaysScroll(page: Page): Promise<number> {
-	return page.getByRole('region', { name: 'Inbox' }).evaluate((region) => {
-		const scrolling = [region, ...region.querySelectorAll('*')].filter((box) =>
+	return page.getByRole('group', { name: 'Inbox' }).evaluate((inbox) => {
+		const scrolling = [inbox, ...inbox.querySelectorAll('*')].filter((box) =>
 			['auto', 'scroll'].includes(getComputedStyle(box).overflowX),
 		)
 		const root = document.documentElement
@@ -248,9 +248,9 @@ test('the Email row shows once a mail is fed, and the inbox lists its thread', a
 	).toBe('stored')
 
 	await page.goto('/')
-	await page.getByRole('region', { name: 'Navigation' }).getByRole('link', { name: 'Email', exact: true }).click()
+	await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Email', exact: true }).click()
 
-	await expect(page.getByRole('heading', { level: 2, name: 'Email' })).toBeVisible()
+	await expect(page.getByRole('heading', { level: 1, name: 'Email' })).toBeVisible()
 	await expect(page.getByText(`Read the mail of ${mailboxAddress} in one place.`)).toBeVisible()
 	const row = threadRow(page, subject)
 	await expect(row).toHaveCount(1)
@@ -296,7 +296,7 @@ for (const size of tabletAndSmallLaptop) {
 		await expect(threadRow(page, subject)).toHaveCount(1)
 		await expect(threadRow(page, sealed)).toHaveCount(1)
 		await expect.poll(() => pastCanvas(page)).toBeLessThanOrEqual(0)
-		const date = page.getByRole('region', { name: 'Inbox' }).getByRole('columnheader', { name: /Date/ })
+		const date = page.getByRole('group', { name: 'Inbox' }).getByRole('columnheader', { name: /Date/ })
 		await expect(date).toBeInViewport({ ratio: 1 })
 		expect(await subjectShortOfRoom(page)).toBe(0)
 		expect(await linePastColumn(page)).toBe(0)

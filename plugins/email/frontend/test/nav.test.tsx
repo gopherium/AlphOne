@@ -9,10 +9,10 @@ import { DOMAIN, plugin } from '../index'
 
 /**
  * Returns the sidebar the host draws.
- * @returns The region named Navigation.
+ * @returns The navigation named Admin.
  */
 function sidebar(): Promise<HTMLElement> {
-	return screen.findByRole('region', { name: 'Navigation' })
+	return screen.findByRole('navigation', { name: 'Admin' })
 }
 
 /**
