@@ -4,6 +4,7 @@
 package email
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/gopherium/alphone/plugins/email/microsoft"
 	"github.com/gopherium/alphone/sdk"
 )
 
@@ -37,6 +39,10 @@ type Plugin struct {
 	ingester *ingester
 	// sweeper deletes the files no stored mail holds.
 	sweeper *sweeper
+	// fetcher reads the new mail of each connected mailbox.
+	fetcher *mailFetcher
+	// poller has fetcher read every connected mailbox that is due.
+	poller *poller
 	// loaders read the people, bodies, files and contacts of the mail one graph request asks for.
 	loaders mailLoaders
 	// downloads serves the kept files of mail.
@@ -47,30 +53,46 @@ type Plugin struct {
 	logger *slog.Logger
 	// syncWindow is how long ago a mail a mailbox sync brought in was received before a delete takes it whole.
 	syncWindow time.Duration
+	// stallTimeout is how long a connected mailbox may go without progress before it counts as stalled.
+	stallTimeout time.Duration
+	// backoffMax is the longest wait between two tries of a connected mailbox that cannot be read.
+	backoffMax time.Duration
+	// microsoft reads every connected mailbox of Microsoft 365.
+	microsoft *microsoft.Client
+	// encrypter encrypts the client secret of each connected mailbox for its workspace.
+	encrypter sdk.Encrypter
 }
 
 // Register builds the email [Plugin] from the host-provided deps.
 func Register(deps sdk.Deps) (*Plugin, error) {
-	held, err := readSettings(deps)
-	if err != nil {
+	cfg, settingsErr := readSettings(deps)
+	client, clientErr := newMicrosoftClient(deps, cfg)
+	if err := cmp.Or(settingsErr, clientErr); err != nil {
 		return nil, err
 	}
 	pool, err := pgxpool.New(context.Background(), deps.DatabaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("email: connect database: %w", err)
 	}
+	ingester := newIngester(pool, deps, cfg)
+	fetcher := newMailFetcher(ingester, client, cfg)
 	return &Plugin{
 		pool:     pool,
 		pages:    deps.Pages,
-		ingester: newIngester(pool, deps, held),
-		sweeper:  &sweeper{pool: pool, logger: deps.Logger, pace: held.sweep},
+		ingester: ingester,
+		sweeper:  &sweeper{pool: pool, logger: deps.Logger, pace: cfg.sweep},
+		fetcher:  fetcher,
+		poller:   &poller{claim: fetcher.claim, run: fetcher.poll, logger: deps.Logger, pace: cfg.poll},
 		loaders: mailLoaders{
-			db: pool, bodiesPerRequest: held.graph.bodiesPerRequest, listsPerRequest: held.graph.listsPerRequest,
+			db: pool, bodiesPerRequest: cfg.graph.bodiesPerRequest, listsPerRequest: cfg.graph.listsPerRequest,
 		},
-		downloads:  &downloads{db: pool},
-		now:        time.Now,
-		logger:     deps.Logger,
-		syncWindow: held.times.syncWindow,
+		downloads:    &downloads{db: pool},
+		now:          time.Now,
+		logger:       deps.Logger,
+		syncWindow:   cfg.times.syncWindow,
+		stallTimeout: cfg.stallTimeout(),
+		backoffMax:   cfg.retry.backoffMax,
+		microsoft:    client,
 	}, nil
 }
 
@@ -93,17 +115,25 @@ func (p *Plugin) Area() string {
 	return pluginID
 }
 
-// Start launches the sweep of the files no stored mail holds.
+// Start launches the sweep of the files no stored mail holds and the read of the connected mailboxes.
 func (p *Plugin) Start(_ context.Context) error {
 	p.sweeper.Start()
+	p.poller.Start()
 	return nil
 }
 
-// Stop ends the sweep and closes the database pool, answering the error of ctx when the sweep overruns it.
+// Stop ends the sweep and the poller together and closes the database pool, answering the error of ctx on an overrun.
 func (p *Plugin) Stop(ctx context.Context) error {
-	if err := p.sweeper.Stop(ctx); err != nil {
+	pollerStopped := make(chan error, 1)
+	go func() { pollerStopped <- p.poller.Stop(ctx) }()
+	sweeperErr, pollerErr := p.sweeper.Stop(ctx), <-pollerStopped
+	switch {
+	case sweeperErr != nil:
 		go p.pool.Close()
-		return fmt.Errorf("email: stop the sweep: %w", err)
+		return fmt.Errorf("email: stop the sweep: %w", sweeperErr)
+	case pollerErr != nil:
+		go p.pool.Close()
+		return fmt.Errorf("email: stop the poller: %w", pollerErr)
 	}
 	p.pool.Close()
 	return nil
@@ -123,7 +153,9 @@ func (p *Plugin) Roles() []sdk.RoleDeclaration {
 
 // Commands returns the commands the email plugin offers.
 func (p *Plugin) Commands() []sdk.Command {
-	return []sdk.Command{p.ingester.ingestCommand()}
+	return []sdk.Command{
+		p.ingester.ingestCommand(), p.connectCommand(), p.disconnectCommand(), p.statusCommand(),
+	}
 }
 
 var _ sdk.EventProvider = (*Plugin)(nil)
@@ -151,6 +183,14 @@ var _ sdk.TenantGateConsumer = (*Plugin)(nil)
 // UseTenantGate receives the host's tenant gate.
 func (p *Plugin) UseTenantGate(gate sdk.TenantGate) {
 	p.ingester.gate = gate
+}
+
+var _ sdk.EncrypterConsumer = (*Plugin)(nil)
+
+// UseEncrypter receives the host's encrypter, which encrypts the client secrets of connected mailboxes.
+func (p *Plugin) UseEncrypter(encrypter sdk.Encrypter) {
+	p.encrypter = encrypter
+	p.fetcher.encrypter = encrypter
 }
 
 var _ sdk.FileStoreConsumer = (*Plugin)(nil)

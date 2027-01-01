@@ -82,10 +82,19 @@ reached on the channels you pick, such as Email or WhatsApp.
 
 A contact's detail page lists its identities: the per-channel handles
 that link conversations to the contact, such as a WhatsApp phone number.
-Identities are created automatically by channels and cannot be edited.
+WhatsApp adds its own. An email address is one you add yourself, here or
+with an import, and AlphOne stores only [mail](/guides/email/) that names
+an address it knows.
+
+To add an identity, pick the **Channel** under the list, type the handle
+under **Value**, such as `maria@example.com` for **Email**, and press
+**Add identity**. **Label** can stay empty. What you type there shows in
+brackets after the handle. An identity belongs to one contact, so AlphOne
+rejects one that another contact already has.
 
 Each line shows the channel and then the handle, such as
-`Email: maria@example.com`. To remove an identity, click the trash icon
+`Email: maria@example.com`. An identity cannot be edited, so to correct
+one, remove it and add it again. To remove it, click the trash icon
 at the end of its line, then **Remove** in the question that opens. A
 removal cannot be undone, so **Cancel** keeps the identity.
 

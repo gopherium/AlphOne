@@ -4,17 +4,21 @@ package email
 
 import (
 	"bytes"
+	"cmp"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"flag"
 	"io"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/gopherium/framework/gonsole"
 
@@ -40,13 +44,13 @@ func (unreadableMail) Read([]byte) (int, error) {
 	return 0, errEntropy
 }
 
-// commandLine is one line of email:ingest: its workspace, its flags, its standard input and whether it applies.
+// commandLine is one line of an email command: its workspace, its flags, its standard input and whether it applies.
 type commandLine struct {
 	// workspace is the positional workspace argument.
 	workspace string
 	// args are the command's own flags as the line types them.
 	args []string
-	// stdin is the raw mail the line feeds.
+	// stdin is what the line hands the command, such as a raw mail.
 	stdin io.Reader
 	// apply reports a line that holds -yes.
 	apply bool
@@ -54,27 +58,107 @@ type commandLine struct {
 	stdout io.Writer
 }
 
-// run reads the line through the flags email:ingest declares and runs the command, answering stdout and the error.
-func (line commandLine) run(t *testing.T, p *ingester) (string, error) {
+// workspaceLine returns the line of a command about the workspace tenant with args as its flags.
+func workspaceLine(tenant uuid.UUID, args ...string) commandLine {
+	return commandLine{workspace: tenant.String(), args: args}
+}
+
+// commandAnswer is what one command wrote and how it ended.
+type commandAnswer struct {
+	// stdout is the answer.
+	stdout string
+	// stderr is every warning.
+	stderr string
+	// err is how the command ended.
+	err error
+}
+
+// runCommand reads the line through the flags command declares and runs it, answering what it wrote.
+func (line commandLine) runCommand(t *testing.T, command sdk.Command) commandAnswer {
 	t.Helper()
-	command := p.ingestCommand()
 	fs := flag.NewFlagSet(command.Name, flag.ContinueOnError)
-	command.Flags(fs)
+	if command.Flags != nil {
+		command.Flags(fs)
+	}
 	if err := fs.Parse(line.args); err != nil {
 		t.Fatalf("reading the flags %q: %v", line.args, err)
 	}
 	flags := map[string]string{}
 	fs.Visit(func(f *flag.Flag) { flags[f.Name] = f.Value.String() })
-	answered := &bytes.Buffer{}
-	stdout := line.stdout
-	if stdout == nil {
-		stdout = answered
-	}
+	var stdout, stderr bytes.Buffer
 	err := command.Run(t.Context(), sdk.Call{
-		Args: []string{line.workspace}, Flags: flags, Stdin: line.stdin, Stdout: stdout, Stderr: io.Discard,
-		Apply: line.apply,
+		Args: []string{line.workspace}, Flags: flags, Stdin: line.stdin, Stdout: cmp.Or(line.stdout, io.Writer(&stdout)),
+		Stderr: &stderr, Apply: line.apply,
 	})
-	return answered.String(), err
+	return commandAnswer{stdout: stdout.String(), stderr: stderr.String(), err: err}
+}
+
+// run runs the line as a line of email:ingest, answering stdout and the error.
+func (line commandLine) run(t *testing.T, p *ingester) (string, error) {
+	t.Helper()
+	answer := line.runCommand(t, p.ingestCommand())
+	return answer.stdout, answer.err
+}
+
+// commandTest is one test of the commands of a connected mailbox: its plugin, its database and the gate.
+type commandTest struct {
+	t      *testing.T
+	pool   *pgxpool.Pool
+	plugin *Plugin
+	gate   *fakeGate
+}
+
+// newCommandTest returns a command test over a migrated database, each of change applied to what the host hands over.
+func newCommandTest(t *testing.T, change ...func(*sdk.Deps)) *commandTest {
+	t.Helper()
+	pool, address := newUnmigratedPool(t)
+	deps := sdk.Deps{DatabaseURL: address, ContactMatchMax: testMatchMax, Logger: slog.New(slog.DiscardHandler)}
+	for _, apply := range change {
+		apply(&deps)
+	}
+	plugin, err := Register(deps)
+	if err != nil {
+		t.Fatalf("Register() error = %v, want nil", err)
+	}
+	t.Cleanup(func() { _ = plugin.Stop(context.Background()) })
+	if err := plugin.Migrate(t.Context()); err != nil {
+		t.Fatalf("Migrate() error = %v, want nil", err)
+	}
+	ct := &commandTest{t: t, pool: pool, plugin: plugin, gate: &fakeGate{log: &callLog{}}}
+	plugin.UseTenantGate(ct.gate)
+	return ct
+}
+
+// command returns the command of the plugin named name.
+func (ct *commandTest) command(name string) sdk.Command {
+	ct.t.Helper()
+	for _, command := range ct.plugin.Commands() {
+		if command.Name == name {
+			return command
+		}
+	}
+	ct.t.Fatalf("the plugin offers no %s", name)
+	return sdk.Command{}
+}
+
+// run runs line as a line of the command named name.
+func (ct *commandTest) run(name string, line commandLine) commandAnswer {
+	ct.t.Helper()
+	return line.runCommand(ct.t, ct.command(name))
+}
+
+// exec runs statement in the database of the test, failing it on an error.
+func (ct *commandTest) exec(statement string) {
+	ct.t.Helper()
+	if _, err := ct.pool.Exec(ct.t.Context(), statement); err != nil {
+		ct.t.Fatalf("running %q: %v", statement, err)
+	}
+}
+
+// renameTable makes every read of the table named name in the schema of the plugin fail.
+func (ct *commandTest) renameTable(name string) {
+	ct.t.Helper()
+	ct.exec("ALTER TABLE plugin_email." + name + " RENAME TO renamed")
 }
 
 // ingestLine returns a line of email:ingest feeding raw to the workspace tenant, applying when apply is set.
@@ -538,6 +622,24 @@ func TestFeedMailReportsAnAnswerItCannotWrite(t *testing.T) {
 		if !errors.Is(err, errAnswerLost) {
 			t.Errorf("%s: feedMail() error = %v, want the failed write of the answer", name, err)
 		}
+	}
+}
+
+func TestEachCommandRejectsAWorkspaceThatIsNoID(t *testing.T) {
+	t.Parallel()
+
+	ct := newCommandTest(t)
+
+	for _, name := range []string{"email:ingest", "email:connect-microsoft", "email:disconnect", "email:status"} {
+		answer := ct.run(name, commandLine{workspace: "Acme", stdin: strings.NewReader("")})
+
+		if want := name + `: the workspace "Acme" is no uuid`; !errors.Is(answer.err, gonsole.ErrMisused) ||
+			answer.err.Error() != want {
+			t.Errorf("%s = %v, want the misused line %q", name, answer.err, want)
+		}
+	}
+	if steps := ct.gate.log.steps(); len(steps) != 0 {
+		t.Errorf("the misused lines called %q, want nothing", steps)
 	}
 }
 

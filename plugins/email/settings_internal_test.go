@@ -4,6 +4,7 @@ package email
 
 import (
 	"maps"
+	"net/url"
 	"reflect"
 	"slices"
 	"strings"
@@ -19,6 +20,9 @@ const workspaceMaxBytesSetting = "ALPHONE_EMAIL_WORKSPACE_MAX_BYTES"
 
 // syncWindowSetting is the one duration setting with a ceiling, 720h.
 const syncWindowSetting = "ALPHONE_EMAIL_SYNC_WINDOW"
+
+// pollBatchSetting is the one count setting with a ceiling, the largest page Microsoft answers.
+const pollBatchSetting = "ALPHONE_EMAIL_POLL_BATCH"
 
 // countKeys lists every setting the plugin reads as a whole number.
 var countKeys = []string{
@@ -40,6 +44,9 @@ var countKeys = []string{
 	"ALPHONE_EMAIL_SWEEP_BATCH",
 	"ALPHONE_EMAIL_BODIES_PER_REQUEST",
 	"ALPHONE_EMAIL_LISTS_PER_REQUEST",
+	"ALPHONE_EMAIL_POLL_WORKERS",
+	pollBatchSetting,
+	"ALPHONE_EMAIL_POLL_ATTEMPTS_MAX",
 }
 
 // durationKeys lists every setting the plugin reads as a duration.
@@ -51,7 +58,18 @@ var durationKeys = []string{
 	"ALPHONE_EMAIL_SWEEP_BUDGET",
 	"ALPHONE_EMAIL_ORPHAN_AGE",
 	syncWindowSetting,
+	"ALPHONE_EMAIL_POLL_INTERVAL",
+	"ALPHONE_EMAIL_POLL_CLAIM_INTERVAL",
+	"ALPHONE_EMAIL_POLL_BUDGET",
+	"ALPHONE_EMAIL_POLL_LEASE",
+	"ALPHONE_EMAIL_POLL_BACKOFF_MAX",
+	"ALPHONE_EMAIL_POLL_PAUSE_MAX",
+	"ALPHONE_EMAIL_PROVIDER_TIMEOUT",
+	"ALPHONE_EMAIL_DOWNLOAD_TIMEOUT",
 }
+
+// urlKeys lists every setting the plugin reads as a web address.
+var urlKeys = []string{"ALPHONE_EMAIL_MICROSOFT_GRAPH_URL", "ALPHONE_EMAIL_MICROSOFT_LOGIN_URL"}
 
 // distinctValues sets every setting to a value apart from its default and from every other setting's value.
 var distinctValues = map[string]string{
@@ -80,11 +98,32 @@ var distinctValues = map[string]string{
 	"ALPHONE_EMAIL_SWEEP_BUDGET":            "90s",
 	"ALPHONE_EMAIL_ORPHAN_AGE":              "2h",
 	syncWindowSetting:                       "240h",
+	"ALPHONE_EMAIL_POLL_INTERVAL":           "45s",
+	"ALPHONE_EMAIL_POLL_CLAIM_INTERVAL":     "4s",
+	"ALPHONE_EMAIL_POLL_WORKERS":            "9",
+	pollBatchSetting:                        "60",
+	"ALPHONE_EMAIL_POLL_BUDGET":             "3m",
+	"ALPHONE_EMAIL_POLL_LEASE":              "4m",
+	"ALPHONE_EMAIL_POLL_BACKOFF_MAX":        "20m",
+	"ALPHONE_EMAIL_POLL_PAUSE_MAX":          "12h",
+	"ALPHONE_EMAIL_POLL_ATTEMPTS_MAX":       "6",
+	"ALPHONE_EMAIL_PROVIDER_TIMEOUT":        "25s",
+	"ALPHONE_EMAIL_DOWNLOAD_TIMEOUT":        "1m",
+	"ALPHONE_EMAIL_MICROSOFT_GRAPH_URL":     "https://graph.example.com/v1.0",
+	"ALPHONE_EMAIL_MICROSOFT_LOGIN_URL":     "http://127.0.0.1:4790",
 }
 
 // settingsEnv returns a reader under the program prefix answering only the given variables.
 func settingsEnv(held map[string]string) sdk.Env {
 	return sdk.Env{Prefix: "ALPHONE_", Getenv: func(name string) string { return held[name] }}
+}
+
+// errorText returns the text of err, empty when there is none.
+func errorText(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
 }
 
 func TestReadSettingsAnswersEveryDefaultWhenNothingIsSet(t *testing.T) {
@@ -111,6 +150,16 @@ func TestReadSettingsAnswersEveryDefaultWhenNothingIsSet(t *testing.T) {
 		},
 		sweep: sweepSettings{interval: time.Hour, batch: 100, budget: 10 * time.Minute, orphanAge: 24 * time.Hour},
 		graph: graphCaps{bodiesPerRequest: 2, listsPerRequest: 50},
+		poll: pollSettings{
+			interval: time.Minute, claimInterval: 5 * time.Second, workers: 2, batch: 100, budget: 5 * time.Minute,
+			lease: 6 * time.Minute,
+		},
+		retry: retrySettings{backoffMax: 30 * time.Minute, pauseMax: 24 * time.Hour, attemptsMax: 3},
+		provider: providerSettings{
+			timeout: 30 * time.Second, downloadTimeout: 2 * time.Minute,
+			microsoftGraphURL: &url.URL{Scheme: "https", Host: "graph.microsoft.com", Path: "/v1.0"},
+			microsoftLoginURL: &url.URL{Scheme: "https", Host: "login.microsoftonline.com", Path: "/"},
+		},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("readSettings() = %+v, want the defaults %+v", got, want)
@@ -140,6 +189,16 @@ func TestReadSettingsHoldsTheValueOfEverySetting(t *testing.T) {
 		},
 		sweep: sweepSettings{interval: 2 * time.Second, batch: 3, budget: 90 * time.Second, orphanAge: 2 * time.Hour},
 		graph: graphCaps{bodiesPerRequest: 5, listsPerRequest: 7},
+		poll: pollSettings{
+			interval: 45 * time.Second, claimInterval: 4 * time.Second, workers: 9, batch: 60, budget: 3 * time.Minute,
+			lease: 4 * time.Minute,
+		},
+		retry: retrySettings{backoffMax: 20 * time.Minute, pauseMax: 12 * time.Hour, attemptsMax: 6},
+		provider: providerSettings{
+			timeout: 25 * time.Second, downloadTimeout: time.Minute,
+			microsoftGraphURL: &url.URL{Scheme: "https", Host: "graph.example.com", Path: "/v1.0"},
+			microsoftLoginURL: &url.URL{Scheme: "http", Host: "127.0.0.1:4790", Path: "/"},
+		},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("readSettings() = %+v, want %+v read from each setting", got, want)
@@ -149,7 +208,7 @@ func TestReadSettingsHoldsTheValueOfEverySetting(t *testing.T) {
 func TestReadSettingsNamesTheKeyOfAValueThatDoesNotRead(t *testing.T) {
 	t.Parallel()
 
-	for _, key := range slices.Concat(countKeys, durationKeys) {
+	for _, key := range slices.Concat(countKeys, durationKeys, urlKeys) {
 		t.Run(key, func(t *testing.T) {
 			t.Parallel()
 
@@ -168,7 +227,8 @@ func TestReadSettingsNamesTheFirstGroupWhoseValueDoesNotRead(t *testing.T) {
 	groupKeys := []string{
 		"ALPHONE_EMAIL_MESSAGE_MAX_BYTES", "ALPHONE_EMAIL_MAILS_IN_MEMORY_MAX", "ALPHONE_EMAIL_ATTACHMENT_MAX_BYTES",
 		"ALPHONE_EMAIL_THREAD_WINDOW", "ALPHONE_EMAIL_SWEEP_INTERVAL", "ALPHONE_EMAIL_BODIES_PER_REQUEST",
-		"ALPHONE_EMAIL_LISTS_PER_REQUEST",
+		"ALPHONE_EMAIL_LISTS_PER_REQUEST", "ALPHONE_EMAIL_POLL_INTERVAL", "ALPHONE_EMAIL_POLL_BACKOFF_MAX",
+		"ALPHONE_EMAIL_PROVIDER_TIMEOUT",
 	}
 	for i, first := range groupKeys {
 		unread := map[string]string{}
@@ -246,6 +306,77 @@ func TestReadSettingsTakesASyncWindowOfThirtyDaysAndRejectsALongerOne(t *testing
 	if err == nil || !strings.HasPrefix(err.Error(), syncWindowSetting+": must stand at or below 720h0m0s") {
 		t.Errorf("readSettings() over %s=721h error = %v, want the longer window rejected by its key",
 			syncWindowSetting, err)
+	}
+}
+
+func TestReadSettingsTakesAPageOfAThousandMailsAndRejectsALargerOne(t *testing.T) {
+	t.Parallel()
+
+	got, err := readSettings(sdk.Deps{Env: settingsEnv(map[string]string{pollBatchSetting: "1000"})})
+	if err != nil || got.poll.batch != 1000 {
+		t.Errorf("readSettings() over %s=1000 = %d, %v, want 1000 taken", pollBatchSetting, got.poll.batch, err)
+	}
+
+	_, err = readSettings(sdk.Deps{Env: settingsEnv(map[string]string{pollBatchSetting: "1001"})})
+
+	if err == nil || !strings.HasPrefix(err.Error(), pollBatchSetting+": must stand at or below 1000") {
+		t.Errorf("readSettings() over %s=1001 error = %v, want the larger page rejected by its key", pollBatchSetting, err)
+	}
+}
+
+func TestReadSettingsRejectsPollTimesThatDoNotFit(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		values map[string]string
+		want   string
+	}{
+		"a budget below two calls and two downloads": {
+			map[string]string{"ALPHONE_EMAIL_POLL_BUDGET": "4m59s"},
+			"ALPHONE_EMAIL_POLL_BUDGET: must be at least twice ALPHONE_EMAIL_DOWNLOAD_TIMEOUT 2m0s and " +
+				"ALPHONE_EMAIL_PROVIDER_TIMEOUT 30s together, got 4m59s",
+		},
+		"a budget of two calls and two downloads": {map[string]string{"ALPHONE_EMAIL_POLL_BUDGET": "5m"}, ""},
+		"a lease that ends with the clean up": {
+			map[string]string{"ALPHONE_EMAIL_POLL_LEASE": "5m10s"},
+			"ALPHONE_EMAIL_POLL_LEASE: must stand above ALPHONE_EMAIL_POLL_BUDGET 5m0s and " +
+				"ALPHONE_EMAIL_CLEANUP_TIMEOUT 10s together, got 5m10s",
+		},
+		"a lease that outlives the clean up": {map[string]string{"ALPHONE_EMAIL_POLL_LEASE": "5m11s"}, ""},
+		"a provider timeout above the download timeout": {
+			map[string]string{"ALPHONE_EMAIL_PROVIDER_TIMEOUT": "2m1s"},
+			"ALPHONE_EMAIL_PROVIDER_TIMEOUT: must not exceed ALPHONE_EMAIL_DOWNLOAD_TIMEOUT 2m0s, got 2m1s",
+		},
+		"a provider timeout as long as the download timeout": {
+			map[string]string{"ALPHONE_EMAIL_DOWNLOAD_TIMEOUT": "30s"}, "",
+		},
+		"a longest wait below the interval": {
+			map[string]string{"ALPHONE_EMAIL_POLL_BACKOFF_MAX": "59s"},
+			"ALPHONE_EMAIL_POLL_BACKOFF_MAX: must be at least ALPHONE_EMAIL_POLL_INTERVAL 1m0s, got 59s",
+		},
+		"a longest wait of one interval": {map[string]string{"ALPHONE_EMAIL_POLL_BACKOFF_MAX": "1m"}, ""},
+		"a longest pause below the longest wait": {
+			map[string]string{"ALPHONE_EMAIL_POLL_PAUSE_MAX": "29m"},
+			"ALPHONE_EMAIL_POLL_PAUSE_MAX: must be at least ALPHONE_EMAIL_POLL_BACKOFF_MAX 30m0s, got 29m0s",
+		},
+		"a longest pause of the longest wait": {map[string]string{"ALPHONE_EMAIL_POLL_PAUSE_MAX": "30m"}, ""},
+		"times too long to add up": {
+			map[string]string{
+				"ALPHONE_EMAIL_POLL_BUDGET": "2562047h", "ALPHONE_EMAIL_DOWNLOAD_TIMEOUT": "2562047h",
+			},
+			"ALPHONE_EMAIL_POLL_BUDGET: must be at least twice ALPHONE_EMAIL_DOWNLOAD_TIMEOUT 2562047h0m0s and " +
+				"ALPHONE_EMAIL_PROVIDER_TIMEOUT 30s together, got 2562047h0m0s",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := readSettings(sdk.Deps{Env: settingsEnv(test.values)})
+
+			if got := errorText(err); got != test.want {
+				t.Errorf("readSettings() over %v error = %q, want %q", test.values, got, test.want)
+			}
+		})
 	}
 }
 

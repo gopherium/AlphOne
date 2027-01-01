@@ -5,6 +5,8 @@ package email
 import (
 	"bytes"
 	"context"
+	"errors"
+	"log/slog"
 	"reflect"
 	"slices"
 	"strings"
@@ -261,6 +263,54 @@ func TestIngestPublishesOnlyAfterTheCommit(t *testing.T) {
 	}
 }
 
+// skippedPartMail returns a mail from Maria Perez with one text that reads and one part that does not.
+func skippedPartMail() []byte {
+	return rawMail("From: Maria Perez <maria.perez@example.com>", "To: info@example.com",
+		"Subject: Two files", "MIME-Version: 1.0", `Content-Type: multipart/mixed; boundary="files"`, "",
+		"--files", "Content-Type: text/plain", "", "One file reads and one does not.",
+		"--files", "Content-Type: application/x-foo bar", "", "x", "--files--")
+}
+
+// cancellingWriter is a log output that cancels a context on every line it takes.
+type cancellingWriter struct {
+	// cancel ends the context.
+	cancel context.CancelFunc
+}
+
+// Write cancels the context and takes the whole line.
+func (w cancellingWriter) Write(line []byte) (int, error) {
+	w.cancel()
+	return len(line), nil
+}
+
+func TestIngestPublishesTheEventOfAStoredMailAfterACancel(t *testing.T) {
+	t.Parallel()
+
+	it := newIngestTest(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	it.ingester.logger = slog.New(slog.NewJSONHandler(cancellingWriter{cancel: cancel}, nil))
+	publishErr, isBounded := errors.New("the event was never published"), false
+	it.publisher.hook = func(ctx context.Context, _ map[string]any) {
+		publishErr = ctx.Err()
+		_, isBounded = ctx.Deadline()
+	}
+
+	outcome, err := it.ingester.ingest(ctx, sdk.DefaultTenantID, it.incoming(skippedPartMail(), "file:two-files"))
+
+	if err != nil || outcome != outcomeStored || !errors.Is(ctx.Err(), context.Canceled) {
+		t.Fatalf("ingest() = %q, %v with its caller at %v, want the mail stored and the caller cancelled after its commit",
+			outcome, err, ctx.Err())
+	}
+	if publishErr != nil || !isBounded {
+		t.Errorf("the event was published on a context at %v, bounded %t, want one that goes on up to a deadline",
+			publishErr, isBounded)
+	}
+	if events := it.events(); len(events) != 1 {
+		t.Errorf("the events are %+v, want the one of the stored mail", events)
+	}
+}
+
 func TestIngestStoresAMailThatNamesNoSender(t *testing.T) {
 	t.Parallel()
 
@@ -364,10 +414,7 @@ func TestIngestLogsTheCountOfThePartsItCouldNotRead(t *testing.T) {
 
 	it := newIngestTest(t)
 
-	it.ingest(it.incoming(rawMail("From: Maria Perez <maria.perez@example.com>", "To: info@example.com",
-		"Subject: Two files", "MIME-Version: 1.0", `Content-Type: multipart/mixed; boundary="files"`, "",
-		"--files", "Content-Type: text/plain", "", "One file reads and one does not.",
-		"--files", "Content-Type: application/x-foo bar", "", "x", "--files--"), "file:two-files"))
+	it.ingest(it.incoming(skippedPartMail(), "file:two-files"))
 
 	id := it.mailTitled("Two files")
 	lines := loggedLines(t, it.logged)

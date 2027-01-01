@@ -35,7 +35,7 @@ const refusingDatabaseURL = "postgres://alphone@127.0.0.1:1/none?sslmode=disable
 // wiredBudget bounds how long a test waits for the started plugin to reach a host part.
 const wiredBudget = 10 * time.Second
 
-// overrunGrace is the context a test stops the plugin under while its sweep is held.
+// overrunGrace is the context a test stops the plugin under while one of its jobs is blocked.
 const overrunGrace = 100 * time.Millisecond
 
 // requestMail is a mail of Maria Perez asking for a quote.
@@ -134,32 +134,36 @@ func (p *recordingPublisher) Publish(_ context.Context, name string, _ map[strin
 	p.names = append(p.names, name)
 }
 
-// heldHandler is a log handler that holds every record until release closes, closing entered at the first.
-type heldHandler struct {
+// blockingHandler is a log handler that closes entered at the first record of message and blocks until release closes.
+type blockingHandler struct {
+	message string
 	entered chan struct{}
 	release chan struct{}
 	once    *sync.Once
 }
 
 // Enabled reports every level as enabled.
-func (heldHandler) Enabled(context.Context, slog.Level) bool {
+func (blockingHandler) Enabled(context.Context, slog.Level) bool {
 	return true
 }
 
-// Handle closes entered once and waits for release.
-func (h heldHandler) Handle(context.Context, slog.Record) error {
+// Handle closes entered once and waits for release when record is one of the message, dropping every other one.
+func (h blockingHandler) Handle(_ context.Context, record slog.Record) error {
+	if record.Message != h.message {
+		return nil
+	}
 	h.once.Do(func() { close(h.entered) })
 	<-h.release
 	return nil
 }
 
 // WithAttrs returns the handler itself.
-func (h heldHandler) WithAttrs([]slog.Attr) slog.Handler {
+func (h blockingHandler) WithAttrs([]slog.Attr) slog.Handler {
 	return h
 }
 
 // WithGroup returns the handler itself.
-func (h heldHandler) WithGroup(string) slog.Handler {
+func (h blockingHandler) WithGroup(string) slog.Handler {
 	return h
 }
 
@@ -280,7 +284,10 @@ func TestRegisterNamesTheEmailPluginForADatabaseAddressThatDoesNotParse(t *testi
 func TestStartAndStopAnswerNil(t *testing.T) {
 	t.Parallel()
 
-	p := newPlugin(t)
+	p, err := email.Register(sdk.Deps{DatabaseURL: refusingDatabaseURL, Logger: slog.New(slog.DiscardHandler)})
+	if err != nil {
+		t.Fatalf("Register() error = %v, want nil", err)
+	}
 
 	if err := p.Start(t.Context()); err != nil {
 		t.Errorf("Start() error = %v, want nil", err)
@@ -317,7 +324,7 @@ func TestThePluginTakesEachOptionalPartItUses(t *testing.T) {
 		{"TenantGateConsumer", implements[sdk.TenantGateConsumer](p), true},
 		{"RoleCheckerConsumer", implements[sdk.RoleCheckerConsumer](p), false},
 		{"SettingStoreConsumer", implements[sdk.SettingStoreConsumer](p), true},
-		{"EncrypterConsumer", implements[sdk.EncrypterConsumer](p), false},
+		{"EncrypterConsumer", implements[sdk.EncrypterConsumer](p), true},
 		{"FileStoreConsumer", implements[sdk.FileStoreConsumer](p), true},
 		{"ScreenGate", implements[sdk.ScreenGate](p), true},
 	}
@@ -379,16 +386,27 @@ func TestRolesGiveAdminTheMailboxAndBothDeleteCapabilities(t *testing.T) {
 	}
 }
 
-func TestCommandsOfferEmailIngestUnderTheMailboxCapability(t *testing.T) {
+func TestCommandsOfferEveryWriteUnderTheMailboxCapability(t *testing.T) {
 	t.Parallel()
 
-	got := newPlugin(t).Commands()
+	commands := newPlugin(t).Commands()
 
-	if len(got) != 1 {
-		t.Fatalf("Commands() = %+v, want email:ingest alone", got)
+	var got []string
+	for _, command := range commands {
+		got = append(got, fmt.Sprintf("%s %v writes %t under %q", command.Name, command.Args, command.Writes,
+			command.Capability))
+		if command.Summary == "" {
+			t.Errorf("Commands() says nothing about %s, want a summary", command.Name)
+		}
 	}
-	if got[0].Name != "email:ingest" || got[0].Capability != "email.manage_mailbox" {
-		t.Errorf("Commands() = %+v, want email:ingest under email.manage_mailbox", got)
+	want := []string{
+		`email:ingest [workspace] writes true under "email.manage_mailbox"`,
+		`email:connect-microsoft [workspace] writes true under "email.manage_mailbox"`,
+		`email:disconnect [workspace] writes true under "email.manage_mailbox"`,
+		`email:status [workspace] writes false under ""`,
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("Commands() = %q, want %q", got, want)
 	}
 }
 
@@ -528,36 +546,51 @@ func TestStartSweepsTheQueueThroughTheFileStoreThePluginIsHanded(t *testing.T) {
 	}
 }
 
-func TestStopAnswersTheErrorOfItsContextWhenTheSweepOverrunsIt(t *testing.T) {
+func TestStopNamesTheJobThatOverrunsItsContext(t *testing.T) {
 	t.Parallel()
 
-	held := heldHandler{entered: make(chan struct{}), release: make(chan struct{}), once: &sync.Once{}}
-	p, err := email.Register(sdk.Deps{
-		DatabaseURL: refusingDatabaseURL, Logger: slog.New(held),
-		Env: settingsOf(map[string]string{"ALPHONE_EMAIL_SWEEP_INTERVAL": "1ms"}),
-	})
-	if err != nil {
-		t.Fatalf("Register() error = %v, want nil", err)
-	}
-	t.Cleanup(func() {
-		close(held.release)
-		_ = p.Stop(context.Background())
-	})
-	if err := p.Start(t.Context()); err != nil {
-		t.Fatalf("Start() error = %v, want nil", err)
-	}
-	select {
-	case <-held.entered:
-	case <-time.After(wiredBudget):
-		t.Fatalf("the sweep logged nothing within %v, want its failed read held in the log", wiredBudget)
-	}
-	ctx, cancel := context.WithTimeout(t.Context(), overrunGrace)
-	defer cancel()
+	for name, test := range map[string]struct {
+		message string
+		want    string
+	}{
+		"the sweep": {
+			"email: could not mark the files left behind for deletion", "email: stop the sweep: context deadline exceeded",
+		},
+		"the poller": {"email: could not claim a mailbox", "email: stop the poller: context deadline exceeded"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			handler := blockingHandler{
+				message: test.message, entered: make(chan struct{}), release: make(chan struct{}), once: &sync.Once{},
+			}
+			p, err := email.Register(sdk.Deps{
+				DatabaseURL: refusingDatabaseURL, Logger: slog.New(handler),
+				Env: settingsOf(map[string]string{"ALPHONE_EMAIL_SWEEP_INTERVAL": "1ms"}),
+			})
+			if err != nil {
+				t.Fatalf("Register() error = %v, want nil", err)
+			}
+			t.Cleanup(func() {
+				close(handler.release)
+				_ = p.Stop(context.Background())
+			})
+			if err := p.Start(t.Context()); err != nil {
+				t.Fatalf("Start() error = %v, want nil", err)
+			}
+			select {
+			case <-handler.entered:
+			case <-time.After(wiredBudget):
+				t.Fatalf("nothing logged %q within %v, want the job blocked in the log", test.message, wiredBudget)
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), overrunGrace)
+			defer cancel()
 
-	err = p.Stop(ctx)
+			err = p.Stop(ctx)
 
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Errorf("Stop() error = %v, want the deadline of its context", err)
+			if !errors.Is(err, context.DeadlineExceeded) || err.Error() != test.want {
+				t.Errorf("Stop() error = %v, want %q", err, test.want)
+			}
+		})
 	}
 }
 

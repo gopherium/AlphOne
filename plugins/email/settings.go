@@ -4,9 +4,12 @@ package email
 
 import (
 	"cmp"
+	"fmt"
+	"net/url"
 	"time"
 
 	"github.com/gopherium/alphone/plugins/email/message"
+	"github.com/gopherium/alphone/plugins/email/microsoft"
 	"github.com/gopherium/alphone/sdk"
 )
 
@@ -63,6 +66,35 @@ const (
 	defaultBodiesPerRequest = 2
 	// defaultListsPerRequest is the most lists one graph request reads when ALPHONE_EMAIL_LISTS_PER_REQUEST is unset.
 	defaultListsPerRequest = 50
+	// defaultPollInterval is the pause between two reads of a mailbox when ALPHONE_EMAIL_POLL_INTERVAL is unset.
+	defaultPollInterval = time.Minute
+	// defaultPollClaimInterval is the pause of a free worker when ALPHONE_EMAIL_POLL_CLAIM_INTERVAL is unset.
+	defaultPollClaimInterval = 5 * time.Second
+	// defaultPollWorkers is the most mailboxes a process reads at once when ALPHONE_EMAIL_POLL_WORKERS is unset.
+	defaultPollWorkers = 2
+	// defaultPollBatch is the most mails on one page of a listing when ALPHONE_EMAIL_POLL_BATCH is unset.
+	defaultPollBatch = 100
+	// defaultPollBudget is how long one read of a mailbox may run when ALPHONE_EMAIL_POLL_BUDGET is unset.
+	defaultPollBudget = 5 * time.Minute
+	// defaultPollLease is how long a mailbox stays with its worker when ALPHONE_EMAIL_POLL_LEASE is unset.
+	defaultPollLease = 6 * time.Minute
+	// defaultPollBackoffMax is the longest wait after failures when ALPHONE_EMAIL_POLL_BACKOFF_MAX is unset.
+	defaultPollBackoffMax = 30 * time.Minute
+	// defaultPollPauseMax is the longest pause a provider gets when ALPHONE_EMAIL_POLL_PAUSE_MAX is unset.
+	defaultPollPauseMax = 24 * time.Hour
+	// defaultPollAttemptsMax is the most unfinished tries of one mail when ALPHONE_EMAIL_POLL_ATTEMPTS_MAX is unset.
+	defaultPollAttemptsMax = 3
+	// defaultProviderTimeout bounds one call to a mail provider when ALPHONE_EMAIL_PROVIDER_TIMEOUT is unset.
+	defaultProviderTimeout = 30 * time.Second
+	// defaultDownloadTimeout bounds the download of one raw mail when ALPHONE_EMAIL_DOWNLOAD_TIMEOUT is unset.
+	defaultDownloadTimeout = 2 * time.Minute
+)
+
+var (
+	// defaultMicrosoftGraphURL is where Microsoft Graph answers when ALPHONE_EMAIL_MICROSOFT_GRAPH_URL is unset.
+	defaultMicrosoftGraphURL = &url.URL{Scheme: "https", Host: "graph.microsoft.com", Path: "/v1.0"}
+	// defaultMicrosoftLoginURL is where Microsoft hands out tokens when ALPHONE_EMAIL_MICROSOFT_LOGIN_URL is unset.
+	defaultMicrosoftLoginURL = &url.URL{Scheme: "https", Host: "login.microsoftonline.com", Path: "/"}
 )
 
 // settings holds every limit and interval the email plugin reads from the environment.
@@ -79,6 +111,12 @@ type settings struct {
 	sweep sweepSettings
 	// graph bounds what one graph request reads of the stored mail.
 	graph graphCaps
+	// poll paces the loop that reads the connected mailboxes.
+	poll pollSettings
+	// retry bounds the waits after a failed read and the tries of one mail.
+	retry retrySettings
+	// provider bounds the calls to a mail provider and says where Microsoft answers them.
+	provider providerSettings
 }
 
 // mailCaps bound how many mails a process holds and how much of each one it keeps and publishes.
@@ -113,9 +151,9 @@ type timeLimits struct {
 	threadWindow time.Duration
 	// retryWindow is how long a mail that keeps failing is tried again before it is set aside.
 	retryWindow time.Duration
-	// cleanupTimeout bounds the queueing of a failed run's files for deletion and the record of its failure.
+	// cleanupTimeout bounds each step that outlives its caller, such as the record of a failure or the event of a mail.
 	cleanupTimeout time.Duration
-	// syncWindow is how long ago a mail a mailbox sync brought in was received before a delete takes it whole.
+	// syncWindow is how far back a connected mailbox is read and how old its mail must be before a delete takes it whole.
 	syncWindow time.Duration
 }
 
@@ -139,7 +177,45 @@ type graphCaps struct {
 	listsPerRequest int
 }
 
-// readSettings returns every email setting from the environment, an error naming the first setting that does not read.
+// pollSettings pace the loop that reads the connected mailboxes.
+type pollSettings struct {
+	// interval is the pause between two reads of one mailbox.
+	interval time.Duration
+	// claimInterval is the pause of a free worker before it looks for a due mailbox again.
+	claimInterval time.Duration
+	// workers is the most mailboxes one process reads at once.
+	workers int
+	// batch is the most mails on one page of a listing and the most failed mails one read tries again.
+	batch int
+	// budget is how long one read of a mailbox may run.
+	budget time.Duration
+	// lease is how long a mailbox stays with the worker that took it.
+	lease time.Duration
+}
+
+// retrySettings bound the waits after a failed read of a mailbox and the tries of one mail.
+type retrySettings struct {
+	// backoffMax is the longest wait after failures in a row.
+	backoffMax time.Duration
+	// pauseMax is the longest pause a provider that asks for one gets.
+	pauseMax time.Duration
+	// attemptsMax is the most tries in a row of a mail that ends the process, runs out of time or panics.
+	attemptsMax int
+}
+
+// providerSettings bound the calls to a mail provider and say where Microsoft answers them.
+type providerSettings struct {
+	// timeout bounds one listing, one token and the wait for the first byte of a download.
+	timeout time.Duration
+	// downloadTimeout bounds the whole download of one raw mail.
+	downloadTimeout time.Duration
+	// microsoftGraphURL is the address Microsoft Graph answers under.
+	microsoftGraphURL *url.URL
+	// microsoftLoginURL is the address Microsoft hands out tokens under.
+	microsoftLoginURL *url.URL
+}
+
+// readSettings returns every email setting from the environment, an error naming the first that does not read or fit.
 func readSettings(deps sdk.Deps) (settings, error) {
 	parse, parseErr := readParseLimits(deps)
 	caps, capsErr := readMailCaps(deps)
@@ -147,10 +223,22 @@ func readSettings(deps sdk.Deps) (settings, error) {
 	times, timesErr := readTimeLimits(deps)
 	sweep, sweepErr := readSweepSettings(deps)
 	graph, graphErr := readGraphCaps(deps)
-	if err := cmp.Or(parseErr, capsErr, filesErr, timesErr, sweepErr, graphErr); err != nil {
+	poll, pollErr := readPollSettings(deps)
+	retry, retryErr := readRetrySettings(deps)
+	provider, providerErr := readProviderSettings(deps)
+	if err := cmp.Or(
+		parseErr, capsErr, filesErr, timesErr, sweepErr, graphErr, pollErr, retryErr, providerErr,
+	); err != nil {
 		return settings{}, err
 	}
-	return settings{parse: parse, caps: caps, files: files, times: times, sweep: sweep, graph: graph}, nil
+	s := settings{
+		parse: parse, caps: caps, files: files, times: times, sweep: sweep, graph: graph,
+		poll: poll, retry: retry, provider: provider,
+	}
+	if err := checkPollTimes(deps, s); err != nil {
+		return settings{}, err
+	}
+	return s, nil
 }
 
 // readParseLimits returns the limits Parse and ReadHeaders read one raw mail within.
@@ -296,4 +384,87 @@ func readGraphCaps(deps sdk.Deps) (graphCaps, error) {
 		return graphCaps{}, err
 	}
 	return graphCaps{bodiesPerRequest: bodiesPerRequest, listsPerRequest: listsPerRequest}, nil
+}
+
+// readPollSettings returns the pace of the loop that reads the connected mailboxes.
+func readPollSettings(deps sdk.Deps) (pollSettings, error) {
+	env := deps.Env.Within("EMAIL_")
+	interval, intervalErr := env.Duration("POLL_INTERVAL", defaultPollInterval)
+	claimInterval, claimIntervalErr := env.Duration("POLL_CLAIM_INTERVAL", defaultPollClaimInterval)
+	workers, workersErr := env.Count("POLL_WORKERS", defaultPollWorkers)
+	batch, batchErr := env.Count("POLL_BATCH", defaultPollBatch, sdk.AtMost(microsoft.MaxPageSize))
+	budget, budgetErr := env.Duration("POLL_BUDGET", defaultPollBudget)
+	lease, leaseErr := env.Duration("POLL_LEASE", defaultPollLease)
+	if err := cmp.Or(intervalErr, claimIntervalErr, workersErr, batchErr, budgetErr, leaseErr); err != nil {
+		return pollSettings{}, err
+	}
+	return pollSettings{
+		interval: interval, claimInterval: claimInterval, workers: workers, batch: batch, budget: budget, lease: lease,
+	}, nil
+}
+
+// readRetrySettings returns the longest waits after a failed read of a mailbox and the most tries of one mail.
+func readRetrySettings(deps sdk.Deps) (retrySettings, error) {
+	env := deps.Env.Within("EMAIL_")
+	backoffMax, err := env.Duration("POLL_BACKOFF_MAX", defaultPollBackoffMax)
+	if err != nil {
+		return retrySettings{}, err
+	}
+	pauseMax, err := env.Duration("POLL_PAUSE_MAX", defaultPollPauseMax)
+	if err != nil {
+		return retrySettings{}, err
+	}
+	attemptsMax, err := env.Count("POLL_ATTEMPTS_MAX", defaultPollAttemptsMax)
+	if err != nil {
+		return retrySettings{}, err
+	}
+	return retrySettings{backoffMax: backoffMax, pauseMax: pauseMax, attemptsMax: attemptsMax}, nil
+}
+
+// readProviderSettings returns the timeouts of the calls to a mail provider and the addresses of Microsoft.
+func readProviderSettings(deps sdk.Deps) (providerSettings, error) {
+	env := deps.Env.Within("EMAIL_")
+	timeout, err := env.Duration("PROVIDER_TIMEOUT", defaultProviderTimeout)
+	if err != nil {
+		return providerSettings{}, err
+	}
+	downloadTimeout, err := env.Duration("DOWNLOAD_TIMEOUT", defaultDownloadTimeout)
+	if err != nil {
+		return providerSettings{}, err
+	}
+	graphURL, err := sdk.Parse(env, "MICROSOFT_GRAPH_URL", defaultMicrosoftGraphURL, microsoft.ParseBaseURL)
+	if err != nil {
+		return providerSettings{}, err
+	}
+	loginURL, err := sdk.Parse(env, "MICROSOFT_LOGIN_URL", defaultMicrosoftLoginURL, microsoft.ParseBaseURL)
+	if err != nil {
+		return providerSettings{}, err
+	}
+	return providerSettings{
+		timeout: timeout, downloadTimeout: downloadTimeout, microsoftGraphURL: graphURL, microsoftLoginURL: loginURL,
+	}, nil
+}
+
+// checkPollTimes returns an error naming the first time of s that does not fit the others.
+func checkPollTimes(deps sdk.Deps, s settings) error {
+	key := deps.Env.Within("EMAIL_").Key
+	switch {
+	case s.provider.timeout > s.provider.downloadTimeout:
+		return fmt.Errorf("%s: must not exceed %s %v, got %v",
+			key("PROVIDER_TIMEOUT"), key("DOWNLOAD_TIMEOUT"), s.provider.downloadTimeout, s.provider.timeout)
+	case s.poll.budget/2-s.provider.timeout < s.provider.downloadTimeout:
+		return fmt.Errorf("%s: must be at least twice %s %v and %s %v together, got %v", key("POLL_BUDGET"),
+			key("DOWNLOAD_TIMEOUT"), s.provider.downloadTimeout, key("PROVIDER_TIMEOUT"), s.provider.timeout,
+			s.poll.budget)
+	case s.poll.lease-s.poll.budget <= s.times.cleanupTimeout:
+		return fmt.Errorf("%s: must stand above %s %v and %s %v together, got %v", key("POLL_LEASE"),
+			key("POLL_BUDGET"), s.poll.budget, key("CLEANUP_TIMEOUT"), s.times.cleanupTimeout, s.poll.lease)
+	case s.retry.backoffMax < s.poll.interval:
+		return fmt.Errorf("%s: must be at least %s %v, got %v",
+			key("POLL_BACKOFF_MAX"), key("POLL_INTERVAL"), s.poll.interval, s.retry.backoffMax)
+	case s.retry.pauseMax < s.retry.backoffMax:
+		return fmt.Errorf("%s: must be at least %s %v, got %v",
+			key("POLL_PAUSE_MAX"), key("POLL_BACKOFF_MAX"), s.retry.backoffMax, s.retry.pauseMax)
+	}
+	return nil
 }

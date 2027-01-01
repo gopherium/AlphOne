@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/gopherium/alphone/plugins/email/provider"
 	"github.com/gopherium/alphone/sdk"
 )
 
@@ -25,6 +27,12 @@ const failingRef = "file:failing"
 
 // retryWindow is how long a mail may keep failing in the failure tests.
 const retryWindow = 6 * time.Hour
+
+// storageReasons lists the reasons an ingest sets a mail aside for.
+var storageReasons = []string{"permanent_database_error", "temporary_database_error", "file_store_error"}
+
+// attemptReasons lists the reasons a read of a connected mailbox writes for one try of a mail.
+var attemptReasons = []string{"provider_error", "not_found", "interrupted", "too_slow", "panic"}
 
 // failingMailbox returns a pool over a migrated database whose default workspace holds a mailbox, beside the mailbox.
 func failingMailbox(t *testing.T) (*pgxpool.Pool, mailbox) {
@@ -61,18 +69,18 @@ func TestMigrateCreatesTheFailedMailTable(t *testing.T) {
 	}
 }
 
-func TestTheFailedMailTableTakesTheThreeReasonsOnly(t *testing.T) {
+func TestTheFailedMailTableTakesTheEightReasonsOnly(t *testing.T) {
 	t.Parallel()
 
 	pool, box := failingMailbox(t)
-	for _, reason := range []string{permanentDatabaseError, temporaryDatabaseError, fileStoreError} {
+	for _, reason := range slices.Concat(storageReasons, attemptReasons) {
 		record(t, pool, box, "file:"+reason, reason, mailReceived)
 	}
 
 	err := recordFailure(t.Context(), pool, sdk.DefaultTenantID, box.id, failingRef, "database", mailReceived)
 
 	if code := pgCode(err); code != checkViolation {
-		t.Errorf("recordFailure() with the reason database error = %v, want the check to refuse it", err)
+		t.Errorf("recordFailure() with the reason database error = %v, want the check to reject it", err)
 	}
 }
 
@@ -97,6 +105,10 @@ func TestFailureReasonNamesWhatFailed(t *testing.T) {
 		"a run the sweep took":       {errFilesSwept, temporaryDatabaseError},
 		"a file store that is down":  {fmt.Errorf("%w: %w", errFileStore, errStoreDown), fileStoreError},
 		"a file store over postgres": {fmt.Errorf("%w: %w", errFileStore, &pgconn.PgError{Code: "23505"}), fileStoreError},
+		"a failed download":          {fmt.Errorf("read: %w: %w", errDownload, errDownloadFailed), providerError},
+		"a download out of time":     {fmt.Errorf("read: %w: %w", errDownload, context.DeadlineExceeded), providerError},
+		"a mail that is gone":        {fmt.Errorf("read: %w: %w", errDownload, provider.ErrMessageNotFound), mailNotFound},
+		"a panic":                    {errMailPanicked, attemptPanicked},
 	} {
 		if got := failureReason(test.err); got != test.want {
 			t.Errorf("failureReason() of %s = %q, want %q", name, got, test.want)
@@ -108,22 +120,23 @@ func TestRecordFailureKeepsTheReferenceAndTheReasonOnly(t *testing.T) {
 	t.Parallel()
 
 	pool, box := failingMailbox(t)
-	reason := failureReason(fmt.Errorf("refused maria.perez@example.com: %w", &pgconn.PgError{Code: checkViolation}))
+	reason := failureReason(fmt.Errorf("rejected maria.perez@example.com: %w", &pgconn.PgError{Code: checkViolation}))
 
 	record(t, pool, box, failingRef, reason, mailReceived)
 
-	var held string
+	var row string
 	if err := pool.QueryRow(t.Context(), `SELECT (to_jsonb(f) - 'first_failed_at' - 'last_failed_at')::text
-		FROM plugin_email.failed_mail f`).Scan(&held); err != nil {
+		FROM plugin_email.failed_mail f`).Scan(&row); err != nil {
 		t.Fatalf("reading the failure: %v", err)
 	}
 	columns := map[string]any{}
-	if err := json.Unmarshal([]byte(held), &columns); err != nil {
-		t.Fatalf("decoding the failure %s: %v", held, err)
+	if err := json.Unmarshal([]byte(row), &columns); err != nil {
+		t.Fatalf("decoding the failure %s: %v", row, err)
 	}
 	want := map[string]any{
 		"tenant_id": sdk.DefaultTenantID.String(), "mailbox_id": box.id.String(), "provider_ref": failingRef,
-		"reason": permanentDatabaseError, "attempts": float64(1),
+		"reason": permanentDatabaseError, "attempts": float64(1), "received_at": nil, "sent_copy": false,
+		"backfill": false, "provider_thread_id": "", "unfinished_attempts": float64(0), "next_attempt_at": nil,
 	}
 	if !reflect.DeepEqual(columns, want) {
 		t.Errorf("the failure holds %v beside its two times, want only the reference, a fixed reason and the attempts %v",
@@ -133,8 +146,8 @@ func TestRecordFailureKeepsTheReferenceAndTheReasonOnly(t *testing.T) {
 		!failure.lastFailedAt.Equal(mailReceived) {
 		t.Errorf("the failure = %+v, want it first and last failed at %v", failure, mailReceived)
 	}
-	if strings.Contains(held, "@") {
-		t.Errorf("the failure %s names an address, want none", held)
+	if strings.Contains(row, "@") {
+		t.Errorf("the failure %s names an address, want none", row)
 	}
 }
 
@@ -151,6 +164,26 @@ func TestRecordFailureCountsEachAttemptAndKeepsTheFirstTime(t *testing.T) {
 	}
 	if got := heldFailure(t, pool, box, failingRef); !reflect.DeepEqual(got, want) {
 		t.Errorf("the failure after two attempts = %+v, want %+v", got, want)
+	}
+}
+
+func TestRecordFailureCountsAnInterruptedTryOnce(t *testing.T) {
+	t.Parallel()
+
+	pool, box := failingMailbox(t)
+	nextAttempt := mailReceived.Add(time.Minute)
+	interrupted := failedMailAt(failingRef, attemptInterrupted, mailReceived, nextAttempt)
+	interrupted.failure.attempts, interrupted.failure.unfinishedAttempts = 2, 2
+	storeFailures(t, pool, sdk.DefaultTenantID, box, interrupted)
+
+	record(t, pool, box, failingRef, temporaryDatabaseError, mailReceived.Add(time.Second))
+
+	want := failedMail{
+		reason: temporaryDatabaseError, firstFailedAt: mailReceived, lastFailedAt: mailReceived.Add(time.Second),
+		attempts: 2, nextAttemptAt: nextAttempt,
+	}
+	if got := heldFailure(t, pool, box, failingRef); got != want {
+		t.Errorf("the failure of a started try = %+v, want the try counted once and finished, %+v", got, want)
 	}
 }
 
@@ -223,6 +256,320 @@ func TestIsSetAsideAtOnceForAPermanentErrorAndPastTheWindowForAnyOther(t *testin
 	}
 }
 
+func TestAnInterruptedMailIsNeverSetAsideByIngest(t *testing.T) {
+	t.Parallel()
+
+	failure := failedMail{
+		reason: attemptInterrupted, firstFailedAt: mailReceived, lastFailedAt: mailReceived, attempts: 5,
+		unfinishedAttempts: 5,
+	}
+
+	if failure.isSetAside(mailReceived.Add(retryWindow+time.Second), retryWindow) {
+		t.Error("isSetAside() of an interrupted mail past the window = true, want its next try read")
+	}
+}
+
+// microsoftRef is the provider reference of the mail the tests of a try read from a connected mailbox.
+const microsoftRef = "microsoft:AAMkAGI2"
+
+// mustStartAttempt starts a try of the mail in under the lease of conn, failing the test on an error.
+func mustStartAttempt(t *testing.T, db statementRunner, conn connection, in Incoming, wait time.Duration) {
+	t.Helper()
+	if err := startAttempt(t.Context(), db, conn, in, wait); err != nil {
+		t.Fatalf("startAttempt() error = %v, want nil", err)
+	}
+}
+
+func TestStartAttemptLeavesAllASecondTryNeeds(t *testing.T) {
+	t.Parallel()
+
+	pool, conn := claimedConnection(t)
+	box := mailbox{id: conn.mailboxID}
+	startTime := databaseTime(t, pool)
+	in := Incoming{
+		MailboxID: conn.mailboxID, ProviderRef: microsoftRef, ProviderThreadID: "microsoft:conversation",
+		ReceivedAt: mailReceived, SentCopy: true, Backfill: true,
+	}
+
+	mustStartAttempt(t, pool, conn, in, time.Minute)
+
+	failure := heldFailure(t, pool, box, microsoftRef)
+	want := failedMail{
+		reason: attemptInterrupted, firstFailedAt: failure.firstFailedAt, lastFailedAt: failure.firstFailedAt,
+		attempts: 1, unfinishedAttempts: 1, nextAttemptAt: failure.firstFailedAt.Add(time.Minute),
+	}
+	if failure != want || !isRecent(t, pool, failure.firstFailedAt, startTime) {
+		t.Errorf("the failure of a started try = %+v, want it interrupted now and tried a minute later, %+v", failure, want)
+	}
+	if mails, err := readDueMails(t.Context(), pool, conn, 10); err != nil || len(mails) != 0 {
+		t.Errorf("readDueMails() before the next try = %+v, %v, want none", mails, err)
+	}
+	_, err := pool.Exec(t.Context(), "UPDATE plugin_email.failed_mail SET next_attempt_at = first_failed_at")
+	if err != nil {
+		t.Fatalf("letting the next try come: %v", err)
+	}
+	want.nextAttemptAt = failure.firstFailedAt
+	mails, err := readDueMails(t.Context(), pool, conn, 10)
+	if err != nil || !reflect.DeepEqual(mails, []dueMail{{in: in, failure: want}}) {
+		t.Errorf("readDueMails() = %+v, %v, want the mail as the first try had it, %+v", mails, err, in)
+	}
+}
+
+func TestStartAttemptFillsAFailureWithNoReceivedTime(t *testing.T) {
+	t.Parallel()
+
+	pool, conn := claimedConnection(t)
+	record(t, pool, mailbox{id: conn.mailboxID}, microsoftRef, temporaryDatabaseError, mailReceived)
+	in := Incoming{
+		MailboxID: conn.mailboxID, ProviderRef: microsoftRef, ProviderThreadID: "microsoft:conversation",
+		ReceivedAt: mailReceived, SentCopy: true, Backfill: true,
+	}
+
+	mustStartAttempt(t, pool, conn, in, 0)
+
+	if mails, err := readDueMails(t.Context(), pool, conn, 10); err != nil || len(mails) != 1 ||
+		!reflect.DeepEqual(mails[0].in, in) {
+		t.Errorf("readDueMails() = %+v, %v, want all a second try needs, %+v", mails, err, in)
+	}
+}
+
+func TestStartAttemptOfAFailedMailCountsTheTryAndKeepsTheFirstTime(t *testing.T) {
+	t.Parallel()
+
+	pool, conn := claimedConnection(t)
+	box := mailbox{id: conn.mailboxID}
+	mail := failedMailAt(microsoftRef, attemptTooSlow, mailReceived, mailReceived)
+	mail.failure.attempts, mail.failure.unfinishedAttempts, mail.in.Backfill = 4, 1, true
+	storeFailures(t, pool, sdk.DefaultTenantID, box, mail)
+
+	mustStartAttempt(t, pool, conn, mail.in, 8*time.Minute)
+
+	failure := heldFailure(t, pool, box, microsoftRef)
+	want := failedMail{
+		reason: attemptInterrupted, firstFailedAt: mailReceived, lastFailedAt: failure.lastFailedAt, attempts: 5,
+		unfinishedAttempts: 2, nextAttemptAt: failure.lastFailedAt.Add(8 * time.Minute),
+	}
+	if failure != want || !isRecent(t, pool, failure.lastFailedAt, conn.readAt) {
+		t.Errorf("the failure of the next try = %+v, want %+v", failure, want)
+	}
+}
+
+func TestFailAttemptStoresTheReasonAndTheNextTry(t *testing.T) {
+	t.Parallel()
+
+	pool, conn := claimedConnection(t)
+	box := mailbox{id: conn.mailboxID}
+	for reason, unfinished := range map[string]int{
+		temporaryDatabaseError: 0, fileStoreError: 0, providerError: 0, mailNotFound: 0,
+		attemptInterrupted: 2, attemptTooSlow: 2, attemptPanicked: 2,
+	} {
+		in := Incoming{ProviderRef: "microsoft:" + reason, ReceivedAt: mailReceived}
+		mustStartAttempt(t, pool, conn, in, time.Minute)
+		mustStartAttempt(t, pool, conn, in, time.Minute)
+		startTime := databaseTime(t, pool)
+
+		err := failAttempt(t.Context(), pool, conn, in.ProviderRef, reason, 4*time.Minute)
+
+		failure := heldFailure(t, pool, box, in.ProviderRef)
+		want := failedMail{
+			reason: reason, firstFailedAt: failure.firstFailedAt, lastFailedAt: failure.lastFailedAt, attempts: 2,
+			unfinishedAttempts: unfinished, nextAttemptAt: failure.lastFailedAt.Add(4 * time.Minute),
+		}
+		if err != nil || failure != want || !isRecent(t, pool, failure.lastFailedAt, startTime) {
+			t.Errorf("failAttempt() for %s = %v and the failure = %+v, want %+v", reason, err, failure, want)
+		}
+	}
+}
+
+func TestSetMailAsideLeavesNoNextTry(t *testing.T) {
+	t.Parallel()
+
+	pool, conn := claimedConnection(t)
+	mustStartAttempt(t, pool, conn, Incoming{ProviderRef: microsoftRef, ReceivedAt: mailReceived}, time.Minute)
+
+	err := setMailAside(t.Context(), pool, conn, microsoftRef, attemptInterrupted)
+
+	failure := heldFailure(t, pool, mailbox{id: conn.mailboxID}, microsoftRef)
+	if err != nil || failure.reason != attemptInterrupted || failure.unfinishedAttempts != 1 ||
+		!failure.nextAttemptAt.IsZero() {
+		t.Errorf("setMailAside() = %v and the failure = %+v, want it kept with no next try", err, failure)
+	}
+}
+
+func TestUndoAttemptLeavesTheMailAsItWasBeforeTheTry(t *testing.T) {
+	t.Parallel()
+
+	pool, conn := claimedConnection(t)
+	box := mailbox{id: conn.mailboxID}
+	newMail := Incoming{ProviderRef: "microsoft:never-failed", ReceivedAt: mailReceived}
+	failed := failedMailAt(microsoftRef, providerError, mailReceived, mailReceived.Add(time.Hour))
+	failed.failure.lastFailedAt, failed.failure.attempts = mailReceived.Add(time.Minute), 3
+	setAside := failedMailAt("microsoft:set-aside", attemptPanicked, mailReceived, time.Time{})
+	setAside.failure.attempts, setAside.failure.unfinishedAttempts = 4, 3
+	storeFailures(t, pool, sdk.DefaultTenantID, box, failed, setAside)
+
+	for _, mail := range []dueMail{{in: newMail}, failed, setAside} {
+		mustStartAttempt(t, pool, conn, mail.in, time.Minute)
+		if err := undoAttempt(t.Context(), pool, conn, mail.in.ProviderRef, mail.failure); err != nil {
+			t.Errorf("undoAttempt() of %s error = %v, want nil", mail.in.ProviderRef, err)
+		}
+		failure, _, err := readFailedMail(t.Context(), pool, sdk.DefaultTenantID, box.id, mail.in.ProviderRef)
+		if err != nil || failure != mail.failure {
+			t.Errorf("the failure of %s = %+v, %v, want it as before the try, %+v", mail.in.ProviderRef, failure, err,
+				mail.failure)
+		}
+	}
+	want := []string{microsoftRef, "microsoft:set-aside"}
+	if refs := failedRefs(t, pool, sdk.DefaultTenantID); !slices.Equal(refs, want) {
+		t.Errorf("the workspace keeps the failures %q, want no trace of the mail that never failed", refs)
+	}
+}
+
+func TestSkipMailDeletesTheFailureAndKeepsTheReference(t *testing.T) {
+	t.Parallel()
+
+	pool, conn := claimedConnection(t)
+	mustStartAttempt(t, pool, conn, Incoming{ProviderRef: microsoftRef, ReceivedAt: mailReceived}, time.Minute)
+	mustStartAttempt(t, pool, conn, Incoming{ProviderRef: "microsoft:other", ReceivedAt: mailReceived}, time.Minute)
+
+	for _, ref := range []string{microsoftRef, "microsoft:with-no-failure"} {
+		if err := skipMail(t.Context(), pool, conn, ref); err != nil {
+			t.Errorf("skipMail() of %s error = %v, want nil", ref, err)
+		}
+	}
+
+	if refs := failedRefs(t, pool, sdk.DefaultTenantID); !slices.Equal(refs, []string{"microsoft:other"}) {
+		t.Errorf("the workspace keeps the failures %q, want the mail that was not skipped", refs)
+	}
+	if rows := countRows(t, pool, "SELECT count(*) FROM plugin_email.mailbox_connections WHERE skipped_refs = $1",
+		[]string{microsoftRef, "microsoft:with-no-failure"}); rows != 1 {
+		t.Error("the connection holds other skipped references, want both in their order")
+	}
+}
+
+func TestADisconnectWaitsForATryThatIsBeingStored(t *testing.T) {
+	t.Parallel()
+
+	pool, conn := claimedConnection(t)
+	attempt, disconnect := beginTx(t, pool), beginTx(t, pool)
+	mustStartAttempt(t, attempt, conn, Incoming{ProviderRef: microsoftRef, ReceivedAt: mailReceived}, time.Minute)
+	if _, err := disconnect.Exec(t.Context(), heldLockTimeout); err != nil {
+		t.Fatalf("bounding the lock wait of the disconnect: %v", err)
+	}
+
+	_, err := deleteConnection(t.Context(), disconnect, sdk.DefaultTenantID)
+
+	if pgCode(err) != lockNotGranted {
+		t.Fatalf("deleteConnection() beside an open try error = %v, want it to wait", err)
+	}
+	if err := attempt.Commit(t.Context()); err != nil {
+		t.Fatalf("committing the try: %v", err)
+	}
+	deletedFailures, err := deleteConnection(t.Context(), beginTx(t, pool), sdk.DefaultTenantID)
+	if err != nil || deletedFailures != 1 {
+		t.Errorf("deleteConnection() after the try = %d, %v, want its failed mail deleted", deletedFailures, err)
+	}
+}
+
+func TestReadDueMailsAnswersTheLongestOverdueFirst(t *testing.T) {
+	t.Parallel()
+
+	pool, conn := claimedConnection(t)
+	box, now := mailbox{id: conn.mailboxID}, databaseTime(t, pool)
+	storeFailures(t, pool, sdk.DefaultTenantID, box,
+		failedMailAt("microsoft:third", providerError, mailReceived, now.Add(-time.Minute)),
+		failedMailAt("microsoft:first", providerError, mailReceived, now.Add(-time.Hour)),
+		failedMailAt("microsoft:second", providerError, mailReceived, now.Add(-time.Minute)),
+		failedMailAt("microsoft:later", providerError, mailReceived, now.Add(time.Hour)),
+		failedMailAt("microsoft:set-aside", providerError, mailReceived, time.Time{}))
+
+	for limit, want := range map[int][]string{
+		2: {"microsoft:first", "microsoft:second"}, 10: {"microsoft:first", "microsoft:second", "microsoft:third"},
+	} {
+		mails, err := readDueMails(t.Context(), pool, conn, limit)
+
+		if refs := mapEach(mails, func(mail dueMail) string { return mail.in.ProviderRef }); err != nil ||
+			!slices.Equal(refs, want) {
+			t.Errorf("readDueMails() of at most %d = %q, %v, want %q", limit, refs, err, want)
+		}
+	}
+}
+
+func TestReadDueMailsLeavesOutAFailureWithNoReceivedTime(t *testing.T) {
+	t.Parallel()
+
+	pool, conn := claimedConnection(t)
+	record(t, pool, mailbox{id: conn.mailboxID}, microsoftRef, temporaryDatabaseError, mailReceived)
+	if err := failAttempt(t.Context(), pool, conn, microsoftRef, temporaryDatabaseError, 0); err != nil {
+		t.Fatalf("failAttempt() error = %v, want nil", err)
+	}
+
+	mails, err := readDueMails(t.Context(), pool, conn, 10)
+
+	if err != nil || len(mails) != 0 {
+		t.Errorf("readDueMails() = %+v, %v, want no mail and no error", mails, err)
+	}
+}
+
+func TestReadSetAsideMailsAnswersTheNewestFirstAndCountsAll(t *testing.T) {
+	t.Parallel()
+
+	pool, conn := claimedConnection(t)
+	box, later := mailbox{id: conn.mailboxID}, mailReceived.Add(time.Hour)
+	acme := storeWorkspace(t, pool)
+	storeFailures(t, pool, sdk.DefaultTenantID, box,
+		failedMailAt("microsoft:older", providerError, mailReceived, time.Time{}),
+		failedMailAt("microsoft:newer", attemptPanicked, later, time.Time{}),
+		failedMailAt("microsoft:oldest", providerError, mailReceived.Add(-time.Hour), time.Time{}),
+		failedMailAt("microsoft:waiting", providerError, later, later))
+	record(t, pool, box, failingRef, permanentDatabaseError, mailReceived)
+
+	page, err := readSetAsideMails(t.Context(), pool, sdk.DefaultTenantID, 2)
+
+	want := setAsidePage{total: 3, items: []setAsideMail{
+		{receivedAt: later, reason: attemptPanicked}, {receivedAt: mailReceived, reason: providerError},
+	}}
+	if err != nil || !reflect.DeepEqual(page, want) {
+		t.Errorf("readSetAsideMails() = %+v, %v, want %+v", page, err, want)
+	}
+	if none, err := readSetAsideMails(t.Context(), pool, acme, 2); err != nil || none.total != 0 || len(none.items) != 0 {
+		t.Errorf("readSetAsideMails() in another workspace = %+v, %v, want none", none, err)
+	}
+}
+
+func TestCountMailsToRetryLeavesOutAFirstTryAndTheMailSetAside(t *testing.T) {
+	t.Parallel()
+
+	pool, conn := claimedConnection(t)
+	box, now := mailbox{id: conn.mailboxID}, databaseTime(t, pool)
+	acme := storeWorkspace(t, pool)
+	storeFailures(t, pool, sdk.DefaultTenantID, box,
+		failedMailAt("microsoft:due", providerError, mailReceived, now),
+		failedMailAt("microsoft:waiting", temporaryDatabaseError, mailReceived, now.Add(time.Hour)),
+		failedMailAt("microsoft:second-try", providerError, mailReceived, now),
+		failedMailAt("microsoft:died", attemptInterrupted, mailReceived, now),
+		failedMailAt("microsoft:set-aside", providerError, mailReceived, time.Time{}))
+	for _, ref := range []string{
+		"microsoft:first-try", "microsoft:other-first-try", "microsoft:second-try", "microsoft:failed-first-try",
+	} {
+		mustStartAttempt(t, pool, conn, Incoming{ProviderRef: ref, ReceivedAt: mailReceived}, time.Minute)
+	}
+	err := failAttempt(t.Context(), pool, conn, "microsoft:failed-first-try", providerError, time.Minute)
+	if err != nil {
+		t.Fatalf("failAttempt() error = %v, want nil", err)
+	}
+
+	count, err := countMailsToRetry(t.Context(), pool, sdk.DefaultTenantID, claimLease)
+
+	if err != nil || count != 5 {
+		t.Errorf("countMailsToRetry() = %d, %v, want the due, the waiting, the one at its second try, the one whose "+
+			"first try failed and the one whose run died", count, err)
+	}
+	if acmeCount, err := countMailsToRetry(t.Context(), pool, acme, claimLease); err != nil || acmeCount != 0 {
+		t.Errorf("countMailsToRetry() in another workspace = %d, %v, want none", acmeCount, err)
+	}
+}
+
 func TestDeleteFailedMailRemovesOnlyItsReference(t *testing.T) {
 	t.Parallel()
 
@@ -256,6 +603,21 @@ func TestFailureStatementsReportAnEndedTransaction(t *testing.T) {
 		},
 		"email: delete the failure of a mail: ": func() error {
 			return deleteFailedMail(ctx, tx, sdk.DefaultTenantID, id, failingRef)
+		},
+		"email: make the failed mail due: ": func() error {
+			return makeFailedMailDue(ctx, tx, sdk.DefaultTenantID, id, connectionWindow)
+		},
+		"email: read the mail to try again: ": func() error {
+			_, err := readDueMails(ctx, tx, connection{}, 1)
+			return err
+		},
+		"email: read the mail set aside: ": func() error {
+			_, err := readSetAsideMails(ctx, tx, sdk.DefaultTenantID, 1)
+			return err
+		},
+		"email: count the mail to try again: ": func() error {
+			_, err := countMailsToRetry(ctx, tx, sdk.DefaultTenantID, time.Minute)
+			return err
 		},
 	} {
 		err := call()

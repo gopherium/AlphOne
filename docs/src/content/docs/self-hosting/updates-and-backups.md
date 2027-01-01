@@ -254,6 +254,23 @@ server, because a watcher on `:latest` applies it on its own.
   add `shm_size: ${POSTGRES_SHM_SIZE:-256mb}` to the `postgres` service.
   Make this edit together with the health check one above, so the
   database container is replaced only once.
+- AlphOne can read a shared mailbox of Microsoft 365, once you connect one
+  to a workspace, see [Microsoft 365 mailbox](/email/microsoft-365/).
+  Until then it asks Microsoft nothing, and you set nothing. The client
+  secret of a mailbox is stored encrypted, so connecting one needs
+  `ALPHONE_ENCRYPTION_KEY`, see
+  [Encryption](/self-hosting/configuration/#encryption).
+- The settings of connected mailboxes, such as
+  `ALPHONE_EMAIL_POLL_INTERVAL`, are new and optional. A value AlphOne
+  rejects stops `serve` and `alphone check`, see
+  [Connected mailboxes](/self-hosting/configuration/#connected-mailboxes).
+  `ALPHONE_EMAIL_CLEANUP_TIMEOUT` now has to fit
+  `ALPHONE_EMAIL_POLL_LEASE`. When you set it to 1 minute or more, set the
+  lease higher too.
+- An admin can delete a mail that a connected mailbox brought in only
+  once it is older than `ALPHONE_EMAIL_SYNC_WINDOW`, 30 days unless you
+  set it. Mail stored any other way still deletes at once, see
+  [Mail a mailbox sync brought in](/email/overview/#mail-a-mailbox-sync-brought-in).
 
 ## Rolling back
 
@@ -309,6 +326,23 @@ nothing. The webhook payloads the newer release cleared do not come
 back. A page left open from the newer release can fail to read the admin
 settings and the mail, and can show an Email row whose inbox says
 **Mail could not be loaded.** until it is reloaded.
+
+A release from before AlphOne read a mailbox also starts on a database the
+newer version migrated. It shows the stored mail but reads no mailbox, and
+`email:connect-microsoft`, `email:disconnect` and `email:status` are gone.
+The connection stays in the database with its encrypted client secret.
+When you update again, AlphOne goes on where it stopped and brings in what
+arrived meanwhile, up to 30 days back by default.
+
+Rolling that migration back by hand deletes every connection. It stops
+when a mail failed for a reason the older release does not know, such as
+`provider_error`. So do two things first, with the newer release, in each
+workspace with a connected mailbox. Write down the mail `email:status`
+lists as set aside, because the next command deletes that list. It shows
+the newest 20, so add `-limit` when it counts more. Then run
+`email:disconnect`. You can still
+[bring in a mail by hand](/self-hosting/commands/#bring-in-a-mail-from-outlook)
+after the rollback.
 
 If you ever roll a migration back by hand, know that the role each
 account holds is the thing most easily lost. It lives in a `role`

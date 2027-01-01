@@ -5,8 +5,10 @@ package email
 import (
 	"net/http"
 	"reflect"
+	"slices"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
@@ -20,6 +22,9 @@ var mailboxTables = []string{"plugin_email.mailboxes", "plugin_email.workspace_u
 
 // versionBeforeDeletes is the migration an install from before the email deletes stands on.
 const versionBeforeDeletes = 5
+
+// versionBeforeConnections is the migration an install from before the mailbox connections stands on.
+const versionBeforeConnections = 6
 
 // emailProvider returns a goose provider over the plugin's migrations and its own version table.
 func emailProvider(t *testing.T, pool *pgxpool.Pool) *goose.Provider {
@@ -158,6 +163,65 @@ func TestTheDeleteMigrationRollsBackAfterAFileDeleteAndLeavesTheFilesKeptWithNoF
 	}
 	if _, err := provider.Up(t.Context()); err != nil {
 		t.Errorf("Up() after the rollback error = %v, want nil", err)
+	}
+}
+
+func TestTheConnectionsMigrationKeepsEveryRowWhenFailedMailStopsItsRollback(t *testing.T) {
+	t.Parallel()
+
+	pool := newMigratedPool(t)
+	box := connect(t, pool, sdk.DefaultTenantID, valuesAt("info@example.com")).box
+	for _, reason := range slices.Concat(storageReasons, attemptReasons) {
+		record(t, pool, box, "microsoft:"+reason, reason, mailReceived)
+	}
+	refs := failedRefs(t, pool, sdk.DefaultTenantID)
+
+	_, err := emailProvider(t, pool).DownTo(t.Context(), versionBeforeConnections)
+
+	if code := pgCode(err); code != checkViolation {
+		t.Errorf("DownTo(%d) with failed mail of a mailbox error = %v, want the old check to reject it",
+			versionBeforeConnections, err)
+	}
+	if got := failedRefs(t, pool, sdk.DefaultTenantID); !slices.Equal(got, refs) {
+		t.Errorf("the workspace keeps the failures %q after the rollback stopped, want %q", got, refs)
+	}
+	storedConnection(t, pool, sdk.DefaultTenantID)
+}
+
+func TestTheConnectionsMigrationRollsBackAfterADisconnect(t *testing.T) {
+	t.Parallel()
+
+	pool := newMigratedPool(t)
+	box := connect(t, pool, sdk.DefaultTenantID, valuesAt("info@example.com")).box
+	for _, reason := range storageReasons {
+		record(t, pool, box, "file:"+reason, reason, mailReceived)
+	}
+	refs := failedRefs(t, pool, sdk.DefaultTenantID)
+	record(t, pool, box, "microsoft:first", providerError, mailReceived)
+	if err := pgx.BeginFunc(t.Context(), pool, func(tx pgx.Tx) error {
+		_, err := deleteConnection(t.Context(), tx, sdk.DefaultTenantID)
+		return err
+	}); err != nil {
+		t.Fatalf("deleteConnection() error = %v, want nil", err)
+	}
+	provider := emailProvider(t, pool)
+
+	if _, err := provider.DownTo(t.Context(), versionBeforeConnections); err != nil {
+		t.Fatalf("DownTo(%d) after a disconnect error = %v, want nil", versionBeforeConnections, err)
+	}
+
+	if tableExists(t, pool, "plugin_email.mailbox_connections") {
+		t.Error("plugin_email.mailbox_connections stands after the rollback, want it dropped")
+	}
+	if got := failedRefs(t, pool, sdk.DefaultTenantID); !slices.Equal(got, refs) {
+		t.Errorf("the workspace keeps the failures %q after the rollback, want %q", got, refs)
+	}
+	_, err := pool.Exec(t.Context(), "UPDATE plugin_email.failed_mail SET reason = 'interrupted'")
+	if code := pgCode(err); code != checkViolation {
+		t.Errorf("a failed mail turned interrupted after the rollback error = %v, want the old check to reject it", err)
+	}
+	if _, err := provider.Up(t.Context()); err != nil || !tableExists(t, pool, "plugin_email.mailbox_connections") {
+		t.Errorf("Up() after the rollback error = %v, want nil and plugin_email.mailbox_connections created again", err)
 	}
 }
 
