@@ -120,7 +120,7 @@ test('keeps the title, the due date and Postpone of a normal contact task on one
 })
 
 for (const width of [1280, 1920]) {
-	test(`keeps the due date and Postpone of a High timed contact task on its title line at ${width} pixels`, async ({
+	test(`keeps the controls and the due date of a High timed contact task on its title line at ${width} pixels`, async ({
 		page,
 		request,
 	}) => {
@@ -128,7 +128,11 @@ for (const width of [1280, 1920]) {
 		const row = page.getByRole('listitem', { name: `Approve the pricing before the renewal ${stamp}`, exact: true })
 		await expect(row.getByText('High', { exact: true })).toBeVisible()
 
-		expect(await taskRowPlacement(row)).toMatchObject({ isDueOnTitleLine: true, isPostponeOnTitleLine: true })
+		expect(await taskRowPlacement(row)).toMatchObject({
+			isCheckboxOnTitleLine: true,
+			isDueOnTitleLine: true,
+			isPostponeOnTitleLine: true,
+		})
 	})
 }
 
@@ -144,6 +148,7 @@ for (const width of [320, 390, 440]) {
 		const placement = await taskRowPlacement(row)
 
 		expect(placement).toMatchObject({
+			isCheckboxOnTitleLine: true,
 			isDueOnTitleLine: false,
 			isPostponeOnTitleLine: false,
 			isDueLevelWithPostpone: true,

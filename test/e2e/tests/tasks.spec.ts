@@ -729,6 +729,7 @@ test('sets the due date and Postpone of a High overdue task side by side under i
 		const placement = await taskRowPlacement(overdueTasks.getByRole('listitem', { name: title, exact: true }))
 
 		expect(placement).toMatchObject({
+			isCheckboxOnTitleLine: true,
 			isDueOnTitleLine: false,
 			isPostponeOnTitleLine: false,
 			isDueLevelWithPostpone: true,

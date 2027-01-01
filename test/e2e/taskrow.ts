@@ -3,8 +3,9 @@
 import { expect } from '@playwright/test'
 import type { Locator } from '@playwright/test'
 
-/** TaskRowPlacement says where the due date and Postpone of a task row sit, and how much of the row its title takes. */
+/** TaskRowPlacement says where the controls and the due date of a task row sit, and how much of it the title takes. */
 export type TaskRowPlacement = {
+	isCheckboxOnTitleLine: boolean
 	isDueOnTitleLine: boolean
 	isPostponeOnTitleLine: boolean
 	isDueLevelWithPostpone: boolean
@@ -12,7 +13,7 @@ export type TaskRowPlacement = {
 }
 
 /**
- * Measures where the due date and Postpone of a task row sit against the first line of its title.
+ * Measures where the checkbox, the due date and Postpone of a task row sit against the first line of its title.
  * @param row - The task row.
  * @returns The placement, false for a part the row does not show.
  */
@@ -27,6 +28,7 @@ export async function taskRowPlacement(row: Locator): Promise<TaskRowPlacement> 
 		const postponeMiddle = middleOf(boxOf('.alphone-tasks__push'))
 		const isOnTitleLine = (middle: number) => Math.abs(middle - titleLineMiddle) <= 1
 		return {
+			isCheckboxOnTitleLine: isOnTitleLine(middleOf(boxOf('.alphone-tasks__check'))),
 			isDueOnTitleLine: isOnTitleLine(dueMiddle),
 			isPostponeOnTitleLine: isOnTitleLine(postponeMiddle),
 			isDueLevelWithPostpone: Math.abs(dueMiddle - postponeMiddle) <= 1,
