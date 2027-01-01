@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/gopherium/alphone/plugins/email/provider"
@@ -118,10 +119,14 @@ func (m *Mailbox) folderURL(folder, function, query string) *url.URL {
 	return folderURL
 }
 
-// listingQuery returns the query of a listing of the mail received since a time, newest first.
-func listingQuery(since time.Time) string {
-	return "$select=" + listedFields +
-		"&$filter=" + url.QueryEscape("receivedDateTime ge "+since.UTC().Format(time.RFC3339)) +
+// receivedSinceFilter returns the filter of the mail received at since or later.
+func receivedSinceFilter(since time.Time) string {
+	return "receivedDateTime ge " + since.UTC().Format(time.RFC3339)
+}
+
+// listingQuery returns the query of a listing of the mail filter takes, newest first.
+func listingQuery(filter string) string {
+	return "$select=" + listedFields + "&$filter=" + url.QueryEscape(filter) +
 		"&$orderby=" + url.QueryEscape("receivedDateTime desc")
 }
 
@@ -135,7 +140,7 @@ func (m *Mailbox) pageCall(currentCursor cursor, since time.Time) (call, error) 
 	folder := currentCursor.Folder
 	link := cmp.Or(currentCursor.ListLink, currentCursor.Links[folder])
 	if link == "" {
-		return listingCall(folder, m.folderURL(folder, "delta", listingQuery(since))), nil
+		return listingCall(folder, m.folderURL(folder, "delta", listingQuery(receivedSinceFilter(since)))), nil
 	}
 	linkURL, ok := m.client.parseLink(link)
 	if !ok {
@@ -172,14 +177,14 @@ func (m *Mailbox) cursorAfter(currentCursor cursor, page listing, since time.Tim
 	case m.client.leavesGraph(link):
 		return cursor{}, false, fmt.Errorf("microsoft: %s: %w", op, provider.ErrUnexpectedLink)
 	case currentCursor.ListLink != "":
-		nextCursor.ListLink = page.NextLink
+		nextCursor.ListLink = m.nextListLink(folder, page, since)
 	case link == "":
 		return cursor{}, false, fmt.Errorf("microsoft: %s: %w", op, errInvalidPage)
 	default:
 		nextCursor.Links[folder] = link
 		nextCursor.EntryCount += len(page.Entries)
 		if page.NextLink == "" && nextCursor.EntryCount >= changesLimit {
-			nextCursor.ListLink = m.folderURL(folder, "", listingQuery(since)).String()
+			nextCursor.ListLink = m.listLink(folder, receivedSinceFilter(since))
 		}
 	}
 	if cmp.Or(page.NextLink, nextCursor.ListLink) != "" {
@@ -187,6 +192,22 @@ func (m *Mailbox) cursorAfter(currentCursor cursor, page listing, since time.Tim
 	}
 	nextCursor, hasMore := nextCursor.nextFolder()
 	return nextCursor, hasMore, nil
+}
+
+// listLink returns the link to the first page of the list of the mail in folder that filter takes, newest first.
+func (m *Mailbox) listLink(folder, filter string) string {
+	query := listingQuery(filter) + "&$top=" + strconv.Itoa(m.client.cfg.PageSize)
+	return m.folderURL(folder, "", query).String()
+}
+
+// nextListLink returns the link to the page that follows page in the list of folder, empty after the last one.
+func (m *Mailbox) nextListLink(folder string, page listing, since time.Time) string {
+	if page.NextLink == "" || page.isWithinOneSecond() {
+		return page.NextLink
+	}
+	oldestAt := page.Entries[len(page.Entries)-1].ReceivedAt
+	before := oldestAt.Add(time.Second).UTC().Format(time.RFC3339)
+	return m.listLink(folder, receivedSinceFilter(since)+" and receivedDateTime lt "+before)
 }
 
 // listingFault returns the provider error an answer to the first page of a folder stands for.

@@ -246,12 +246,76 @@ func TestListFollowsALinkAsItCame(t *testing.T) {
 	}
 }
 
-func TestListReadsThePlainListAfterFiveThousandEntriesReadByTwoMailboxes(t *testing.T) {
+func TestListPagesTheListAfterFiveThousandChangesByTime(t *testing.T) {
 	t.Parallel()
 
+	fiveThousandChanges := `{"value":[` + strings.Repeat(`{"id":"one"},`, 4999) + `{"id":"one"}],` +
+		`"@odata.deltaLink":"GRAPH/changes"}`
+	answers := []string{
+		fiveThousandChanges,
+		`{"value":[{"receivedDateTime":"2026-12-30T09:00:05Z"},{"receivedDateTime":"2026-12-30T09:00:03Z"}],` +
+			`"@odata.nextLink":"GRAPH/after-two-seconds"}`,
+		`{"value":[{"receivedDateTime":"2026-12-30T09:00:03.7Z"},{"receivedDateTime":"2026-12-30T09:00:03.2Z"}],` +
+			`"@odata.nextLink":"GRAPH/after-one-second"}`,
+		`{"value":[],"@odata.nextLink":"GRAPH/after-no-mail"}`,
+		`{"value":[{"receivedDateTime":"2026-12-30T09:00:02Z"},{"receivedDateTime":"2026-12-30T09:00:01Z"}]}`,
+		fiveThousandChanges,
+		`{"value":[{"receivedDateTime":"2026-12-30T09:00:08Z"},{"receivedDateTime":"2026-12-30T09:00:06Z"}],` +
+			`"@odata.nextLink":"GRAPH/after-two-seconds"}`,
+		`{"value":[{"receivedDateTime":"2026-12-30T09:00:04Z"}]}`,
+	}
+	requestURIs := make(chan string, len(answers))
+	mailbox := stubMailbox(t, func(w http.ResponseWriter, r *http.Request) {
+		answer := answers[len(requestURIs)]
+		requestURIs <- r.RequestURI
+		_, _ = io.WriteString(w, strings.ReplaceAll(answer, "GRAPH", "http://"+r.Host+"/v1.0"))
+	})
+
+	since := time.Date(2026, time.November, 30, 20, 2, 41, 0, time.UTC)
+
+	cursor, mailCount := "", 0
+	for hasMore := true; hasMore; {
+		page, err := mailbox.List(t.Context(), cursor, since)
+		if err != nil {
+			t.Fatalf("List(%s) = %v", cursor, err)
+		}
+		cursor, hasMore, mailCount = page.Cursor, page.HasMore, mailCount+len(page.Messages)
+	}
+	close(requestURIs)
+
+	if mailCount != 10009 {
+		t.Errorf("mails listed = %d, want the 5,000 changes of each folder and the 9 of both lists", mailCount)
+	}
+	const inboxURI, sentMailURI = "/v1.0/users/info@example.com/mailFolders/inbox/messages",
+		"/v1.0/users/info@example.com/mailFolders/sentitems/messages"
+	const query = "?$select=receivedDateTime,isDraft,conversationId,from,replyTo,toRecipients,ccRecipients,bccRecipients" +
+		"&$filter=receivedDateTime+ge+2026-11-30T20%3A02%3A41Z"
+	const orderBy = "&$orderby=receivedDateTime+desc"
+	for i, want := range []string{
+		inboxURI + "/delta" + query + orderBy,
+		inboxURI + query + orderBy + "&$top=2",
+		inboxURI + query + "+and+receivedDateTime+lt+2026-12-30T09%3A00%3A04Z" + orderBy + "&$top=2",
+		"/v1.0/after-one-second",
+		"/v1.0/after-no-mail",
+		sentMailURI + "/delta" + query + orderBy,
+		sentMailURI + query + orderBy + "&$top=2",
+		sentMailURI + query + "+and+receivedDateTime+lt+2026-12-30T09%3A00%3A07Z" + orderBy + "&$top=2",
+	} {
+		if got := <-requestURIs; got != want {
+			t.Errorf("request URI %d = %q, want %q", i+1, got, want)
+		}
+	}
+}
+
+func TestListReadsEveryMailOfALargeFolderThatMailLeavesMeanwhile(t *testing.T) {
+	t.Parallel()
+
+	const mailCount = 5020
 	server, _ := newServer(t)
-	for range 5001 {
-		deliverDaysAgo(server, 1)
+	for i := range mailCount {
+		server.Deliver(mailboxAddress, microsofttest.Mail{
+			ReceivedAt: time.Now().Add(-time.Duration(i/3) * time.Second),
+		})
 	}
 	cfg := testConfig(t, server.GraphURL, server.LoginURL)
 	cfg.PageSize = 1000
@@ -266,10 +330,13 @@ func TestListReadsThePlainListAfterFiveThousandEntriesReadByTwoMailboxes(t *test
 		for _, message := range page.Messages {
 			ids[message.ID] = true
 		}
+		if len(page.Messages) > 0 {
+			server.Delete(page.Messages[0].ID)
+		}
 		cursor, hasMore = page.Cursor, page.HasMore
 	}
-	if len(ids) != 5001 {
-		t.Errorf("mails listed = %d, want all 5001", len(ids))
+	if len(ids) != mailCount {
+		t.Errorf("mails listed = %d, want all %d", len(ids), mailCount)
 	}
 
 	calls := server.Calls()

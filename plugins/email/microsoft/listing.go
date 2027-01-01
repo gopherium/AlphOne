@@ -71,6 +71,15 @@ func (l listing) messages(folder string) []provider.Message {
 	return messages
 }
 
+// isWithinOneSecond reports whether every mail of the page came in the same second, true for a page of none.
+func (l listing) isWithinOneSecond() bool {
+	if len(l.Entries) == 0 {
+		return true
+	}
+	newestAt, oldestAt := l.Entries[0].ReceivedAt, l.Entries[len(l.Entries)-1].ReceivedAt
+	return newestAt.Truncate(time.Second).Equal(oldestAt.Truncate(time.Second))
+}
+
 // addresses returns every address of the mail, an empty one for a person or a group listed without.
 func (e entry) addresses() []string {
 	var from []recipient
