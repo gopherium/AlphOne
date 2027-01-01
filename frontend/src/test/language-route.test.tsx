@@ -32,14 +32,14 @@ test('offers every locale the server serves', async () => {
 	expect(screen.getByRole('option', { name: 'es-ES' })).toBeInTheDocument()
 })
 
-test('sets Save last in the page header, compact, naming the form of the Language field', async () => {
+test('sets Save last in the title box of the bar, compact, naming the form of the Language field', async () => {
 	renderAt('/language')
 	const languageField = await screen.findByRole('combobox', { name: 'Language' })
 
 	const saveButton = screen.getByRole('button', { name: 'Save changes' })
-	const pageHeader = saveButton.closest('.godmin-page__head') as HTMLElement
-	expect(pageHeader).not.toBeNull()
-	expect(within(pageHeader).getAllByRole('button').at(-1)).toBe(saveButton)
+	const titleBox = saveButton.closest('.godmin-bar__box') as HTMLElement
+	expect(titleBox).not.toBeNull()
+	expect(within(titleBox).getAllByRole('button').at(-1)).toBe(saveButton)
 	expect([...saveButton.classList]).toEqual(expect.arrayContaining(compactClasses()))
 	const languageForm = languageField.closest('form') as HTMLFormElement
 	expect(languageForm).not.toBeNull()
@@ -367,7 +367,7 @@ test('reports an unreadable language list inside the page shell', async () => {
 	renderAt('/language')
 
 	expect(await screen.findByText('The languages could not be read.')).toBeInTheDocument()
-	expect(screen.getByRole('heading', { level: 2, name: 'Language' })).toBeInTheDocument()
+	expect(screen.getByRole('heading', { level: 1, name: 'Language' })).toBeInTheDocument()
 })
 
 test('shows the title alone in the failure notice when the save answered nothing at all', async () => {

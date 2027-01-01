@@ -88,7 +88,7 @@ export function TokensScreen() {
 		sort: { field: 'created', direction: 'desc' },
 		perPage: settings?.listPageSize,
 	})
-	const { run, refreshing: isRefreshing, region } = useListRun('tokens', listView.onChangeSelection)
+	const { run, isRefreshing, listRef } = useListRun('tokens', listView.onChangeSelection)
 	const reload = useCallback(
 		() => graph.client.query(apiTokensQuery, {}, { requestPolicy: 'network-only' }).toPromise(),
 		[graph],
@@ -104,7 +104,6 @@ export function TokensScreen() {
 	return (
 		<PageScreen
 			title={heading.title}
-			headingLevel={2}
 			subtitle={__('Manage the tokens your programs sign in with.', 'alphone')}
 			actions={
 				<ButtonLink variant="solid" size="compact" render={<Link to="/users/tokens/new" />}>
@@ -112,9 +111,9 @@ export function TokensScreen() {
 				</ButtonLink>
 			}
 			tabs={heading.tabs}
-			list
+			isList
 			listLabel={__('API tokens', 'alphone')}
-			listRef={region}
+			listRef={listRef}
 		>
 			{result.error ? (
 				<ErrorNotice>{__('Tokens could not be loaded.', 'alphone')}</ErrorNotice>

@@ -79,7 +79,7 @@ function pauseInviteAnswer(invitation: { delivered: boolean; activationLink: str
  */
 async function navigateToAddContact(router: AppRouter, addContactTitle: string) {
 	await router.navigate({ to: '/contacts/new' })
-	expect(await screen.findByRole('heading', { level: 2, name: addContactTitle })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: addContactTitle })).toBeInTheDocument()
 }
 
 /** Answers the users query with no account, for the list Add User goes back to. */
@@ -102,7 +102,7 @@ function pageTitlesAtFirstToast(): string[] {
 	const pageTitles: string[] = []
 	const toastObserver = new MutationObserver(() => {
 		if (pageTitles.length === 0 && document.querySelector('.godmin-toast') !== null) {
-			pageTitles.push(document.querySelector('.godmin-page h2')?.textContent ?? '')
+			pageTitles.push(document.querySelector('.godmin-page__title')?.textContent ?? '')
 		}
 	})
 	toastObserver.observe(document.body, { childList: true, subtree: true })
@@ -123,10 +123,10 @@ beforeAll(async () => {
 
 beforeEach(noAccounts)
 
-test('titles the page Add User, as the list button that opens it reads', async () => {
+test('titles the page Add User', async () => {
 	renderAt('/users/new')
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'Add User' })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'Add User' })).toBeInTheDocument()
 })
 
 test('says under the title what the page does, in the WordPress sentence with the workspace', async () => {
@@ -140,21 +140,21 @@ test('reads the title and the subtitle in Spanish', async () => {
 	await readInSpanish()
 	renderAt('/users/new')
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'Añadir usuario' })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'Añadir usuario' })).toBeInTheDocument()
 	expect(screen.getByText('Crea un nuevo usuario y añádelo a este espacio de trabajo.')).toHaveClass(
 		'godmin-page__subtitle',
 	)
 	expect(screen.queryByText(/sitio/)).toBeNull()
 })
 
-test('sets Send invitation last in the page header, compact, naming the form of the invitation fields', async () => {
+test('sets Send invitation last in the title box of the bar, compact, naming the form of its fields', async () => {
 	renderAt('/users/new')
-	await screen.findByRole('heading', { level: 2, name: 'Add User' })
+	await screen.findByRole('heading', { level: 1, name: 'Add User' })
 
 	const sendButton = screen.getByRole('button', { name: 'Send invitation' })
-	const pageHeader = sendButton.closest('.godmin-page__head') as HTMLElement
-	expect(pageHeader).not.toBeNull()
-	expect(within(pageHeader).getAllByRole('button').at(-1)).toBe(sendButton)
+	const titleBox = sendButton.closest('.godmin-bar__box') as HTMLElement
+	expect(titleBox).not.toBeNull()
+	expect(within(titleBox).getAllByRole('button').at(-1)).toBe(sendButton)
 	expect([...sendButton.classList]).toEqual(expect.arrayContaining(compactClasses()))
 	const invitationForm = screen.getByLabelText('Email (Required)').closest('form') as HTMLFormElement
 	expect(sendButton).toHaveAttribute('type', 'submit')
@@ -242,11 +242,11 @@ test('says under an empty Email and Name in Spanish what they need', async () =>
 	await userEvent.click(await screen.findByRole('button', { name: 'Enviar invitación' }))
 
 	await waitFor(() =>
-		expect(screen.getByLabelText('Correo electrónico (Obligatorio)')).toHaveAccessibleDescription(
+		expect(screen.getByLabelText('Correo electrónico (obligatorio)')).toHaveAccessibleDescription(
 			'Por favor, introduce una dirección de correo electrónico.',
 		),
 	)
-	expect(screen.getByLabelText('Nombre (Obligatorio)')).toHaveAccessibleDescription('Por favor, facilita un nombre.')
+	expect(screen.getByLabelText('Nombre (obligatorio)')).toHaveAccessibleDescription('Por favor, facilita un nombre.')
 })
 
 test('shows Send invitation loading while the invitation is on its way', async () => {
@@ -272,7 +272,7 @@ test('puts the focus on the activation link once it replaces the form', async ()
 	await waitFor(() => expect(link).toHaveFocus())
 })
 
-test('draws no Send invitation in the page header beside the activation link', async () => {
+test('draws no Send invitation in the title box of the bar beside the activation link', async () => {
 	undeliveredInvites()
 	renderAt('/users/new')
 	await fillAccount()
@@ -280,9 +280,9 @@ test('draws no Send invitation in the page header beside the activation link', a
 	await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
 
 	await screen.findByLabelText('Activation link')
-	const pageTitle = screen.getByRole('heading', { level: 2, name: 'Add User' })
-	const pageHeader = pageTitle.closest('.godmin-page__head') as HTMLElement
-	expect(within(pageHeader).queryAllByRole('button')).toEqual([])
+	const pageTitle = screen.getByRole('heading', { level: 1, name: 'Add User' })
+	const titleBox = pageTitle.closest('.godmin-bar__box') as HTMLElement
+	expect(within(titleBox).queryAllByRole('button')).toEqual([])
 	expect(screen.queryByRole('button', { name: 'Send invitation' })).toBeNull()
 })
 

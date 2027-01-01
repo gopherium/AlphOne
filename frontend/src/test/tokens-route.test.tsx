@@ -321,7 +321,7 @@ test('keeps the list toolbar while the tokens arrive', async () => {
 test('serves the tokens tab at /users/tokens, under the Users title the page keeps', async () => {
 	renderAt('/users/tokens')
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'Users' })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'Users' })).toBeInTheDocument()
 	const tabs = userSections()
 	expect(tabs.getAllByRole('link').map((tab) => tab.textContent)).toEqual(['Users', 'API tokens'])
 	expect(tabs.getByRole('link', { name: 'API tokens' })).toHaveAttribute('aria-current', 'page')
@@ -351,14 +351,14 @@ test.each([
 ])('%s', async (_name, session, current) => {
 	renderAt('/users/tokens', session)
 
-	const menu = within(await screen.findByRole('region', { name: 'Navigation' }))
+	const menu = within(await screen.findByRole('navigation', { name: 'Admin' }))
 	expect(await menu.findByRole('link', { name: current })).toHaveAttribute('aria-current', 'page')
 })
 
 test('titles the tokens page API tokens for an account that cannot open Users, with no tab strip', async () => {
 	renderAt('/users/tokens', memberSession)
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'API tokens' })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'API tokens' })).toBeInTheDocument()
 	expect(screen.getByText('Manage the tokens your programs sign in with.')).toHaveClass('godmin-page__subtitle')
 	expect(screen.queryByRole('navigation', { name: 'User sections' })).not.toBeInTheDocument()
 })
@@ -384,11 +384,11 @@ test('draws Add Token as a compact button, as a WordPress page header does', asy
 	expect([...addTokenLink.classList]).toEqual(buttonLinkClasses('solid', 'compact'))
 })
 
-test('names the list region as the tab names the tokens', async () => {
+test('names the list group as the tab names the tokens', async () => {
 	renderAt('/users/tokens')
 
-	const region = within(await screen.findByRole('region', { name: 'API tokens' }))
-	expect(region.getByRole('searchbox', { name: 'Search tokens…' })).toBeInTheDocument()
+	const tokenListGroup = within(await screen.findByRole('group', { name: 'API tokens' }))
+	expect(tokenListGroup.getByRole('searchbox', { name: 'Search tokens…' })).toBeInTheDocument()
 })
 
 test('heads the columns with the token name first and its three dates after it', async () => {
@@ -513,7 +513,7 @@ test('shows an empty state with a solid add button at its default size when no t
 	holding([])
 	renderAt('/users/tokens')
 
-	const heading = await screen.findByRole('heading', { level: 3, name: 'No API tokens yet' })
+	const heading = await screen.findByRole('heading', { level: 2, name: 'No API tokens yet' })
 	const addTokenLink = within(heading.closest('.godmin-empty') as HTMLElement).getByRole('link', { name: 'Add Token' })
 	expect(addTokenLink).toHaveAttribute('href', '/users/tokens/new')
 	expect([...addTokenLink.classList]).toEqual(buttonLinkClasses('solid'))
@@ -557,7 +557,7 @@ test('draws the search icon on a token list a search narrowed to nothing', async
 test('says no result came back when a search finds no token, and offers no add button', async () => {
 	renderAt('/users/tokens?search=nothing')
 
-	const heading = await screen.findByRole('heading', { level: 3, name: 'No results found' })
+	const heading = await screen.findByRole('heading', { level: 2, name: 'No results found' })
 	const emptyState = within(heading.closest('.godmin-empty') as HTMLElement)
 	expect(
 		emptyState.getByText("Try adjusting your search or filters to find what you're looking for."),
@@ -571,7 +571,7 @@ test('reaches the tokens tab from the users tab', async () => {
 
 	expect(await screen.findByRole('row', { name: /n8n production/ })).toBeInTheDocument()
 	expect(userSections().getByRole('link', { name: 'API tokens' })).toHaveAttribute('aria-current', 'page')
-	expect(screen.getByRole('heading', { level: 2, name: 'Users' })).toBeInTheDocument()
+	expect(screen.getByRole('heading', { level: 1, name: 'Users' })).toBeInTheDocument()
 })
 
 test('returns to the users tab from the tokens tab', async () => {
@@ -839,7 +839,7 @@ test('marks the list reloading as the first revoke ends, with Cancel still greye
 	await expectConfirmGone()
 })
 
-test('keeps the focus on the list region through a keyboard revoke, then on the checkbox of the next row', async () => {
+test('keeps the focus on the list group through a keyboard revoke, then on the checkbox of the next row', async () => {
 	layOut()
 	revokes()
 	renderAt('/users/tokens')
@@ -856,13 +856,13 @@ test('keeps the focus on the list region through a keyboard revoke, then on the 
 
 	expect(await screen.findByText('"Monthly report" revoked.')).toBeInTheDocument()
 	await expectConfirmGone()
-	expect(screen.getByRole('region', { name: 'API tokens' })).toHaveFocus()
+	expect(screen.getByRole('group', { name: 'API tokens' })).toHaveFocus()
 	reloadGate.release()
 	await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Select n8n production' })).toHaveFocus())
 	expect(await shownNames()).toEqual(['Zapier sync', 'n8n production'])
 })
 
-test('leaves the focus on the list region when the bulk bar goes with the revoked rows', async () => {
+test('leaves the focus on the list group when the bulk bar goes with the revoked rows', async () => {
 	layOut()
 	revokes()
 	await openWithTwoTicked()
@@ -873,7 +873,7 @@ test('leaves the focus on the list region when the bulk bar goes with the revoke
 	await expectListSettled()
 	expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
 	expect(screen.queryByRole('button', { name: 'Revoke' })).not.toBeInTheDocument()
-	expect(screen.getByRole('region', { name: 'API tokens' })).toHaveFocus()
+	expect(screen.getByRole('group', { name: 'API tokens' })).toHaveFocus()
 })
 
 test('revokes every selected token after one question with one toast, counted in the format locale', async () => {

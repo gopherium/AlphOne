@@ -49,7 +49,6 @@ export function NewContactScreen({
 	return (
 		<PageScreen
 			title={__('Add Contact', 'alphone')}
-			headingLevel={2}
 			breadcrumbs={<ContactBreadcrumbs />}
 			actions={
 				<Button type="submit" form={formId} size="compact" loading={isCreating}>

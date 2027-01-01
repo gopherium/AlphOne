@@ -67,14 +67,14 @@ export function TaskScreen({ taskId }: { taskId: string }) {
 
 	if (taskResult.fetching && task === undefined) {
 		return (
-			<PageScreen title={__('Task', 'alphone')} breadcrumbs={<TaskBreadcrumbs />} headingLevel={2}>
+			<PageScreen title={__('Task', 'alphone')} breadcrumbs={<TaskBreadcrumbs />}>
 				<LoadingScreen label={__('Loading task…', 'alphone')} />
 			</PageScreen>
 		)
 	}
 	if (taskResult.error || !task) {
 		return (
-			<PageScreen title={__('Task', 'alphone')} breadcrumbs={<TaskBreadcrumbs />} headingLevel={2}>
+			<PageScreen title={__('Task', 'alphone')} breadcrumbs={<TaskBreadcrumbs />}>
 				<ErrorNotice>{__('The task could not be loaded.', 'alphone')}</ErrorNotice>
 			</PageScreen>
 		)
@@ -144,7 +144,6 @@ function TaskRecord({ task }: { task: DetailedTask }) {
 		<PageScreen
 			title={task.title}
 			breadcrumbs={<TaskBreadcrumbs date={task.dueOn} />}
-			headingLevel={2}
 			actions={
 				<>
 					<Button variant="outline" size="compact" loading={isToggling} onClick={() => void toggleStatus()}>

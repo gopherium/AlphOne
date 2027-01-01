@@ -214,14 +214,14 @@ test('drops the session when the create is unauthorized', async () => {
 	)
 })
 
-test('sets Create contact last in the page header, compact, naming the form of the Name field', async () => {
+test('sets Create contact last in the title box of the bar, compact, naming the form of the Name field', async () => {
 	renderAt('/contacts/new')
 	const nameForm = (await screen.findByLabelText('Name (Required)')).closest('form') as HTMLFormElement
 
 	const createButton = screen.getByRole('button', { name: 'Create contact' })
-	const pageHeader = createButton.closest('.godmin-page__head') as HTMLElement
-	expect(pageHeader).not.toBeNull()
-	expect(within(pageHeader).getAllByRole('button').at(-1)).toBe(createButton)
+	const titleBox = createButton.closest('.godmin-bar__box') as HTMLElement
+	expect(titleBox).not.toBeNull()
+	expect(within(titleBox).getAllByRole('button').at(-1)).toBe(createButton)
 	expect([...createButton.classList]).toEqual(expect.arrayContaining(compactClasses()))
 	expect(createButton).toHaveAttribute('type', 'submit')
 	expect(nameForm.id).not.toBe('')
@@ -393,10 +393,10 @@ test('sets the plugin panels in the main work under the tasks', async () => {
 test('sets the section headings a size above the field labels', async () => {
 	const largeHeadingClasses = textClasses('heading-lg')
 	renderAt(`/contacts/${anaID}`)
-	await screen.findByRole('heading', { level: 2, name: 'Ana García' })
+	await screen.findByRole('heading', { level: 1, name: 'Ana García' })
 
-	const identitiesHeading = screen.getByRole('heading', { level: 3, name: 'Identities' })
-	const tasksHeading = screen.getByRole('heading', { level: 3, name: 'Tasks' })
+	const identitiesHeading = screen.getByRole('heading', { level: 2, name: 'Identities' })
+	const tasksHeading = screen.getByRole('heading', { level: 2, name: 'Tasks' })
 	expect([...identitiesHeading.classList]).toEqual(expect.arrayContaining(largeHeadingClasses))
 	expect([...tasksHeading.classList]).toEqual(expect.arrayContaining(largeHeadingClasses))
 })
@@ -448,14 +448,14 @@ test('saves the name when the reader presses Enter in its field', async () => {
 	expect(screen.getByRole('heading', { name: 'Ana García Ltd' })).toBeInTheDocument()
 })
 
-test('sets Save changes last in the page header, compact and off while the name is clean', async () => {
+test('sets Save changes last in the title box of the bar, compact and off while the name is clean', async () => {
 	renderAt(`/contacts/${anaID}`)
 	await screen.findByRole('heading', { name: 'Ana García' })
 
 	const saveButton = screen.getByRole('button', { name: 'Save changes' })
-	const pageHeader = saveButton.closest('.godmin-page__head') as HTMLElement
-	expect(pageHeader).not.toBeNull()
-	expect(within(pageHeader).getAllByRole('button').at(-1)).toBe(saveButton)
+	const titleBox = saveButton.closest('.godmin-bar__box') as HTMLElement
+	expect(titleBox).not.toBeNull()
+	expect(within(titleBox).getAllByRole('button').at(-1)).toBe(saveButton)
 	expect([...saveButton.classList]).toEqual(expect.arrayContaining(compactClasses()))
 	expect(saveButton).toHaveAttribute('aria-disabled', 'true')
 })
@@ -578,7 +578,7 @@ test('keeps a name typed while the rename runs as an unsaved change once the ren
 
 	expect(await screen.findByText('Name updated.')).toBeInTheDocument()
 	expect(nameField).toHaveValue(nameTypedDuringRename)
-	expect(screen.getByRole('heading', { level: 2, name: nameTypedDuringRename })).toBeInTheDocument()
+	expect(screen.getByRole('heading', { level: 1, name: nameTypedDuringRename })).toBeInTheDocument()
 	expect(screen.getByRole('button', { name: 'Save changes' })).not.toHaveAttribute('aria-disabled', 'true')
 })
 
@@ -709,10 +709,10 @@ test('follows the name field in the title and falls back on Contact while it is 
 	const nameField = await screen.findByLabelText('Name (Required)')
 
 	await userEvent.type(nameField, ' Ltd')
-	expect(screen.getByRole('heading', { level: 2, name: 'Ana García Ltd' })).toBeInTheDocument()
+	expect(screen.getByRole('heading', { level: 1, name: 'Ana García Ltd' })).toBeInTheDocument()
 
 	await userEvent.clear(nameField)
-	expect(screen.getByRole('heading', { level: 2, name: 'Contact' })).toBeInTheDocument()
+	expect(screen.getByRole('heading', { level: 1, name: 'Contact' })).toBeInTheDocument()
 })
 
 test('stays on the contact with the typed name when the reader keeps editing', async () => {
@@ -760,7 +760,7 @@ test('asks before the sidebar leaves an unsaved name', async () => {
 	const { router } = renderWithRouterAt(`/contacts/${anaID}`)
 	await userEvent.type(await screen.findByLabelText('Name (Required)'), ' Ltd')
 
-	await userEvent.click(within(screen.getByRole('region', { name: 'Navigation' })).getByRole('link', { name: 'Tasks' }))
+	await userEvent.click(within(screen.getByRole('navigation', { name: 'Admin' })).getByRole('link', { name: 'Tasks' }))
 
 	expect(await discardQuestion()).toBeInTheDocument()
 	expect(router.state.location.pathname).toBe(`/contacts/${anaID}`)
@@ -807,7 +807,7 @@ test('drops an unsaved name when the reader discards it to move on to another co
 	void router.navigate({ to: '/contacts/$contactId', params: { contactId: brunoID } })
 	await userEvent.click(within(await discardQuestion()).getByRole('button', { name: 'Discard' }))
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'Maria Perez' })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'Maria Perez' })).toBeInTheDocument()
 	expect(screen.getByLabelText('Name (Required)')).toHaveValue('Maria Perez')
 })
 
@@ -927,7 +927,7 @@ async function expectNewerNameAfterReread() {
 	await userEvent.type(screen.getByLabelText('Value'), 'maria@example.com')
 	await userEvent.click(screen.getByRole('button', { name: 'Add identity' }))
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'Maria Perez' })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'Maria Perez' })).toBeInTheDocument()
 	expect(screen.getByLabelText('Name (Required)')).toHaveValue('Maria Perez')
 	expect(screen.getByRole('button', { name: 'Save changes' })).toHaveAttribute('aria-disabled', 'true')
 }
@@ -1020,7 +1020,7 @@ test('shows a notice with Try again above the tasks when the rename fails for a 
 	const nameField = await saveEditedName()
 
 	const tryAgainButton = await screen.findByRole('button', { name: 'Try again' })
-	const tasksHeading = screen.getByRole('heading', { level: 3, name: 'Tasks' })
+	const tasksHeading = screen.getByRole('heading', { level: 2, name: 'Tasks' })
 	const noticeList = tasksHeading.closest('.godmin-page__main')?.firstElementChild
 	expect(noticeList).toContainElement(failureNoticeTitle())
 	expect(noticeList).toContainElement(tryAgainButton)
@@ -1178,7 +1178,7 @@ test('reports when the contact cannot be loaded', async () => {
 	renderAt(`/contacts/${anaID}`)
 
 	expect(await screen.findByRole('alert')).toHaveTextContent(/could not be loaded/i)
-	expect(screen.getByRole('heading', { level: 2, name: 'Contact' })).toBeInTheDocument()
+	expect(screen.getByRole('heading', { level: 1, name: 'Contact' })).toBeInTheDocument()
 	expect(contactsCrumb()).toHaveAttribute('href', '/contacts')
 	expect(screen.queryByRole('region', { name: 'Contact details' })).not.toBeInTheDocument()
 })
@@ -1188,7 +1188,7 @@ test('keeps the breadcrumb and names the kind of record while the contact loads'
 
 	renderAt(`/contacts/${anaID}`)
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'Contact' })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'Contact' })).toBeInTheDocument()
 	expect(contactsCrumb()).toHaveAttribute('href', '/contacts')
 	expect(screen.queryByRole('region', { name: 'Contact details' })).not.toBeInTheDocument()
 })

@@ -119,7 +119,7 @@ export function ContactScreen({ contactId }: { contactId: string }) {
  */
 function UnloadedContact({ children }: { children: ReactNode }) {
 	return (
-		<PageScreen title={__('Contact', 'alphone')} headingLevel={2} breadcrumbs={<ContactBreadcrumbs />}>
+		<PageScreen title={__('Contact', 'alphone')} breadcrumbs={<ContactBreadcrumbs />}>
 			{children}
 		</PageScreen>
 	)
@@ -142,7 +142,6 @@ function ContactRecord({ contact, tasks }: { contact: ContactDetail; tasks: Conn
 	return (
 		<PageScreen
 			title={isNameBlank ? __('Contact', 'alphone') : name}
-			headingLevel={2}
 			breadcrumbs={<ContactBreadcrumbs />}
 			actions={
 				<Button

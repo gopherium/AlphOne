@@ -163,7 +163,7 @@ test('keeps the page chrome while the contact is on its way', async () => {
 	server.use(graphql.query('ContactDetail', () => new Promise(() => {})))
 	renderAt(`/contacts/${contactID}`)
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'Contact' })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'Contact' })).toBeInTheDocument()
 	const status = screen.getByRole('status')
 	expect(status).toHaveTextContent('Loading contact…')
 	expect(status.closest('.godmin-loading-screen')).not.toBeNull()
@@ -613,7 +613,7 @@ test('keeps the contact and an unsaved name when a later page of tasks fails, th
 	)
 	renderAt(`/contacts/${contactID}`)
 	await screen.findByText('Call her back')
-	const contactTasksBlock = screen.getByRole('heading', { level: 3, name: 'Tasks' }).parentElement as HTMLElement
+	const contactTasksBlock = screen.getByRole('heading', { level: 2, name: 'Tasks' }).parentElement as HTMLElement
 	await userEvent.type(screen.getByLabelText('Name (Required)'), ' Ltd')
 
 	await userEvent.click(screen.getByRole('button', { name: 'Load more tasks' }))
@@ -710,7 +710,7 @@ test('reports when the contact detail cannot be loaded', async () => {
 	expect(await screen.findByRole('alert')).toHaveTextContent(
 		'The contact could not be loaded.',
 	)
-	expect(screen.getByRole('heading', { level: 2, name: 'Contact' })).toBeInTheDocument()
+	expect(screen.getByRole('heading', { level: 1, name: 'Contact' })).toBeInTheDocument()
 	const breadcrumbs = screen.getByRole('navigation', { name: 'Breadcrumbs' })
 	expect(within(breadcrumbs).getByRole('link', { name: 'Contacts' })).toHaveAttribute('href', '/contacts')
 })

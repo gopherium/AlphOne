@@ -169,7 +169,7 @@ export function NewTokenScreen() {
 
 	if (secret !== null) {
 		return (
-			<PageScreen title={__('Add Token', 'alphone')} breadcrumbs={breadcrumbs} headingLevel={2}>
+			<PageScreen title={__('Add Token', 'alphone')} breadcrumbs={breadcrumbs}>
 				<TokenSecret secret={secret} />
 			</PageScreen>
 		)
@@ -178,7 +178,6 @@ export function NewTokenScreen() {
 		<PageScreen
 			title={__('Add Token', 'alphone')}
 			breadcrumbs={breadcrumbs}
-			headingLevel={2}
 			actions={
 				<Button type="submit" form={formId} size="compact" loading={isCreating}>
 					{__('Create token', 'alphone')}

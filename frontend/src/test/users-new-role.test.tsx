@@ -165,8 +165,8 @@ test('says in a Spanish toast that the reader may not give a role nobody declare
 	onTestFinished(() => resetLocale())
 	invitationRefused('unknown role', { code: 'VALIDATION', reason: 'role_unknown', meta: { field: 'role' } })
 	renderAt('/users/new')
-	await userEvent.type(await screen.findByLabelText('Correo electrónico (Obligatorio)'), 'maria@example.com')
-	await userEvent.type(screen.getByLabelText('Nombre (Obligatorio)'), 'Maria Perez')
+	await userEvent.type(await screen.findByLabelText('Correo electrónico (obligatorio)'), 'maria@example.com')
+	await userEvent.type(screen.getByLabelText('Nombre (obligatorio)'), 'Maria Perez')
 
 	await userEvent.click(screen.getByRole('button', { name: 'Enviar invitación' }))
 
@@ -271,8 +271,8 @@ test('says under the Name box of a Spanish page what the reason is about, in the
 	onTestFinished(() => resetLocale())
 	invitationRefused('name too long', { code: 'VALIDATION', reason: 'name_too_long' })
 	renderAt('/users/new')
-	await userEvent.type(await screen.findByLabelText('Correo electrónico (Obligatorio)'), 'maria@example.com')
-	const nameField = screen.getByLabelText('Nombre (Obligatorio)')
+	await userEvent.type(await screen.findByLabelText('Correo electrónico (obligatorio)'), 'maria@example.com')
+	const nameField = screen.getByLabelText('Nombre (obligatorio)')
 	await userEvent.type(nameField, 'Maria Perez')
 
 	await userEvent.click(screen.getByRole('button', { name: 'Enviar invitación' }))

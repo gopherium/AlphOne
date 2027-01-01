@@ -152,7 +152,7 @@ export function ContactsScreen() {
 	})
 	const isWaitingForSettings = settings === undefined && !hasSettingsError
 	const { result, variables, isLoading, reload } = useContactPage(listView.view, settings, isWaitingForSettings)
-	const { run, refreshing: isRefreshing, region } = useListRun('contacts', listView.onChangeSelection)
+	const { run, isRefreshing, listRef } = useListRun('contacts', listView.onChangeSelection)
 	const write = useDialogRun<ContactRow>(run, reload)
 	const [contactToRename, setContactToRename] = useState<ContactRow>()
 	const actions = useContactActions(setContactToRename)
@@ -166,16 +166,15 @@ export function ContactsScreen() {
 	return (
 		<PageScreen
 			title={__('Contacts', 'alphone')}
-			headingLevel={2}
 			subtitle={__('Manage the people you work with and how to reach them.', 'alphone')}
 			actions={
 				<ButtonLink variant="solid" size="compact" render={<Link to="/contacts/new" />}>
 					{__('Add Contact', 'alphone')}
 				</ButtonLink>
 			}
-			list
+			isList
 			listLabel={__('Contacts', 'alphone')}
-			listRef={region}
+			listRef={listRef}
 		>
 			{result.error ? (
 				<ErrorNotice>{__('Contacts could not be loaded.', 'alphone')}</ErrorNotice>
