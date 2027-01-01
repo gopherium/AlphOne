@@ -205,5 +205,17 @@ test('keeps the sidebar on a desktop viewport', async ({ page }) => {
 
 	await expect(page.getByRole('region', { name: 'Navigation' })).toBeVisible()
 	await expect(page.locator('.godmin-layout__sidebar')).toBeVisible()
-	await expect(page.getByRole('button', { name: 'Open navigation panel' })).toHaveCount(0)
+	await expect(page.getByRole('button', { name: 'Menu' })).toHaveAttribute('aria-expanded', 'true')
+})
+
+test('hides the header of a conversation when the bar takes its title', async ({ page, request }) => {
+	const stamp = Date.now()
+	const contactName = `Maria ${stamp}`
+	await deliverInboundText(request, `1888${stamp}`, contactName, 'hello')
+
+	await page.goto('/whatsapp')
+	await page.getByRole('link').filter({ hasText: contactName }).click()
+	await expect(page.getByRole('heading', { level: 1, name: contactName })).toBeVisible()
+
+	await expect(page.locator('.alphone-thread__header')).toBeHidden()
 })

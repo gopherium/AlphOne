@@ -73,6 +73,10 @@
 	border-bottom: 1px solid var(--wpds-color-stroke-surface-neutral);
 }
 
+.alphone-thread__header:empty {
+	display: none;
+}
+
 .alphone-thread__number {
 	display: block;
 	overflow: hidden;
