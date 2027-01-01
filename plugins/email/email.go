@@ -39,6 +39,10 @@ type Plugin struct {
 	ingester *ingester
 	// sweeper deletes the files no stored mail holds.
 	sweeper *sweeper
+	// fetcher reads the new mail of each connected mailbox.
+	fetcher *mailFetcher
+	// poller has fetcher read every connected mailbox that is due.
+	poller *poller
 	// loaders read the people, bodies, files and contacts of the mail one graph request asks for.
 	loaders mailLoaders
 	// downloads serves the kept files of mail.
@@ -70,11 +74,15 @@ func Register(deps sdk.Deps) (*Plugin, error) {
 	if err != nil {
 		return nil, fmt.Errorf("email: connect database: %w", err)
 	}
+	ingester := newIngester(pool, deps, cfg)
+	fetcher := newMailFetcher(ingester, client, cfg)
 	return &Plugin{
 		pool:     pool,
 		pages:    deps.Pages,
-		ingester: newIngester(pool, deps, cfg),
+		ingester: ingester,
 		sweeper:  &sweeper{pool: pool, logger: deps.Logger, pace: cfg.sweep},
+		fetcher:  fetcher,
+		poller:   &poller{claim: fetcher.claim, run: fetcher.poll, logger: deps.Logger, pace: cfg.poll},
 		loaders: mailLoaders{
 			db: pool, bodiesPerRequest: cfg.graph.bodiesPerRequest, listsPerRequest: cfg.graph.listsPerRequest,
 		},
@@ -107,17 +115,25 @@ func (p *Plugin) Area() string {
 	return pluginID
 }
 
-// Start launches the sweep of the files no stored mail holds.
+// Start launches the sweep of the files no stored mail holds and the read of the connected mailboxes.
 func (p *Plugin) Start(_ context.Context) error {
 	p.sweeper.Start()
+	p.poller.Start()
 	return nil
 }
 
-// Stop ends the sweep and closes the database pool, answering the error of ctx when the sweep overruns it.
+// Stop ends the sweep and the poller together and closes the database pool, answering the error of ctx on an overrun.
 func (p *Plugin) Stop(ctx context.Context) error {
-	if err := p.sweeper.Stop(ctx); err != nil {
+	pollerStopped := make(chan error, 1)
+	go func() { pollerStopped <- p.poller.Stop(ctx) }()
+	sweeperErr, pollerErr := p.sweeper.Stop(ctx), <-pollerStopped
+	switch {
+	case sweeperErr != nil:
 		go p.pool.Close()
-		return fmt.Errorf("email: stop the sweep: %w", err)
+		return fmt.Errorf("email: stop the sweep: %w", sweeperErr)
+	case pollerErr != nil:
+		go p.pool.Close()
+		return fmt.Errorf("email: stop the poller: %w", pollerErr)
 	}
 	p.pool.Close()
 	return nil
@@ -174,6 +190,7 @@ var _ sdk.EncrypterConsumer = (*Plugin)(nil)
 // UseEncrypter receives the host's encrypter, which encrypts the client secrets of connected mailboxes.
 func (p *Plugin) UseEncrypter(encrypter sdk.Encrypter) {
 	p.encrypter = encrypter
+	p.fetcher.encrypter = encrypter
 }
 
 var _ sdk.FileStoreConsumer = (*Plugin)(nil)

@@ -63,8 +63,8 @@ const sweepIntervalSetting = "ALPHONE_EMAIL_SWEEP_INTERVAL"
 // rawMailType is the media type a raw copy of a mail is kept as.
 const rawMailType = "message/rfc822"
 
-// listenerURL is where the webhook a scenario registers would deliver.
-const listenerURL = "https://hooks.example.com/email"
+// listenerURL is where the webhook a scenario registers would deliver, an address AlphOne sends no request to.
+const listenerURL = "https://127.0.0.1/email"
 
 // listenerSecret is the secret of the webhook a scenario registers.
 const listenerSecret = "whsec_email_scenario"
@@ -349,7 +349,7 @@ func (s *emailScenario) bindThreads(sc *godog.ScenarioContext) {
 
 // bindEvents binds the steps that read the events stored mail queued for webhooks.
 func (s *emailScenario) bindEvents(sc *godog.ScenarioContext) {
-	sc.Then(`^no "([^"]*)" event is queued$`, s.queuesNoEvent)
+	sc.Step(`^no "([^"]*)" event is queued$`, s.queuesNoEvent)
 	sc.Then(`^the event "([^"]*)" carries the id, thread, contacts, subject and text of the mail "([^"]*)" `+
 		`and nothing else$`, s.eventCarriesTheMail)
 	sc.Then(`^the event "([^"]*)" carries the text "([^"]*)"$`, s.eventCarriesText)
@@ -1288,18 +1288,25 @@ func (s *emailScenario) eventCarriesText(ctx context.Context, name, text string)
 	return nil
 }
 
+// stopServer stops the server the scenario started, doing nothing when none runs.
+func (s *emailScenario) stopServer() error {
+	if s.stopServing == nil {
+		return nil
+	}
+	http.DefaultClient.CloseIdleConnections()
+	s.stopServing()
+	s.stopServing = nil
+	select {
+	case err := <-s.served:
+		return err
+	case <-time.After(serveStopBudget):
+		return fmt.Errorf("AlphOne did not stop serving within %v", serveStopBudget)
+	}
+}
+
 // stop stops the server a scenario started and closes its pool.
 func (s *emailScenario) stop() error {
-	var err error
-	if s.stopServing != nil {
-		http.DefaultClient.CloseIdleConnections()
-		s.stopServing()
-		select {
-		case err = <-s.served:
-		case <-time.After(serveStopBudget):
-			err = errors.New("AlphOne did not stop serving after the scenario")
-		}
-	}
+	err := s.stopServer()
 	if s.pool != nil {
 		s.pool.Close()
 	}
