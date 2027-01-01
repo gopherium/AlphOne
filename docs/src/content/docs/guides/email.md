@@ -3,13 +3,18 @@ title: Email
 description: Where the Email row shows, and how the inbox lists the workspace's mail.
 ---
 
-AlphOne does not connect to a mailbox yet. Mail reaches a workspace in
-two ways:
+Mail reaches a workspace in three ways:
 
+- AlphOne reads a shared mailbox of Microsoft 365 once a minute, see
+  [Microsoft 365 mailbox](/email/microsoft-365/).
 - `alphone email:ingest` feeds one raw mail from a file, see
   [Commands](/self-hosting/commands/#emailingest).
 - `alphone seed -yes` adds a sample mailbox with a few threads to the
   demo data.
+
+AlphOne does not send mail yet. Answer from the program you use for the
+mailbox, such as Outlook. AlphOne then shows your answer too, once it
+finds it in the Sent Items of the connected mailbox.
 
 [Stored mail](/email/overview/) says what AlphOne keeps of each mail and
 how it groups mail into threads. This page shows where you read it.
@@ -18,14 +23,15 @@ how it groups mail into threads. This page shows where you read it.
 
 The **Email** row in the menu opens the inbox. In Spanish the row reads
 **Correo electrónico**. It shows only once the workspace holds a
-mailbox. A fresh install holds none, so its menu has no Email row. The
-first `email:ingest` run with `-mailbox` and `-yes` stores the mailbox,
-and so does the demo data.
+mailbox. A fresh install holds none, so its menu has no Email row.
+`email:connect-microsoft` with `-yes` stores the mailbox. So does the
+first `email:ingest` run with `-mailbox` and `-yes`, and so does the demo
+data. The row stays after `email:disconnect`, because the stored mail
+stays too.
 
 The menu checks for a mailbox once as the admin opens and again after
-each sign-in. After the first mail reaches a new workspace, reload the
-admin or sign in again to see the row. Every member of the workspace
-sees it.
+each sign-in. After you connect a mailbox, reload the admin or sign in
+again to see the row. Every member of the workspace sees it.
 
 If the check takes too long, the row shows anyway, see
 [Plugin hooks](/self-hosting/configuration/#plugin-hooks). The inbox
@@ -61,6 +67,9 @@ the list, and choose how many threads a page holds under the gear
 button. The page stays in the address, so the browser's Back button
 brings you back to the same place. The inbox has no search, filter or
 sort yet, and a row does not open its thread yet.
+
+New mail does not show by itself while the inbox is open. Reload the page
+to see it.
 
 On a narrow screen the list keeps the **From** column alone, with the
 subject and its badges under the sender's name.

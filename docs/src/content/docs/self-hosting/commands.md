@@ -32,27 +32,30 @@ Usage:
 Every command answers -h. A command that offers -json answers one JSON document. A command that offers -yes is a dry run until -yes.
 
 Available commands:
-  check                 check every setting, every plugin and every command name
-  help                  print the help of one command
-  list                  list every command
-  migrate               apply every schema step
-  seed                  store the demo data
-  serve                 run the server
-  version               print the version
+  check                    check every setting, every plugin and every command name
+  help                     print the help of one command
+  list                     list every command
+  migrate                  apply every schema step
+  seed                     store the demo data
+  serve                    run the server
+  version                  print the version
  account
-  account:create-admin  create an account under a role
-  account:disable       disable one account
-  account:enable        enable one disabled account
-  account:grant-role    give a role to every account holding none
-  account:list          list every account with its role
-  account:records       list who applied which change, the newest first
-  account:role          set one account's role
- email                  plugin
-  email:ingest          feed one raw mail on standard input into the mailbox of a workspace
+  account:create-admin     create an account under a role
+  account:disable          disable one account
+  account:enable           enable one disabled account
+  account:grant-role       give a role to every account holding none
+  account:list             list every account with its role
+  account:records          list who applied which change, the newest first
+  account:role             set one account's role
+ email                     plugin
+  email:connect-microsoft  connect a shared mailbox of Microsoft 365 to a workspace, the client secret on standard input
+  email:disconnect         stop reading the mailbox of a workspace and forget its client secret, the stored mail stays
+  email:ingest             feed one raw mail on standard input into the mailbox of a workspace
+  email:status             say how the mailbox of a workspace is read and what went wrong
  token
-  token:create          mint a token for one account and show its secret once
-  token:list            list the tokens of one account or of every account
-  token:revoke          revoke one token of one account
+  token:create             mint a token for one account and show its secret once
+  token:list               list the tokens of one account or of every account
+  token:revoke             revoke one token of one account
 
 Every command is described at https://docs.alph.one/self-hosting/commands/
 ```
@@ -91,7 +94,8 @@ Not loaded:
 ## Previews and exit codes
 
 `seed`, `account:grant-role`, `account:role`, `account:disable`,
-`account:enable`, `token:revoke` and `email:ingest` only show what they
+`account:enable`, `token:revoke`, `email:ingest`,
+`email:connect-microsoft` and `email:disconnect` only show what they
 would change until you add `-yes`. Without it they change nothing, and
 they add one line on the error stream:
 
@@ -546,8 +550,135 @@ account's address.
 
 ## Email
 
-The email plugin offers one command. It stores mail as
+The email plugin offers four commands. Three of them serve a shared
+mailbox of Microsoft 365, and
+[Microsoft 365 mailbox](/email/microsoft-365/) walks you through them.
+`email:ingest` brings in one mail by hand. Every mail is stored as
 [Stored mail](/email/overview/) describes.
+
+Each command needs the id of the workspace. An install with one workspace
+holds only the default one, `00000000-0000-7000-8000-000000000001`.
+`email:connect-microsoft`, `email:disconnect` and `email:ingest` also need
+`-as`, which names the acting account. Its role must carry
+`email.manage_mailbox`, which admin carries. Every run of the three
+applied with `-yes` is recorded, and `account:records` lists it.
+
+### email:connect-microsoft
+
+Connects a shared mailbox of Microsoft 365 to a workspace. `serve` then
+reads its inbox and its sent mail. The command takes the client secret
+from the first line of its input, so the secret is in no record and in no
+list of running programs:
+
+```sh
+printf '%s\n' "$CLIENT_SECRET" | alphone email:connect-microsoft \
+  00000000-0000-7000-8000-000000000001 -as you@example.com \
+  -mailbox info@example.com -alias sales@example.com \
+  -tenant-id 11111111-2222-4333-8444-555555555555 \
+  -client-id 66666666-7777-4888-9999-000000000000
+```
+
+```text
+Client secret: would connect info@example.com, its inbox and its sent mail can be read
+aliases: sales@example.com
+would import the mail of known contacts received since 2026-11-30
+alphone: dry run, nothing changed, pass -yes to apply
+```
+
+- `-mailbox` is the address of the shared mailbox.
+- `-alias` gives its other addresses as a comma list. Leave it out and the
+  stored ones stay. `-alias ""` removes them. A line that names another
+  mailbox drops the old ones.
+- `-tenant-id` is the Directory (tenant) ID and `-client-id` the
+  Application (client) ID of the app at Microsoft.
+
+The command signs in at Microsoft and reads the mailbox once, on a preview
+too. When Microsoft rejects the secret or the app, or knows no such
+mailbox, it exits 1 and saves nothing. When Microsoft does not let the app
+read the mailbox yet, it prints a warning and exits 0, and with `-yes` it
+connects the mailbox all the same. AlphOne then tries again by itself.
+
+The secret is stored encrypted, so the command needs
+`ALPHONE_ENCRYPTION_KEY`, see
+[Encryption](/self-hosting/configuration/#encryption). Without the key it
+exits 1 and asks Microsoft nothing. A line with no secret, or with an id
+that is no UUID, exits 2.
+
+Run it again for the same mailbox to give it a new secret. AlphOne goes on
+where it stopped, and tries the mail that failed again. Run it for another
+mailbox, and that one replaces the first. The mail stored so far stays.
+
+### email:disconnect
+
+Stops reading the mailbox of a workspace and deletes its client secret.
+The stored mail stays:
+
+```sh
+alphone email:disconnect 00000000-0000-7000-8000-000000000001 \
+  -as you@example.com
+```
+
+```text
+would disconnect info@example.com, the mail stored so far stays
+alphone: dry run, nothing changed, pass -yes to apply
+```
+
+With `-yes` it answers
+`disconnected info@example.com, the mail stored so far stays`. When some
+mail could not be stored, a second line says that the record of it goes
+too. A workspace with no connected mailbox exits 1 with
+`email:disconnect: the workspace has no connected mailbox`.
+
+### email:status
+
+Says how the mailbox of a workspace is read. It changes nothing, so it
+takes neither `-as` nor `-yes`:
+
+```sh
+alphone email:status 00000000-0000-7000-8000-000000000001
+```
+
+```text
+mailbox         info@example.com
+aliases         sales@example.com
+provider        microsoft
+state           connected
+last good read  2026-12-30T17:20:04Z
+next read       2026-12-30T17:21:04Z
+listed          214 mails, 37 name a known contact
+set aside       1 mail
+  received 2026-11-02T09:00:00Z  temporary_database_error
+```
+
+`state` is one of `not connected`, `workspace closed`, `importing`,
+`connected`, `waiting` and `needs attention`. The last two add a line
+`problem` that says what is wrong. The guide explains each
+[state](/email/microsoft-365/#when-the-state-is-not-connected).
+
+#### Mail set aside
+
+AlphOne tries a mail that failed again after a minute or two, then less
+often, at most 30 minutes apart. When that does not help, it sets the mail
+aside and stops trying. `email:status` lists each such mail by the time it
+arrived, with the reason:
+
+| Reason | What failed | When it is set aside |
+| --- | --- | --- |
+| `provider_error` | Microsoft did not hand the mail over. | Once the mail is older than 30 days. |
+| `file_store_error` | AlphOne could not save a file of the mail. | Once the mail is older than 30 days. |
+| `temporary_database_error` | The database did not take the mail. | After 6 hours. |
+| `permanent_database_error` | The database rejects this mail for good. | At once. |
+| `too_slow` | The mail took all the time one read has. | After 3 tries in a row. |
+| `interrupted` | AlphOne stopped in the middle of this mail. | After 3 tries in a row. |
+| `panic` | A fault in AlphOne. Please [open an issue](https://github.com/gopherium/AlphOne/issues), without the mail itself. | After 3 tries in a row. |
+
+The list shows the newest 20. To see more, add `-limit` and a number, such
+as `-limit 100`.
+
+Run [`email:connect-microsoft`](#emailconnect-microsoft) again for the
+same mailbox to try each failed mail of the last 30 days once more. Bring
+an older one in by hand, see
+[Bring in a mail from Outlook](#bring-in-a-mail-from-outlook).
 
 ### email:ingest
 
@@ -622,6 +753,34 @@ It answers one word:
 Any other failure exits 1 and says why, and feeding the same file again
 tries it once more. A mail the command stores raises
 `email.message.received` the way any new mail does.
+
+#### Bring in a mail from Outlook
+
+Do this for a mail that `email:status` lists as set aside and that is
+older than 30 days, or for one from the days under `not read`:
+
+1. Open the shared mailbox in Outlook on the web and find the mail by the
+   time it arrived. `email:status` gives that time in UTC.
+2. Open its **More actions** menu, the three dots, and choose
+   **Download**. Take the `EML` format, because AlphOne does not read
+   `MSG`.
+3. Copy the file to `/srv/alphone/mail.eml` on the server.
+4. Give it to AlphOne. Put the address of an AlphOne admin after `-as` and
+   the time the mail arrived after `-received`:
+
+```sh
+cd /srv/alphone
+docker compose exec -T alphone /alphone email:ingest \
+  00000000-0000-7000-8000-000000000001 -as you@example.com \
+  -received 2026-11-02T09:00:00Z -yes < mail.eml
+```
+
+It answers `stored`. For a mail your team sent, add `-sent-copy` before
+`-yes`. A file from Outlook can lack a part of the original mail, so the
+mail can show as a thread of its own.
+
+`email:status` still lists the mail as set aside, or the days as not read,
+until you disconnect the mailbox. You do not have to do it again.
 
 ## Old names
 

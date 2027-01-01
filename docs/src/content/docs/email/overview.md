@@ -7,8 +7,10 @@ The email plugin keeps the mail a workspace exchanges with its contacts.
 Each stored mail sits on the contacts it names, in a thread, with its
 attachments.
 
-AlphOne does not connect to a mailbox. Mail reaches it in two ways:
+Mail reaches AlphOne in three ways:
 
+- AlphOne reads a shared mailbox of Microsoft 365 that you connect to a
+  workspace, see [Microsoft 365 mailbox](/email/microsoft-365/).
 - `alphone email:ingest` feeds one raw mail from a file into a
   workspace, see [Commands](/self-hosting/commands/#emailingest).
 - `alphone seed -yes` adds a sample mailbox with a few threads to the
@@ -145,8 +147,9 @@ from the inbox and once from the Sent folder.
 
 AlphOne puts each mail in a thread. It looks for one in this order:
 
-1. The thread id the mail's provider gives it, which `email:ingest`
-   takes from `-provider-thread`. One id can lead to several threads. A
+1. The thread id the mail's provider gives it. Microsoft 365 gives one
+   with each mail of a connected mailbox, and `email:ingest` takes it
+   from `-provider-thread`. One id can lead to several threads. A
    mail joins one only when it was received between
    `ALPHONE_EMAIL_THREAD_WINDOW` before that thread's first mail
    and the same time after its last mail, and it joins the nearest. A
@@ -179,8 +182,9 @@ from more than one sender can group in another way when it arrives in
 another order.
 
 A thread lists its mail by the time the mailbox received each one,
-never by the Date header alone, which the sender writes. `email:ingest`
-takes that time from `-received`, or the time it runs. A provider that
+never by the Date header alone, which the sender writes. A connected
+mailbox names that time for each mail. `email:ingest` takes it from
+`-received`, or the time it runs. A provider that
 took over a mailbox from another one can give the time of that move, or
 the Date header, as the received time of the older mail.
 
@@ -206,11 +210,17 @@ every `ALPHONE_EMAIL_SWEEP_INTERVAL`, one hour by default.
 ## When a mail cannot be stored
 
 One mail never holds up the rest. When a mail fails to store, its files
-are queued for removal at once. When the database refuses it for good,
+are queued for removal at once. When the database rejects it for good,
 or it keeps failing for longer than `ALPHONE_EMAIL_RETRY_WINDOW`, six
 hours by default, it is set aside. AlphOne then keeps only its reference
 and a fixed reason, never its addresses, its subject or its text, and
 answers `failed` for it from then on.
+
+A failed mail of a [connected mailbox](/email/microsoft-365/) is tried
+again by itself. For some reasons AlphOne goes on longer than six hours,
+or stops after a few tries, see
+[Mail set aside](/self-hosting/commands/#mail-set-aside). It also keeps when
+the mail arrived, so `email:status` can name the mail by that time.
 
 The plugin's log lines name an account, a workspace, a mailbox or a
 stored mail by its id. They never hold an address, a subject or the text
@@ -236,6 +246,7 @@ The event never carries HTML or attachments. It does not fire for:
 - a mail whose From is the mailbox's own address or an alias
 - a mail stored with its headers only
 - a second copy of a stored mail
+- mail a mailbox received before you connected it
 - the sample mail that `seed` adds
 
 AlphOne judges a mail automated by headers the sender writes, such as
@@ -532,11 +543,12 @@ earliest mail left, and its first and last times from the mail left.
 
 ### Mail a mailbox sync brought in
 
-Mail that `email:ingest` or `alphone seed -yes` stored deletes at once.
-Mail that a mailbox sync brought in deletes only once the mailbox
-received it longer ago than `ALPHONE_EMAIL_SYNC_WINDOW`. The window is
-720 hours, 30 days, by default, and never longer. AlphOne does not sync
-a mailbox yet, so today every stored mail deletes at once.
+A mailbox sync is AlphOne reading a
+[connected mailbox](/email/microsoft-365/). Mail that a sync brought in
+deletes only once the mailbox received it longer ago than
+`ALPHONE_EMAIL_SYNC_WINDOW`. The window is 720 hours, 30 days, by
+default, and never longer. Mail that `email:ingest` or
+`alphone seed -yes` stored deletes at once.
 
 A delete that takes a younger synced mail is rejected, and nothing
 changes. The error has the code `CONFLICT` and the reason

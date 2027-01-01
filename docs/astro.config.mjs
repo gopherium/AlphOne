@@ -54,7 +54,10 @@ export default defineConfig({
 				},
 				{
 					label: 'Email',
-					items: [{ slug: 'email/overview' }],
+					items: [
+						{ slug: 'email/overview' },
+						{ slug: 'email/microsoft-365' },
+					],
 				},
 				{
 					label: 'WhatsApp',

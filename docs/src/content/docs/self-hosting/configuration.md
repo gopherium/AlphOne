@@ -109,7 +109,7 @@ deployment serves more than one.
 
 | Variable | Purpose |
 | --- | --- |
-| `ALPHONE_TENANT_MACHINE_GRACE` | How long a deactivated workspace keeps recording what a channel such as WhatsApp delivers, written as a duration. Defaults to `336h`, fourteen days. `0s` stops the recording as soon as the workspace is deactivated. |
+| `ALPHONE_TENANT_MACHINE_GRACE` | How long a deactivated workspace keeps recording what a channel such as WhatsApp or a connected mailbox delivers, written as a duration. Defaults to `336h`, fourteen days. `0s` stops the recording as soon as the workspace is deactivated. |
 | `ALPHONE_TENANTS_HELD` | How many workspaces' fields each server process keeps in memory. Defaults to 256. Must be a whole number above zero. |
 | `ALPHONE_TENANTS_REFRESH` | How long a server process keeps a workspace's fields before reading them again. Defaults to `1m`. Must be a duration above zero. |
 
@@ -345,7 +345,8 @@ stops when it cannot, with an error that names the driver, such as
 ## Encryption
 
 Plugins keep some settings of each workspace as secrets, such as the
-password of a mailbox, see [Settings](/extending/settings/). AlphOne
+client secret of a [connected mailbox](/email/microsoft-365/), see
+[Settings](/extending/settings/). AlphOne
 encrypts each secret with AES-256-GCM under the key you set here, and
 ties it to its workspace and its setting, so a copy pasted anywhere else
 does not open. The key lives only in the environment, never in the
@@ -370,8 +371,9 @@ Without the key no stored secret opens again.
 1. Make a new key with `openssl rand -hex 32`.
 2. Put the old key at the front of `ALPHONE_ENCRYPTION_PREVIOUS_KEYS`,
    and the new key in `ALPHONE_ENCRYPTION_KEY`.
-3. Restart AlphOne. New secrets use the new key, and the older ones
-   still open.
+3. Restart AlphOne, with `docker compose up -d` on the
+   [Install](/self-hosting/install/) setup. New secrets use the new key,
+   and the older ones still open.
 4. Keep every previous key. No command encrypts the older secrets again
    under the new key yet, so a key you drop takes the secrets it
    encrypted with it.
@@ -408,15 +410,47 @@ listed at the top of this page, with an error such as
 | `ALPHONE_EMAIL_EVENT_TEXT_MAX_BYTES` | The most bytes of a mail's text that the `email.message.received` event carries, cut where a letter starts. Defaults to 16384, which is 16 KiB. Each webhook delivery keeps a copy of it until `ALPHONE_WEBHOOK_PAYLOAD_AGE` after the delivery was sent or failed for good, see [Webhooks](#webhooks). |
 | `ALPHONE_EMAIL_THREAD_WINDOW` | How near a thread a mail must be to join it by its subject or by the provider's thread id. A reply or a forward joins a thread by its subject only when it was received within this time before or after the thread's first or last mail, and never when it is automated mail. A mail joins a thread by the provider's thread id only when it was received within this time before the thread's first mail or after its last mail, or between them. Either way the mail and the thread must share the sender's contact, or a recipient's contact for a copy from the Sent folder, see [Stored mail](/email/overview/#threads). Defaults to `336h`, 14 days. |
 | `ALPHONE_EMAIL_THREAD_REFERENCES_MAX` | The most reply ids of one mail kept and used to find its thread, the first one and the newest ones. Defaults to 64. |
-| `ALPHONE_EMAIL_RETRY_WINDOW` | How long a mail that keeps failing is tried again before it is set aside. Defaults to `6h`. AlphOne keeps only the reference and a fixed reason of a mail set aside, and answers `failed` for it from then on. A mail the database refuses for good is set aside at once. |
-| `ALPHONE_EMAIL_CLEANUP_TIMEOUT` | How long queueing the files of a failed mail for removal may take, and how long recording its failure may take. Defaults to `10s`. The files are queued even when the run that failed was cancelled. A run that ran out of time still records its failure, and a run its caller cancelled records none, so its mail is tried again as if it never failed. The sweep removes the files it could not queue once `ALPHONE_EMAIL_ORPHAN_AGE` has passed. |
+| `ALPHONE_EMAIL_RETRY_WINDOW` | How long a mail that keeps failing is tried again before it is set aside. Defaults to `6h`. AlphOne keeps only the reference and a fixed reason of a mail set aside, and answers `failed` for it from then on. A mail the database rejects for good is set aside at once. For a mail of a connected mailbox this counts only when the database fails, see [Mail set aside](/self-hosting/commands/#mail-set-aside) for the other reasons. |
+| `ALPHONE_EMAIL_CLEANUP_TIMEOUT` | How long each short step around a mail may take, such as queueing the files of a failed mail for removal, recording its failure, or publishing the event of a stored mail. Reading a connected mailbox has more such steps, such as saving how a try ended and when the mailbox is read next. Defaults to `10s`. The files are queued even when the run that failed was cancelled. A run that ran out of time still records its failure, and a run its caller cancelled records none, so its mail is tried again as if it never failed. The sweep removes the files it could not queue once `ALPHONE_EMAIL_ORPHAN_AGE` has passed. |
 | `ALPHONE_EMAIL_SWEEP_INTERVAL` | How often AlphOne removes the files no stored mail holds, such as the files an admin deleted or the files of a mail that failed to store. Defaults to `1h`. The first sweep runs one interval after `serve` starts. A deleted file counts toward `ALPHONE_EMAIL_WORKSPACE_MAX_BYTES` until the sweep removes it, see [Stored mail](/email/overview/#when-the-space-frees). |
 | `ALPHONE_EMAIL_SWEEP_BATCH` | The most files of one workspace a sweep takes in one step. Defaults to 100. A sweep takes a batch of each workspace in turn, so one workspace cannot hold up the others, and goes on until no file is left or its time runs out. |
 | `ALPHONE_EMAIL_SWEEP_BUDGET` | How long one sweep may run. Defaults to `10m`. What is left waits for the next sweep. |
 | `ALPHONE_EMAIL_ORPHAN_AGE` | How long a file that a stopped run left behind waits before the sweep removes it. Defaults to `24h`. Keep it longer than storing one mail can take. |
 | `ALPHONE_EMAIL_BODIES_PER_REQUEST` | The most mails whose text and HTML one graph request reads. Defaults to 2. One body holds at most 8 MiB with the default `ALPHONE_EMAIL_BODY_MAX_BYTES`, up to 4 MiB of text and up to 4 MiB of safe HTML. So one request reads at most 16 MiB of bodies. One caller runs up to `ALPHONE_GRAPH_OPERATIONS_PER_USER` requests at once, 20 by default, so at worst it reads 320 MiB of bodies. Lower this value when the server is short of memory. A request that asks for more is rejected with the reason `bodies_per_request_exceeded`, see [Stored mail](/email/overview/#how-many-bodies-one-request-reads). |
 | `ALPHONE_EMAIL_LISTS_PER_REQUEST` | The most people lists and file lists one graph request reads, counted together. Each `participants` and each `attachments` a request asks for counts one. `contactIds` does not count, and `body` has its own bound in the row above. Defaults to 50. With the defaults one people list holds up to about 380 KiB, 500 people with names of up to 512 bytes and addresses of up to 254 bytes. One file list holds up to about 250 KiB, 200 files with names and content ids of up to 512 bytes each and media types of up to 255 bytes. So one request holds up to about 19 MiB of lists. One caller runs up to `ALPHONE_GRAPH_OPERATIONS_PER_USER` requests at once, 20 by default, so at worst it holds about 380 MiB of lists. Lower this value when the server is short of memory. A request that asks for more is rejected with the reason `lists_per_request_exceeded`, see [Stored mail](/email/overview/#how-many-people-and-file-lists-one-request-reads). |
-| `ALPHONE_EMAIL_SYNC_WINDOW` | How long ago the mailbox must have received a mail that a mailbox sync brought in before an admin can delete that mail. Defaults to `720h`, 30 days, which is also the most it takes. Write it in hours, such as `168h` for 7 days, because a duration takes no days. A longer value stops `serve` with `ALPHONE_EMAIL_SYNC_WINDOW: must stand at or below 720h0m0s, got "721h"`. Mail that `email:ingest` or the seed stored deletes at once, and AlphOne does not sync a mailbox yet. A thread that holds a younger synced mail cannot be deleted whole, and the delete is rejected with the reason `inside_sync_window`, see [Stored mail](/email/overview/#mail-a-mailbox-sync-brought-in). |
+| `ALPHONE_EMAIL_SYNC_WINDOW` | It does two things. It says how far back AlphOne reads a connected mailbox, both at the first import and after a long stop. And it says how long ago the mailbox must have received such a mail before an admin can delete it whole. Defaults to `720h`, 30 days, which is also the most it takes. Write it in hours, such as `168h` for 7 days, because a duration takes no days. A longer value stops `serve` with `ALPHONE_EMAIL_SYNC_WINDOW: must stand at or below 720h0m0s, got "721h"`. Mail that `email:ingest` or the seed stored deletes at once. A thread that holds a younger synced mail cannot be deleted whole, and the delete is rejected with the reason `inside_sync_window`, see [Stored mail](/email/overview/#mail-a-mailbox-sync-brought-in). |
+
+### Connected mailboxes
+
+These say how AlphOne reads the
+[mailboxes of Microsoft 365](/email/microsoft-365/) you connect. The
+defaults fit most installs. `serve` does the reading, with a few workers
+at once. A worker takes a mailbox whose time has come, reads what is new,
+and gives it back.
+
+A quiet mailbox takes a worker about half a second, so one worker reads
+about 100 quiet mailboxes a minute. This is an estimate. A mailbox with
+much mail takes longer.
+
+| Variable | Purpose |
+| --- | --- |
+| `ALPHONE_EMAIL_POLL_INTERVAL` | How often AlphOne reads a connected mailbox. Defaults to `60s`. |
+| `ALPHONE_EMAIL_POLL_CLAIM_INTERVAL` | How often a free worker looks for a mailbox whose time has come. Defaults to `5s`. |
+| `ALPHONE_EMAIL_POLL_WORKERS` | How many mailboxes one AlphOne process reads at once. Defaults to 2. With two or more, one of them takes no first import, so a large import does not hold up the other mailboxes. |
+| `ALPHONE_EMAIL_POLL_BATCH` | The most mails AlphOne asks for in one page of a mailbox, and the most failed mails one read tries again. Defaults to 100, and takes at most 1000. |
+| `ALPHONE_EMAIL_POLL_BUDGET` | How long one read of a mailbox may run before the next mailbox gets its turn. Defaults to `5m`. A read that runs out of time goes on at its next turn. It must be at least twice `ALPHONE_EMAIL_DOWNLOAD_TIMEOUT`. |
+| `ALPHONE_EMAIL_POLL_LEASE` | How long a mailbox stays with a server that died before another one reads it. Defaults to `6m`. It must be longer than `ALPHONE_EMAIL_POLL_BUDGET` and `ALPHONE_EMAIL_CLEANUP_TIMEOUT` together. |
+| `ALPHONE_EMAIL_POLL_BACKOFF_MAX` | The longest wait after reads that fail in a row. Defaults to `30m`. The wait starts near `ALPHONE_EMAIL_POLL_INTERVAL` and about doubles with each failure. A mail that fails waits the same way. It must be at least `ALPHONE_EMAIL_POLL_INTERVAL`. |
+| `ALPHONE_EMAIL_POLL_PAUSE_MAX` | The longest pause AlphOne makes when Microsoft asks for one. Defaults to `24h`. It must be at least `ALPHONE_EMAIL_POLL_BACKOFF_MAX`. |
+| `ALPHONE_EMAIL_POLL_ATTEMPTS_MAX` | How many times in a row one mail may stop AlphOne, use up the time of a read or break the code that reads it, before it is set aside. Defaults to 3. |
+| `ALPHONE_EMAIL_PROVIDER_TIMEOUT` | How long Microsoft may take for one page, one sign-in or the start of a download. Defaults to `30s`. It must be at most `ALPHONE_EMAIL_DOWNLOAD_TIMEOUT`. |
+| `ALPHONE_EMAIL_DOWNLOAD_TIMEOUT` | How long the download of one mail may take. Defaults to `2m`. |
+| `ALPHONE_EMAIL_MICROSOFT_GRAPH_URL` | The address of Microsoft Graph, where AlphOne reads the mail. Defaults to `https://graph.microsoft.com/v1.0`. It must be an `http` or `https` address with no query or fragment. Only override it for testing. |
+| `ALPHONE_EMAIL_MICROSOFT_LOGIN_URL` | The address where AlphOne signs in at Microsoft. Defaults to `https://login.microsoftonline.com`, and is checked the same way. Only override it together with the one above. |
+
+A time that does not fit the others stops AlphOne the same way, with an
+error that names both, such as
+`ALPHONE_EMAIL_POLL_BUDGET: must be at least twice ALPHONE_EMAIL_DOWNLOAD_TIMEOUT 2m0s, got 3m0s`.
 
 ## Fields plugin
 

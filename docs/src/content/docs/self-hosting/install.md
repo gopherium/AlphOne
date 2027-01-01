@@ -306,3 +306,5 @@ no longer finds them. Every setting is listed under
 - [Meta setup](/whatsapp/meta-setup/) connects your WhatsApp number. Its
   webhook endpoint is
   `https://your-domain/api/plugins/whatsapp/webhook`.
+- [Microsoft 365 mailbox](/email/microsoft-365/) connects a shared
+  mailbox, so the inbox lists the mail of your contacts.
