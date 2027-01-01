@@ -16,7 +16,7 @@ const (
 	sentItems = "sentitems"
 )
 
-// cursor is the place of a round over the inbox and the sent mail.
+// cursor is how far a round over the inbox and the sent mail got.
 type cursor struct {
 	// Folder is the folder the next page comes from.
 	Folder string `json:"folder"`
@@ -28,7 +28,7 @@ type cursor struct {
 	ListLink string `json:"list_link,omitempty"`
 }
 
-// readCursor returns the place text names, the start for an empty text, ErrCursorExpired for a text of another reader.
+// readCursor returns the cursor in text, the start for an empty text, ErrCursorExpired for a text of another reader.
 func readCursor(text string) (cursor, error) {
 	if text == "" {
 		return cursor{Folder: inbox, Links: map[string]string{}}, nil
@@ -41,12 +41,12 @@ func readCursor(text string) (cursor, error) {
 	return c, nil
 }
 
-// isValid reports whether the place names one of the two folders and holds links.
+// isValid reports whether the cursor names one of the two folders and holds links.
 func (c cursor) isValid() bool {
 	return c.Links != nil && folderOps[c.Folder] != ""
 }
 
-// nextFolder returns the place in the folder after this one, the inbox and false once the round went over both.
+// nextFolder returns the cursor in the folder after this one, the inbox and false once the round went over both.
 func (c cursor) nextFolder() (cursor, bool) {
 	hasMore := c.Folder == inbox
 	c.Folder, c.EntryCount = inbox, 0
@@ -56,7 +56,7 @@ func (c cursor) nextFolder() (cursor, bool) {
 	return c, hasMore
 }
 
-// text returns the place as readCursor reads it.
+// text returns the cursor as readCursor reads it.
 func (c cursor) text() string {
 	text, _ := json.Marshal(c)
 	return string(text)

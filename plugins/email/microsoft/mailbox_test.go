@@ -289,7 +289,7 @@ func TestListReportsAnExpiredCursorForEvery400And404And410OnAStoredLink(t *testi
 		"a spoiled token":             {http.StatusBadRequest, "BadRequest"},
 		"a mailbox that is not there": {http.StatusNotFound, "ErrorInvalidUser"},
 		"a mail that is not there":    {http.StatusNotFound, "ErrorItemNotFound"},
-		"a place Exchange dropped":    {http.StatusGone, "SyncStateNotFound"},
+		"a state Exchange dropped":    {http.StatusGone, "SyncStateNotFound"},
 		"a 410 with no code":          {http.StatusGone, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -359,7 +359,7 @@ func TestListReportsTheSameAnswersOfAnEmptyCursorAsTheirOwnFault(t *testing.T) {
 		"a mailbox that is not there": {http.StatusNotFound, "ErrorInvalidUser", provider.ErrMailboxNotFound},
 		"a user that is not there":    {http.StatusNotFound, "ResourceNotFound", provider.ErrMailboxNotFound},
 		"an address of nobody":        {http.StatusNotFound, "ErrorNonExistentMailbox", provider.ErrMailboxNotFound},
-		"a place Exchange dropped":    {http.StatusGone, "SyncStateNotFound", provider.ErrUnavailable},
+		"a state Exchange dropped":    {http.StatusGone, "SyncStateNotFound", provider.ErrUnavailable},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

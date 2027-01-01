@@ -10,7 +10,7 @@ import (
 	"github.com/gopherium/alphone/plugins/email/provider"
 )
 
-// listedFields are the fields a listing selects, without the read mark so that nothing is listed when a mail is read.
+// listedFields are the fields a listing selects, none of which changes when a mail is read.
 const listedFields = "receivedDateTime,isDraft,conversationId,from,replyTo,toRecipients,ccRecipients,bccRecipients"
 
 // listing is one page of the mails or of the changes of a folder, as Microsoft Graph writes it.

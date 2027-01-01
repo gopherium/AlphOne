@@ -70,11 +70,11 @@ func (m *Mailbox) CheckAccess(ctx context.Context) error {
 
 // List returns the page of mail at cursor, the first page for an empty one, received since the given time.
 func (m *Mailbox) List(ctx context.Context, cursor string, since time.Time) (provider.Page, error) {
-	place, err := readCursor(cursor)
+	currentCursor, err := readCursor(cursor)
 	if err != nil {
 		return provider.Page{}, err
 	}
-	call, err := m.pageCall(place, since)
+	call, err := m.pageCall(currentCursor, since)
 	if err != nil {
 		return provider.Page{}, err
 	}
@@ -82,11 +82,13 @@ func (m *Mailbox) List(ctx context.Context, cursor string, since time.Time) (pro
 	if err != nil {
 		return provider.Page{}, err
 	}
-	nextPlace, hasMore, err := m.placeAfter(place, page, since)
+	nextCursor, hasMore, err := m.cursorAfter(currentCursor, page, since)
 	if err != nil {
 		return provider.Page{}, err
 	}
-	return provider.Page{Messages: page.messages(place.Folder), Cursor: nextPlace.text(), HasMore: hasMore}, nil
+	return provider.Page{
+		Messages: page.messages(currentCursor.Folder), Cursor: nextCursor.text(), HasMore: hasMore,
+	}, nil
 }
 
 // Fetch opens the raw mail id names, ErrMessageNotFound once the mailbox holds it no more.
@@ -128,18 +130,19 @@ func listingCall(folder string, pageURL *url.URL) call {
 	return call{op: folderOps[folder], url: pageURL, timeoutErr: errTimeout, faultOf: listingFault}
 }
 
-// pageCall returns the call that reads the page at place.
-func (m *Mailbox) pageCall(place cursor, since time.Time) (call, error) {
-	link := cmp.Or(place.ListLink, place.Links[place.Folder])
+// pageCall returns the call that reads the page at currentCursor.
+func (m *Mailbox) pageCall(currentCursor cursor, since time.Time) (call, error) {
+	folder := currentCursor.Folder
+	link := cmp.Or(currentCursor.ListLink, currentCursor.Links[folder])
 	if link == "" {
-		return listingCall(place.Folder, m.folderURL(place.Folder, "delta", listingQuery(since))), nil
+		return listingCall(folder, m.folderURL(folder, "delta", listingQuery(since))), nil
 	}
 	linkURL, ok := m.client.parseLink(link)
 	if !ok {
 		return call{}, fmt.Errorf("microsoft: %s: the cursor names another host: %w",
-			folderOps[place.Folder], provider.ErrCursorExpired)
+			folderOps[folder], provider.ErrCursorExpired)
 	}
-	linkCall := listingCall(place.Folder, linkURL)
+	linkCall := listingCall(folder, linkURL)
 	linkCall.faultOf = linkFault
 	return linkCall, nil
 }
@@ -160,29 +163,30 @@ func (m *Mailbox) readListing(ctx context.Context, call call) (listing, error) {
 	return page, nil
 }
 
-// placeAfter returns the place after a page read at place and whether the round goes on there.
-func (m *Mailbox) placeAfter(place cursor, page listing, since time.Time) (cursor, bool, error) {
-	op := folderOps[place.Folder]
+// cursorAfter returns the cursor after a page read at currentCursor and whether the round goes on there.
+func (m *Mailbox) cursorAfter(currentCursor cursor, page listing, since time.Time) (cursor, bool, error) {
+	folder, nextCursor := currentCursor.Folder, currentCursor
+	op := folderOps[folder]
 	link := cmp.Or(page.NextLink, page.DeltaLink)
 	switch {
 	case m.client.leavesGraph(link):
 		return cursor{}, false, fmt.Errorf("microsoft: %s: %w", op, provider.ErrUnexpectedLink)
-	case place.ListLink != "":
-		place.ListLink = page.NextLink
+	case currentCursor.ListLink != "":
+		nextCursor.ListLink = page.NextLink
 	case link == "":
 		return cursor{}, false, fmt.Errorf("microsoft: %s: %w", op, errInvalidPage)
 	default:
-		place.Links[place.Folder] = link
-		place.EntryCount += len(page.Entries)
-		if page.NextLink == "" && place.EntryCount >= changesLimit {
-			place.ListLink = m.folderURL(place.Folder, "", listingQuery(since)).String()
+		nextCursor.Links[folder] = link
+		nextCursor.EntryCount += len(page.Entries)
+		if page.NextLink == "" && nextCursor.EntryCount >= changesLimit {
+			nextCursor.ListLink = m.folderURL(folder, "", listingQuery(since)).String()
 		}
 	}
-	if cmp.Or(page.NextLink, place.ListLink) != "" {
-		return place, true, nil
+	if cmp.Or(page.NextLink, nextCursor.ListLink) != "" {
+		return nextCursor, true, nil
 	}
-	nextPlace, hasMore := place.nextFolder()
-	return nextPlace, hasMore, nil
+	nextCursor, hasMore := nextCursor.nextFolder()
+	return nextCursor, hasMore, nil
 }
 
 // listingFault returns the provider error an answer to the first page of a folder stands for.
