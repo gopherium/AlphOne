@@ -78,7 +78,6 @@ function FailedImport() {
 		<PageScreen
 			title={_x('Import', 'admin section', 'alphone-importer')}
 			breadcrumbs={<ImportBreadcrumbs />}
-			headingLevel={2}
 		>
 			<ErrorNotice>{__('The import could not be loaded.', 'alphone-importer')}</ErrorNotice>
 		</PageScreen>
@@ -102,7 +101,6 @@ export function ImportScreen({ importId }: { importId: string }) {
 			<PageScreen
 				title={_x('Import', 'admin section', 'alphone-importer')}
 				breadcrumbs={<ImportBreadcrumbs />}
-				headingLevel={2}
 			>
 				<LoadingScreen label={__('Loading import…', 'alphone-importer')} />
 			</PageScreen>
@@ -113,7 +111,7 @@ export function ImportScreen({ importId }: { importId: string }) {
 		return <FailedImport />
 	}
 	return (
-		<PageScreen title={stored.filename} breadcrumbs={<ImportBreadcrumbs />} headingLevel={2}>
+		<PageScreen title={stored.filename} breadcrumbs={<ImportBreadcrumbs />}>
 			<MappingForm stored={stored} fields={importFields} />
 			<SectionTitle>{__('Rows', 'alphone-importer')}</SectionTitle>
 			<StagedRows stored={stored} staged={staged} fields={importFields} />

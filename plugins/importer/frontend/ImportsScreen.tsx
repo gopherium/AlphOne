@@ -92,7 +92,7 @@ export function ImportsScreen() {
 		sort: { field: 'started', direction: 'desc' },
 		perPage: settings?.listPageSize,
 	})
-	const { run, refreshing: isRefreshing, region } = useListRun('imports', listView.onChangeSelection)
+	const { run, isRefreshing, listRef } = useListRun('imports', listView.onChangeSelection)
 	const { upload, uploadFile } = useUpload(run)
 	const onChangeSelection = openOnTap(listView, (importId) => {
 		void navigate({ to: '/import/$importId', params: { importId } })
@@ -105,22 +105,23 @@ export function ImportsScreen() {
 	return (
 		<PageScreen
 			title={_x('Import', 'admin section', 'alphone-importer')}
-			headingLevel={2}
 			subtitle={__('Bring contacts in from CSV and Excel files.', 'alphone-importer')}
 			actions={
 				<FileButton
 					accept=".csv,.xlsx"
 					icon={uploadIcon}
-					busy={upload.fetching}
+					variant="solid"
+					tone="brand"
+					loading={upload.fetching}
 					inputLabel={__('Contacts file', 'alphone-importer')}
 					onChoose={([file]) => void uploadFile(file)}
 				>
 					{__('Upload', 'alphone-importer')}
 				</FileButton>
 			}
-			list
+			isList
 			listLabel={__('Imports', 'alphone-importer')}
-			listRef={region}
+			listRef={listRef}
 		>
 			{result.error ? (
 				<ErrorNotice>{__('Imports could not be loaded.', 'alphone-importer')}</ErrorNotice>

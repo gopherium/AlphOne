@@ -236,14 +236,14 @@ test('says under the title what the import page is for', async () => {
 
 	const subtitle = await screen.findByText('Bring contacts in from CSV and Excel files.')
 	expect(subtitle).toHaveClass('godmin-page__subtitle')
-	expect(screen.getByRole('heading', { level: 2, name: 'Import' })).toBeInTheDocument()
+	expect(screen.getByRole('heading', { level: 1, name: 'Import' })).toBeInTheDocument()
 })
 
 test('heads the page with the name the menu gives the section, in Spanish too', async () => {
 	await inSpanish()
 	renderAt('/import')
 
-	const heading = await screen.findByRole('heading', { level: 2 })
+	const heading = await screen.findByRole('heading', { level: 1 })
 	expect([heading.textContent, plugin.nav[0].label]).toEqual(['Importar', 'Importar'])
 })
 
@@ -252,7 +252,7 @@ test('draws Upload as a compact button, as a WordPress page header does', async 
 
 	const upload = await screen.findByRole('button', { name: 'Upload' })
 	expect([...upload.classList]).toEqual(buttonClasses('solid', 'compact'))
-	expect(upload.closest('header')).not.toBeNull()
+	expect(upload.closest('.godmin-page__header')).not.toBeNull()
 })
 
 test('draws the upload icon before the Upload words', async () => {
@@ -499,14 +499,14 @@ test('shows an empty state with the upload glyph of the Import row when no impor
 	expect(screen.getByText('Upload a CSV or Excel file to start one.').closest('.godmin-empty')).not.toBeNull()
 	expect(await emptyDrawing('No imports yet')).toBe(drawingOf(uploadIcon))
 	expect(plugin.nav[0].icon).toBe(uploadIcon)
-	expect(screen.getByRole('heading', { level: 3, name: 'No imports yet' })).toBeInTheDocument()
+	expect(screen.getByRole('heading', { level: 2, name: 'No imports yet' })).toBeInTheDocument()
 })
 
 test('says nothing matched, under the search icon and with no button, when a search finds no import', async () => {
 	renderAt('/import?search=nothing')
 
 	const description = await screen.findByText("Try adjusting your search or filters to find what you're looking for.")
-	expect(screen.getByRole('heading', { level: 3, name: 'No results found' })).toBeInTheDocument()
+	expect(screen.getByRole('heading', { level: 2, name: 'No results found' })).toBeInTheDocument()
 	expect(within(description.closest('.godmin-empty') as HTMLElement).queryByRole('button')).not.toBeInTheDocument()
 	expect(screen.queryByText('No imports yet')).not.toBeInTheDocument()
 	const drawn = await emptyDrawing('No results found')
@@ -556,7 +556,7 @@ test('shows the toast first and keeps the old rows busy until the reload lands t
 	await waitFor(() => expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'false'))
 })
 
-test('names the list as a region that holds a focus from the rows until the new row lands', async () => {
+test('names the list as a group that holds a focus from the rows until the new row lands', async () => {
 	accepting()
 	renderAt('/import')
 	const link = await screen.findByRole('link', { name: 'contacts.csv' })
@@ -565,8 +565,8 @@ test('names the list as a region that holds a focus from the rows until the new 
 
 	fireEvent.change(fileInput(), { target: { files: [csv] } })
 
-	const region = screen.getByRole('region', { name: 'Imports' })
-	await waitFor(() => expect(region).toHaveFocus())
+	const importListGroup = screen.getByRole('group', { name: 'Imports' })
+	await waitFor(() => expect(importListGroup).toHaveFocus())
 	release()
 	await screen.findByRole('link', { name: 'uploaded.csv' })
 	await waitFor(() => expect(link).toHaveFocus())

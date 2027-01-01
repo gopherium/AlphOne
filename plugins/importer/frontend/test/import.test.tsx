@@ -100,7 +100,7 @@ test('keeps the page chrome while the import is on its way', async () => {
 	server.use(graphql.query('ImportDetail', () => new Promise(() => {})))
 	renderScreen()
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'Import' })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'Import' })).toBeInTheDocument()
 	const status = screen.getByRole('status')
 	expect(status).toHaveTextContent('Loading import…')
 	expect(status.closest('.godmin-loading-screen')).not.toBeNull()
@@ -112,7 +112,7 @@ test('heads the loading page with the name the menu gives the section, in Spanis
 	server.use(graphql.query('ImportDetail', () => new Promise(() => {})))
 	renderScreen()
 
-	const heading = await screen.findByRole('heading', { level: 2 })
+	const heading = await screen.findByRole('heading', { level: 1 })
 	expect([heading.textContent, plugin.nav[0].label]).toEqual(['Importar', 'Importar'])
 })
 
@@ -132,13 +132,13 @@ test('the breadcrumb leads back to the list of imports', async () => {
 	await userEvent.click(imports)
 
 	await waitFor(() => expect(router.state.location.pathname).toBe('/import'))
-	expect(await screen.findByRole('heading', { level: 2, name: 'Import' })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'Import' })).toBeInTheDocument()
 })
 
 test('the screen sets the Rows heading a size above the field labels', async () => {
 	renderScreen()
 
-	const heading = await screen.findByRole('heading', { level: 3, name: 'Rows' })
+	const heading = await screen.findByRole('heading', { level: 2, name: 'Rows' })
 	expect([...heading.classList]).toEqual(expect.arrayContaining(textClasses('heading-lg')))
 })
 
@@ -534,7 +534,7 @@ test('the screen reports an import it cannot read', async () => {
 	renderScreen()
 
 	expect(await screen.findByRole('alert')).toHaveTextContent('The import could not be loaded.')
-	expect(screen.getByRole('heading', { level: 2, name: 'Import' })).toBeInTheDocument()
+	expect(screen.getByRole('heading', { level: 1, name: 'Import' })).toBeInTheDocument()
 	expect(await importBreadcrumb()).toHaveAttribute('href', '/import')
 })
 
@@ -548,6 +548,6 @@ test('the screen reports an import that is gone', async () => {
 	renderScreen()
 
 	expect(await screen.findByRole('alert')).toHaveTextContent('The import could not be loaded.')
-	expect(screen.getByRole('heading', { level: 2, name: 'Import' })).toBeInTheDocument()
+	expect(screen.getByRole('heading', { level: 1, name: 'Import' })).toBeInTheDocument()
 	expect(await importBreadcrumb()).toHaveAttribute('href', '/import')
 })
