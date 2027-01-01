@@ -507,49 +507,59 @@ type leasedWriter interface {
 	rowQuerier
 }
 
-// leasedWrites returns each write a worker makes under the lease of conn, by the act its error names.
-func leasedWrites(conn connection) map[string]func(ctx context.Context, db leasedWriter) error {
+// leasedWrite is one write a worker makes under a lease.
+type leasedWrite struct {
+	// action is what the write does, in the text of its errors.
+	action string
+	// run makes the write on db.
+	run func(ctx context.Context, db leasedWriter) error
+}
+
+// leasedWrites returns every write a worker makes under the lease of conn.
+func leasedWrites(conn connection) []leasedWrite {
 	in := Incoming{MailboxID: conn.mailboxID, ProviderRef: "microsoft:a", ReceivedAt: mailReceived}
-	return map[string]func(ctx context.Context, db leasedWriter) error{
-		"save the page": func(ctx context.Context, db leasedWriter) error {
+	return []leasedWrite{
+		{"save the page", func(ctx context.Context, db leasedWriter) error {
 			_, err := savePage(ctx, db, conn, listedPage{cursor: "the next page", listedMails: 1, endsRound: true})
 			return err
-		},
-		"start the round over": func(ctx context.Context, db leasedWriter) error {
+		}},
+		{"start the round over", func(ctx context.Context, db leasedWriter) error {
 			_, err := restartRound(ctx, db, conn)
 			return err
-		},
-		"save the gap": func(ctx context.Context, db leasedWriter) error {
+		}},
+		{"save the gap", func(ctx context.Context, db leasedWriter) error {
 			return saveGap(ctx, db, conn, mailReceived, mailReceived)
-		},
-		"settle the mailbox": func(ctx context.Context, db leasedWriter) error {
+		}},
+		{"settle the mailbox", func(ctx context.Context, db leasedWriter) error {
 			return settle(ctx, db, conn, settlement{wait: time.Minute, madeProgress: true})
-		},
-		"start a try of a mail": func(ctx context.Context, db leasedWriter) error {
+		}},
+		{"start a try of a mail", func(ctx context.Context, db leasedWriter) error {
 			return startAttempt(ctx, db, conn, in, time.Minute)
-		},
-		"store the next try of a mail": func(ctx context.Context, db leasedWriter) error {
+		}},
+		{"store the next try of a mail", func(ctx context.Context, db leasedWriter) error {
 			return failAttempt(ctx, db, conn, in.ProviderRef, providerError, time.Minute)
-		},
-		"set the mail aside": func(ctx context.Context, db leasedWriter) error {
+		}},
+		{"set the mail aside", func(ctx context.Context, db leasedWriter) error {
 			return setMailAside(ctx, db, conn, in.ProviderRef, permanentDatabaseError)
-		},
-		"undo a try of a mail": func(ctx context.Context, db leasedWriter) error {
-			return errors.Join(undoAttempt(ctx, db, conn, in.ProviderRef, failedMail{}),
-				undoAttempt(ctx, db, conn, in.ProviderRef, failedMail{reason: providerError, attempts: 1}))
-		},
-		"skip a mail": func(ctx context.Context, db leasedWriter) error {
+		}},
+		{"undo a try of a mail", func(ctx context.Context, db leasedWriter) error {
+			return undoAttempt(ctx, db, conn, in.ProviderRef, failedMail{})
+		}},
+		{"undo a try of a mail", func(ctx context.Context, db leasedWriter) error {
+			return undoAttempt(ctx, db, conn, in.ProviderRef, failedMail{reason: providerError, attempts: 1})
+		}},
+		{"skip a mail", func(ctx context.Context, db leasedWriter) error {
 			return skipMail(ctx, db, conn, in.ProviderRef)
-		},
+		}},
 	}
 }
 
 // wantLeaseLost fails the test unless every write under the lease of conn says that the lease is lost.
 func wantLeaseLost(t *testing.T, db leasedWriter, conn connection) {
 	t.Helper()
-	for act, write := range leasedWrites(conn) {
-		if err := write(t.Context(), db); !errors.Is(err, errLeaseLost) {
-			t.Errorf("the write to %s under a lost lease error = %v, want %v", act, err, errLeaseLost)
+	for i, write := range leasedWrites(conn) {
+		if err := write.run(t.Context(), db); !errors.Is(err, errLeaseLost) {
+			t.Errorf("write %d, to %s, under a lost lease error = %v, want %v", i, write.action, err, errLeaseLost)
 		}
 	}
 }
@@ -557,20 +567,21 @@ func wantLeaseLost(t *testing.T, db leasedWriter, conn connection) {
 func TestALostLeaseSavesNoPageStartsNoMailAndSettlesNothing(t *testing.T) {
 	t.Parallel()
 
-	pool, lost := claimedConnection(t)
+	pool, connectionWithLostLease := claimedConnection(t)
 	setColumns(t, pool, sdk.DefaultTenantID, "leased_until = now()")
-	taken := claim(t, pool)
-	failed := failedMailAt("microsoft:a", providerError, mailReceived, mailReceived)
-	storeFailures(t, pool, sdk.DefaultTenantID, mailbox{id: taken.mailboxID}, failed)
+	reclaimedConnection := claim(t, pool)
+	box := mailbox{id: reclaimedConnection.mailboxID}
+	mail := failedMailAt("microsoft:a", providerError, mailReceived, mailReceived)
+	storeFailures(t, pool, sdk.DefaultTenantID, box, mail)
 	before := connectionRow(t, pool, sdk.DefaultTenantID)
 
-	wantLeaseLost(t, pool, lost)
+	wantLeaseLost(t, pool, connectionWithLostLease)
 
 	if after := connectionRow(t, pool, sdk.DefaultTenantID); after != before {
 		t.Errorf("the connection = %s, want it left as the new worker has it, %s", after, before)
 	}
-	if failure := heldFailure(t, pool, mailbox{id: taken.mailboxID}, "microsoft:a"); failure != failed.failure {
-		t.Errorf("the failure = %+v, want it left as it was, %+v", failure, failed.failure)
+	if failure := heldFailure(t, pool, box, "microsoft:a"); failure != mail.failure {
+		t.Errorf("the failure = %+v, want it left as it was, %+v", failure, mail.failure)
 	}
 }
 
@@ -591,11 +602,11 @@ func TestLeasedWritesReportAnEndedTransaction(t *testing.T) {
 
 	tx := endedTx(t)
 
-	for act, write := range leasedWrites(connection{}) {
-		err := write(t.Context(), tx)
+	for i, write := range leasedWrites(connection{}) {
+		err := write.run(t.Context(), tx)
 
-		if !errors.Is(err, pgx.ErrTxClosed) || !strings.HasPrefix(err.Error(), "email: "+act+": ") {
-			t.Errorf("the write to %s on an ended transaction error = %v, want it named", act, err)
+		if !errors.Is(err, pgx.ErrTxClosed) || !strings.HasPrefix(err.Error(), "email: "+write.action+": ") {
+			t.Errorf("write %d, to %s, on an ended transaction error = %v, want it named", i, write.action, err)
 		}
 	}
 }
