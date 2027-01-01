@@ -496,7 +496,8 @@ set aside       0 mails
   explained under
   [When the state is not connected](#when-the-state-is-not-connected).
 - `listed` counts the mails AlphOne looked at, and how many of them name
-  a contact you have. The first number grows while the import runs.
+  a contact you have. The first number grows while the import runs. When
+  one folder holds more than 5,000 mails, some of them count twice or more.
 - `to try again` shows only when some mail failed, and counts the mails
   AlphOne tries again by itself. A mail that stays there for hours can be
   too large for the time its download gets. Then add the lines
