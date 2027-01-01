@@ -25,7 +25,7 @@ async function addTextField(page: Page, label: string) {
  * @returns The row.
  */
 function fieldRow(page: Page, label: string) {
-	return page.getByRole('region', { name: 'Fields' }).getByRole('row').filter({ hasText: label })
+	return page.getByRole('group', { name: 'Fields' }).getByRole('row').filter({ hasText: label })
 }
 
 test('names each new field from its label and numbers a name already taken', async ({ page }) => {
@@ -33,7 +33,7 @@ test('names each new field from its label and numbers a name already taken', asy
 
 	await page.goto('/')
 	await page.getByRole('link', { name: 'Fields' }).click()
-	await expect(page.getByRole('heading', { name: 'Fields', level: 2 })).toBeVisible()
+	await expect(page.getByRole('heading', { name: 'Fields', level: 1 })).toBeVisible()
 	await addTextField(page, `Visit ${stamp} notes`)
 	await addTextField(page, `Visit ${stamp}: notes`)
 

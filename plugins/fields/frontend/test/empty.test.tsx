@@ -21,7 +21,7 @@ test('titles an empty catalogue under the page, describes it and draws the list 
 
 	renderHosted(<FieldsScreen />, fakeGraphClient([plugin]).graph)
 
-	const heading = await screen.findByRole('heading', { level: 3, name: 'No fields yet' })
+	const heading = await screen.findByRole('heading', { level: 2, name: 'No fields yet' })
 	const emptyState = heading.closest('.godmin-empty')
 	expect(emptyState?.querySelector('svg')?.innerHTML).toBe(listIconDrawing)
 	expect(emptyState).toHaveTextContent('Add a field to store more about every contact.')

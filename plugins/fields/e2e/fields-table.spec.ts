@@ -53,17 +53,17 @@ async function seedFields(request: APIRequestContext): Promise<SeededFields> {
  */
 async function openFields(page: Page) {
 	await page.goto('/fields')
-	await expect(page.getByRole('heading', { name: 'Fields', level: 2 })).toBeVisible()
+	await expect(page.getByRole('heading', { name: 'Fields', level: 1 })).toBeVisible()
 	await page.evaluate(() => document.fonts.ready)
 }
 
 /**
- * Returns the region the field list renders in.
+ * Returns the group the field list renders in.
  * @param page - The page showing the Fields screen.
- * @returns The region.
+ * @returns The group.
  */
-function fieldRegion(page: Page) {
-	return page.getByRole('region', { name: 'Fields' })
+function fieldListGroupOf(page: Page) {
+	return page.getByRole('group', { name: 'Fields' })
 }
 
 /**
@@ -73,7 +73,7 @@ function fieldRegion(page: Page) {
  * @returns The row.
  */
 function fieldRow(page: Page, label: string) {
-	return fieldRegion(page).getByRole('row').filter({ hasText: label })
+	return fieldListGroupOf(page).getByRole('row').filter({ hasText: label })
 }
 
 /**
@@ -197,15 +197,15 @@ test.describe('on a phone', () => {
 			trashBox.y + trashBox.height,
 		)
 		expect(apiNameBox.y, 'the API name sits under the first line').toBeGreaterThanOrEqual(trashBox.y + trashBox.height)
-		const region = fieldRegion(page)
-		const headerArea = await region.locator('thead').evaluate((tableHead) => {
+		const fieldListGroup = fieldListGroupOf(page)
+		const headerArea = await fieldListGroup.locator('thead').evaluate((tableHead) => {
 			const { width, height } = tableHead.getBoundingClientRect()
 			return width * height
 		})
 		expect(headerArea, 'the column headers take no room on screen').toBeLessThanOrEqual(1)
-		const sidewaysOverflow = await region.evaluate(
-			(regionElement) => regionElement.scrollWidth - regionElement.clientWidth,
+		const sidewaysOverflow = await fieldListGroup.evaluate(
+			(groupElement) => groupElement.scrollWidth - groupElement.clientWidth,
 		)
-		expect(sidewaysOverflow, 'the Fields region does not scroll sideways').toBeLessThanOrEqual(0)
+		expect(sidewaysOverflow, 'the Fields group does not scroll sideways').toBeLessThanOrEqual(0)
 	})
 })
