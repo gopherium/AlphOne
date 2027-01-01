@@ -2,6 +2,7 @@
 
 import { expect, test } from '@playwright/test'
 
+import { accountButton } from '../account'
 import { credentials } from '../env'
 
 test.use({ storageState: { cookies: [], origins: [] } })
@@ -14,7 +15,7 @@ test('rejects a wrong password without starting a session', async ({ page }) => 
 	await page.getByRole('button', { name: 'Log in' }).click()
 
 	await expect(page.getByRole('alert')).toHaveText('Invalid email or password.')
-	await expect(page.getByRole('button', { name: 'Log out' })).toBeHidden()
+	await expect(accountButton(page)).toBeHidden()
 
 	await page.reload()
 

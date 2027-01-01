@@ -187,7 +187,7 @@ test('gives the tasks and the fields all the room the details leave on a wide sc
 	const detailsBox = await boxOf(page, page.getByRole('region', { name: 'Contact details' }))
 
 	expect(Math.abs(detailsBox.width - 408)).toBeLessThanOrEqual(1)
-	expect(Math.abs(mainColumnBox.width - 1140)).toBeLessThanOrEqual(1)
+	expect(Math.abs(mainColumnBox.width - 1208)).toBeLessThanOrEqual(1)
 	expect(fieldsHeadingBox.y).toBeGreaterThanOrEqual(taskListBox.y + taskListBox.height)
 })
 

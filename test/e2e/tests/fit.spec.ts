@@ -45,7 +45,7 @@ async function seedMail(request: APIRequestContext, stamp: number, unbreakable: 
 async function awaitListedRow(page: Page, route: string): Promise<void> {
 	const list = listedRows[route]
 	if (list !== undefined) {
-		await expect(page.getByRole('region', { name: list }).getByRole('row').nth(1)).toBeVisible()
+		await expect(page.getByRole('group', { name: list }).getByRole('row').nth(1)).toBeVisible()
 	}
 }
 
@@ -132,7 +132,7 @@ test('every screen fits a phone without spilling sideways', async ({ page, reque
 
 	for (const route of routes) {
 		await page.goto(route)
-		await expect(page.locator('main h2')).toBeVisible()
+		await expect(page.locator('.godmin-layout__canvas h1')).toBeVisible()
 		await expect(page.getByText(/^Loading/)).toHaveCount(0)
 		await awaitListedRow(page, route)
 

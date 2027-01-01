@@ -2,9 +2,7 @@
 
 import { expect, test } from '@playwright/test'
 
-test('the page template spans the full canvas so actions pin to the right edge', async ({
-	page,
-}) => {
+test('the page template spans the full canvas', async ({ page }) => {
 	await page.goto('/tasks')
 	await expect(page.getByRole('heading', { name: 'Tasks' })).toBeVisible()
 
