@@ -131,6 +131,25 @@ test('lowers the first title line to the middle of Postpone, on the rows that sh
 	})
 })
 
+test('centres the checkbox on the first title line at every text size, with and without Postpone in the row', () => {
+	const checkboxHeight = '--wpds-dimension-size-2xs'
+	const titleFontSize = '--wpds-typography-font-size-md'
+	const buttonHeight = '--wpds-dimension-size-md'
+	const lineHeight = '--wpds-typography-line-height-sm'
+
+	expect(declarations('.alphone-tasks__check')).toEqual({
+		flex: 'none',
+		'align-self': 'flex-start',
+		'margin-block': `calc((1lh - var(${checkboxHeight})) / 2)`,
+		'font-size': `var(${titleFontSize})`,
+		'line-height': `var(${lineHeight})`,
+	})
+	const postponeRowCheckbox = declarations('.alphone-tasks__row:has(.alphone-tasks__push) .alphone-tasks__check')
+	expect(postponeRowCheckbox['margin-block'].replace(/\s+/g, ' ')).toBe(
+		`calc( (var(${buttonHeight}) - var(${lineHeight}) + 1lh - var(${checkboxHeight})) / 2 )`,
+	)
+})
+
 test('keeps the High badge at its own width, centred on the first title line without growing the line', () => {
 	const lineHeight = '--wpds-typography-line-height-sm'
 	const badgeHeight = '--wpds-dimension-size-sm'
