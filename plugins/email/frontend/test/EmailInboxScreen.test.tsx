@@ -15,7 +15,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 
-import { handlers, inboxPage, inboxThread, latestMail, mailbox, threads } from '../handlers'
+import { handlers, inboxPage, inboxThread, latestMail, mailbox, quoteThreadId, threads } from '../handlers'
 import type { PageVariables } from '../handlers'
 import { plugin } from '../index'
 
@@ -178,7 +178,7 @@ function stubElementWidth(initialWidth: number): (width: number) => void {
 	}
 }
 
-beforeAll(() => import('../EmailInboxScreen'))
+beforeAll(() => Promise.all([import('../EmailInboxScreen'), import('../EmailThreadScreen')]))
 
 afterEach(() => {
 	vi.restoreAllMocks()
@@ -293,12 +293,28 @@ test('counts the messages of each thread and dates it by its newest mail, the ne
 	expect(screen.getByRole('columnheader', { name: /Date/ })).toHaveAttribute('aria-sort', 'descending')
 })
 
-test('opens nothing from a row yet', async () => {
+test('links each row to its thread by the avatar and by the sender, both named after the sender', async () => {
 	openInbox()
 
 	const row = await rowOf('Delivery date')
-	expect(row.queryByRole('link')).toBeNull()
+	const links = row.getAllByRole('link', { name: 'Ada Lovelace' })
+	expect(row.getAllByRole('link')).toEqual(links)
+	expect(links.map((link) => link.getAttribute('href'))).toEqual([
+		'/email/threads/019f6a00-0000-7000-8000-000000000101',
+		'/email/threads/019f6a00-0000-7000-8000-000000000101',
+	])
 	expect(row.queryByRole('button')).toBeNull()
+})
+
+test('opens the thread of a row on a press of its sender', async () => {
+	const user = userEvent.setup()
+	const router = openInbox()
+
+	const row = await rowOf('Quote for the new lamp')
+	await user.click(row.getByText('Maria Perez'))
+
+	expect(await screen.findByRole('heading', { level: 1, name: 'Quote for the new lamp' }, settled)).toBeInTheDocument()
+	expect(router.state.location.pathname).toBe(`/email/threads/${quoteThreadId}`)
 })
 
 test('pages the threads by the page size the admin settings name', async () => {
@@ -468,8 +484,10 @@ test('keeps the sender column alone below 782px, the subject and its marks under
 
 	expect(await columnHeadings()).toEqual(['From'])
 	const row = await rowOf('Order confirmed')
-	expect(row.getByText('Maria Perez')).toBeInTheDocument()
-	expect(row.getByText('Signed')).toBeInTheDocument()
+	const threadLink = within(row.getByRole('link', { name: /^Maria Perez.*Order confirmed/ }))
+	expect(threadLink.getByText('Maria Perez')).toBeInTheDocument()
+	expect(threadLink.getByText('Order confirmed')).toBeInTheDocument()
+	expect(threadLink.getByText('Signed')).toBeInTheDocument()
 	expect(row.queryByText('maria.perez@example.com')).toBeNull()
 	expect(row.queryByText('I confirm the order of two wicker lamps.')).toBeNull()
 })

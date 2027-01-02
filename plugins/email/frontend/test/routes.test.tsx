@@ -4,10 +4,12 @@ import { adminSession, renderPluginAt, server } from '@alphone/frontend-sdk/test
 import { createRootRoute, createRouter } from '@tanstack/react-router'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeAll, beforeEach, expect, test } from 'vitest'
 
-import { handlers } from '../handlers'
+import { handlers, quoteThreadId } from '../handlers'
 import { plugin } from '../index'
+
+beforeAll(() => Promise.all([import('../EmailInboxScreen'), import('../EmailThreadScreen')]))
 
 beforeEach(() => server.use(...handlers))
 
@@ -23,8 +25,8 @@ function pluginRouter() {
 	return createRouter({ routeTree: rootRoute.addChildren(plugin.routes(rootRoute)) })
 }
 
-test('loads the inbox in a chunk of its own, off the first paint', () => {
-	const { component } = pluginRouter().routesById['/email'].options
+test.each(['/email', '/email/threads/$threadId'])('loads %s in a chunk of its own, off the first paint', (path) => {
+	const { component } = pluginRouter().routesById[path].options
 
 	expect(typeof (component as { preload?: unknown }).preload).toBe('function')
 })
@@ -39,6 +41,22 @@ test('keeps in the address only what a list view can hold', () => {
 	})
 
 	expect(kept).toEqual({ page: 2 })
+})
+
+test.each([
+	{ searchContent: 'a mail to open', search: { mail: 'm1', tab: 'other' }, expectedSearch: { mail: 'm1' } },
+	{ searchContent: 'a mail that is no text', search: { mail: 7 }, expectedSearch: {} },
+	{ searchContent: 'no mail', search: {}, expectedSearch: {} },
+])('keeps the mail to open in the address of a thread, given $searchContent', ({ search, expectedSearch }) => {
+	const { validateSearch } = pluginRouter().routesById['/email/threads/$threadId'].options
+
+	expect((validateSearch as (raw: Record<string, unknown>) => unknown)(search)).toEqual(expectedSearch)
+})
+
+test('serves a thread at its own address', async () => {
+	renderPluginAt(plugin, `/email/threads/${quoteThreadId}`, { session: adminSession })
+
+	expect(await screen.findByRole('heading', { level: 1, name: 'Quote for the new lamp' }, settled)).toBeInTheDocument()
 })
 
 test('serves the inbox at the address of its menu row', async () => {

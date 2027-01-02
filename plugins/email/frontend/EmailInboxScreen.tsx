@@ -22,6 +22,7 @@ import {
 import type { AdminSettings, ListView, PagedView } from '@alphone/frontend-sdk'
 import { DataViews } from '@alphone/frontend-sdk/dataviews'
 import type { View } from '@alphone/frontend-sdk/dataviews'
+import { Link } from '@tanstack/react-router'
 import { useCallback, useMemo, useState } from 'react'
 
 import './email.css'
@@ -152,7 +153,7 @@ interface InboxTableProps {
 }
 
 /**
- * Renders a page of threads as a table under a header row holding the view options.
+ * Renders a page of threads as a table under a header row holding the view options, each row linked to its thread.
  * @param props - The view, the admin settings, the page, whether it loads and whether the inbox keeps one column.
  * @returns The table, with the sender column alone where the inbox keeps one column.
  */
@@ -168,6 +169,9 @@ function InboxTable({ list, settings, page, isLoading, isOneColumn }: InboxTable
 				list.onChangeView(isOneColumn ? withColumnsOf(changedView, list.view) : withoutColumnStyles(changedView))
 			}
 			defaultLayouts={list.defaultLayouts}
+			renderItemLink={({ item, ...props }) => (
+				<Link to="/email/threads/$threadId" params={{ threadId: item.id }} {...props} />
+			)}
 			isLoading={isLoading || page === undefined}
 			config={settings === undefined ? undefined : { perPageSizes: settings.listPageSizes }}
 			empty={<NoMail />}
