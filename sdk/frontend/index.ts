@@ -223,6 +223,7 @@ export { useGraphEvents, useGraphStream } from './stream'
 export { __, _n, _nx, _x, sprintf } from '@wordpress/i18n'
 export {
 	displayLocale,
+	formatBytes,
 	formatDate,
 	formatList,
 	formatMoney,
