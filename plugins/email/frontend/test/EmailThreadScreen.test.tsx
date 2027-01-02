@@ -440,6 +440,26 @@ test('keeps the first card when a refresh answers the place of the first mail wi
 	expect(firstCards.filter((card) => !card.includes('Sender 1'))).toEqual([])
 })
 
+test.each([
+	{ change: 'arrives', countAfterFirstRead: 6 },
+	{ change: 'is deleted', countAfterFirstRead: 4 },
+])('opens a long thread on its first mail when a mail $change between its first two reads', async ({
+	countAfterFirstRead,
+}) => {
+	paging([2], 2)
+	let mails = numberedMails(5)
+	server.use(
+		graphql.query('EmailThread', ({ variables }) => {
+			const answer = threadPage(mails, variables as PageVariables & { id: string })
+			mails = numberedMails(countAfterFirstRead)
+			return HttpResponse.json(answer)
+		}),
+	)
+	openThread()
+
+	expect((await shownCards()).at(0)).toBe('Sender 1')
+})
+
 test('waits for the settings with the page chrome on screen, asking for no mail before they answer', async () => {
 	server.use(graphql.query('AdminSettings', () => delay('infinite')))
 	const threadServer = serveThread(numberedMails(2))
