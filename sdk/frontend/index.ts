@@ -105,10 +105,14 @@ export {
 	upload,
 } from '@wordpress/icons'
 export { ThemeProvider } from '@wordpress/theme'
+export { useResizeObserver } from '@wordpress/compose'
 export {
 	ConfirmDialog,
+	CopyButton,
 	ErrorNotice,
 	FileButton,
+	FileRow,
+	FileRowList,
 	FormDialog,
 	InitialsAvatar,
 	keyFromLabel,
@@ -121,6 +125,7 @@ export {
 	LogTime,
 	markLatest,
 	MenuCount,
+	MoreItemsSeparator,
 	NavigationScreen,
 	Page as PageScreen,
 	PageBreadcrumb,
