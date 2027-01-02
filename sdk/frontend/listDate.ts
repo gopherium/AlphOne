@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { listDate as godminListDate, startDates } from '@gopherium/godmin/dates'
+import { bylineDate as godminBylineDate, listDate as godminListDate, startDates } from '@gopherium/godmin/dates'
 import { displayLocale } from '@gopherium/gottext'
 import { getSettings } from '@wordpress/date'
 
@@ -30,4 +30,14 @@ export function startDatesInDisplayLocale(): void {
 export function listDate(dateTime: Date | string): string {
 	startDatesInDisplayLocale()
 	return godminListDate(dateTime)
+}
+
+/**
+ * Returns a moment as a byline shows it in the interface language, relative words under 30 days and the date after.
+ * @param dateTime - The moment, as a Date or as the text a server stored.
+ * @returns The words, such as 2 days ago, or the date, such as October 13, 2026.
+ */
+export function bylineDate(dateTime: Date | string): string {
+	startDatesInDisplayLocale()
+	return godminBylineDate(dateTime)
 }

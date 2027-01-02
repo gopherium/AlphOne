@@ -4,6 +4,7 @@ import * as gottext from '@gopherium/gottext'
 import { expect, test } from 'vitest'
 
 import {
+	formatBytes,
 	formatDate,
 	formatList,
 	formatMoney,
@@ -14,9 +15,19 @@ import {
 } from '../index'
 
 test('hands plugins the format functions the admin writes in, the very ones gottext ships', () => {
-	const handed = [formatDate, formatList, formatMoney, formatNumber, formatTime, formatWeekday, rememberFormatLocale]
+	const sdkFunctions = [
+		formatBytes,
+		formatDate,
+		formatList,
+		formatMoney,
+		formatNumber,
+		formatTime,
+		formatWeekday,
+		rememberFormatLocale,
+	]
 
-	expect(handed).toEqual([
+	expect(sdkFunctions).toEqual([
+		gottext.formatBytes,
 		gottext.formatDate,
 		gottext.formatList,
 		gottext.formatMoney,
@@ -25,5 +36,5 @@ test('hands plugins the format functions the admin writes in, the very ones gott
 		gottext.formatWeekday,
 		gottext.rememberFormatLocale,
 	])
-	expect(handed.map((piece) => typeof piece)).toEqual(handed.map(() => 'function'))
+	expect(sdkFunctions).not.toContain(undefined)
 })

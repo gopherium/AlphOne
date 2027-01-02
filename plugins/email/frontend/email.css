@@ -74,7 +74,86 @@
 	color: var(--wpds-color-foreground-content-neutral-weak);
 }
 
-@media (width > 960px) and (max-width: 1279px) {
+.alphone-plugin-email-inbox__lines {
+	display: flex;
+	flex-direction: column;
+	gap: var(--wpds-dimension-gap-xs);
+}
+
+.alphone-plugin-email-inbox__lines > .alphone-plugin-email-inbox__line:last-child {
+	color: var(--wpds-color-foreground-content-neutral-weak);
+	font-size: var(--wpds-typography-font-size-sm);
+	font-weight: var(--wpds-typography-font-weight-default);
+	line-height: var(--wpds-typography-line-height-xs);
+}
+
+.alphone-plugin-email-inbox--one-column .dataviews-view-table__primary-column-content {
+	flex-grow: 1;
+}
+
+.alphone-plugin-email-inbox--one-column .dataviews-view-table td .dataviews-view-table__cell-content-wrapper.dataviews-title-field--clickable {
+	overflow: visible;
+}
+
+.alphone-plugin-email-inbox--one-column .alphone-plugin-email-inbox__line {
+	inline-size: 0;
+	min-inline-size: 100%;
+}
+
+.alphone-plugin-email-inbox--one-column .alphone-plugin-email-inbox__marks {
+	margin-block: -2px;
+}
+
+.alphone-plugin-email-thread {
+	inline-size: 100%;
+	max-inline-size: 768px;
+	margin-inline: auto;
+	overflow-wrap: anywhere;
+}
+
+.alphone-plugin-email-thread__byline {
+	min-inline-size: 0;
+}
+
+.alphone-plugin-email-thread__preview {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.alphone-plugin-email-thread__headers {
+	inline-size: fit-content;
+	border-collapse: collapse;
+	font-size: var(--wpds-typography-font-size-md);
+	line-height: var(--wpds-typography-line-height-sm);
+}
+
+.alphone-plugin-email-thread__headers th {
+	padding-block: 0 6px;
+	padding-inline: 0 var(--wpds-dimension-gap-lg);
+	color: var(--wpds-color-foreground-content-neutral-weak);
+	font-weight: var(--wpds-typography-font-weight-default);
+	text-align: start;
+	vertical-align: baseline;
+	white-space: nowrap;
+}
+
+.alphone-plugin-email-thread__headers td {
+	padding-block: 0 6px;
+	padding-inline: 0;
+	vertical-align: baseline;
+}
+
+.alphone-plugin-email-thread__text {
+	white-space: pre-wrap;
+	unicode-bidi: plaintext;
+}
+
+.alphone-plugin-email-thread__weak {
+	color: var(--wpds-color-foreground-content-neutral-weak);
+}
+
+@media (max-width: 1279px) {
 	.alphone-plugin-email-inbox__line {
 		max-inline-size: 14em;
 	}
@@ -84,17 +163,15 @@
 	}
 }
 
-@media (max-width: 960px) {
-	.alphone-plugin-email-inbox .dataviews-view-table__primary-column-content {
-		flex-grow: 1;
+@media (max-width: 781px) {
+	.alphone-plugin-email-thread__cards {
+		margin-inline: calc(-1 * var(--godmin-canvas-gutter, 0px));
 	}
 
-	.alphone-plugin-email-inbox__line {
-		inline-size: 0;
-		min-inline-size: 100%;
-	}
+	.alphone-plugin-email-thread__card {
+		--wp-ui-card-padding: var(--wpds-dimension-padding-lg);
 
-	.alphone-plugin-email-inbox__marks {
-		margin-block: -2px;
+		border-inline-width: 0;
+		border-radius: 0;
 	}
 }

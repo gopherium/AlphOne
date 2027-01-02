@@ -456,11 +456,11 @@ func TestSeedStoresTheSampleMailboxInTheDefaultWorkspaceOnce(t *testing.T) {
 	if boxes := w.count(t, "SELECT count(*) FROM plugin_email.mailboxes WHERE tenant_id = $1"); boxes != 1 {
 		t.Errorf("the default workspace holds %d mailboxes, want 1", boxes)
 	}
-	if mails := w.count(t, "SELECT count(*) FROM plugin_email.messages WHERE tenant_id = $1"); mails != 7 {
-		t.Errorf("the default workspace holds %d mails, want 7", mails)
+	if mails := w.count(t, "SELECT count(*) FROM plugin_email.messages WHERE tenant_id = $1"); mails != 8 {
+		t.Errorf("the default workspace holds %d mails, want 8", mails)
 	}
-	if again := len(w.store.savedTypes()); saved != 10 || again != saved {
-		t.Errorf("the seeds saved %d files and then %d more, want seven raw copies and three attachments, then none",
+	if again := len(w.store.savedTypes()); saved != 11 || again != saved {
+		t.Errorf("the seeds saved %d files and then %d more, want eight raw copies and three attachments, then none",
 			saved, again-saved)
 	}
 	if len(w.publisher.names) != 0 {

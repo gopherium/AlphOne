@@ -2,6 +2,7 @@
 
 import { __, _x, globCatalogs } from '@alphone/frontend-sdk'
 import type { Catalog, FrontendPlugin } from '@alphone/frontend-sdk'
+import { lazyRouteComponent } from '@tanstack/react-router'
 
 import { nav } from './nav'
 import { routes } from './routes'
@@ -16,6 +17,10 @@ export const plugin: FrontendPlugin = {
 	id: 'email',
 	routes,
 	nav,
+	contactPanels: [{
+		id: 'email',
+		Panel: lazyRouteComponent(() => import('./ContactEmailPanel'), 'ContactEmailPanel'),
+	}],
 	tokenAreas: [{
 		value: 'email',
 		get label() {

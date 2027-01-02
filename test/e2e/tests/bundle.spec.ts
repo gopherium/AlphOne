@@ -15,7 +15,10 @@ const assets = join(dist, 'assets')
 const entryCeiling = 1130 * 1024
 
 // listCeiling bounds the lazy chunk every DataViews screen shares.
-const listCeiling = 1630 * 1024
+const listCeiling = 785 * 1024
+
+/** dateCeiling bounds the lazy chunk that carries moment, which every list and every email thread shares, in bytes. */
+const dateCeiling = 845 * 1024
 
 // graphqlPrinter is a text only the graphql-js printer holds.
 const graphqlPrinter = 'extend interface'
@@ -89,9 +92,23 @@ function assetsWithText(extension: string, text: string): string[] {
  * @returns The asset file names.
  */
 function dataViewsChunks(): string[] {
-	return readdirSync(assets)
-		.filter((name) => name.endsWith('.js'))
-		.filter((name) => readFileSync(join(assets, name), 'utf8').includes('DataViews'))
+	return assetsWithText('.js', 'DataViews')
+}
+
+/**
+ * Returns a built script and every script it loads at once, each followed through its own static imports.
+ * @param name - The asset file name.
+ * @returns The asset file names.
+ */
+function scriptsLoadedWith(name: string): string[] {
+	const scriptNames = new Set([name])
+	for (const scriptName of scriptNames) {
+		const source = readFileSync(join(assets, scriptName), 'utf8')
+		for (const [, importedName] of source.matchAll(/(?:from|import)"\.\/([^"]+\.js)"/g)) {
+			scriptNames.add(importedName)
+		}
+	}
+	return [...scriptNames]
 }
 
 test('nothing loaded before first paint carries DataViews', () => {
@@ -163,6 +180,14 @@ test('DataViews lives in one lazy chunk under its ceiling', () => {
 	expect(statSync(join(assets, found[0])).size).toBeLessThan(listCeiling)
 })
 
+test('moment lives in one lazy chunk of dates under its ceiling', () => {
+	const dateChunk = chunk('listDate-', '.js')
+
+	expect(assetsWithText('.js', momentLibrary), 'the scripts carrying moment').toEqual([dateChunk])
+	expect(eagerScripts()).not.toContain(dateChunk)
+	expect(statSync(join(assets, dateChunk)).size).toBeLessThan(dateCeiling)
+})
+
 test('the users list, the tokens list, the imports list and the import preview each load DataViews on demand', () => {
 	const [shared] = dataViewsChunks()
 
@@ -189,6 +214,18 @@ test('the WhatsApp conversations page loads its stylesheet on demand', () => {
 test('the WhatsApp sidebar and the contact fields panel each load on demand', () => {
 	for (const part of ['WhatsAppSidebar-', 'ContactFieldsPanel-']) {
 		expect(eagerScripts()).not.toContain(chunk(part, '.js'))
+	}
+})
+
+test("an email thread and a contact's email panel each load on demand and leave DataViews out", () => {
+	const [dataViewsChunk] = dataViewsChunks()
+
+	for (const prefix of ['EmailThreadScreen-', 'ContactEmailPanel-']) {
+		const mailChunk = chunk(prefix, '.js')
+		const loadedScripts = scriptsLoadedWith(mailChunk)
+		expect(eagerScripts()).not.toContain(mailChunk)
+		expect(loadedScripts.length, `the scripts loaded with ${mailChunk}`).toBeGreaterThan(1)
+		expect(loadedScripts, `the scripts loaded with ${mailChunk}`).not.toContain(dataViewsChunk)
 	}
 })
 

@@ -100,6 +100,11 @@ func sampleMails() []sampleMail {
 		}, body: []string{
 			"-----BEGIN PGP MESSAGE-----", "", sealedArmor, "=AAAA", "-----END PGP MESSAGE-----",
 		}},
+		{ref: seedPrefix + "opening-hours", age: 30 * time.Hour, header: []string{
+			"From: Maria Perez <maria.perez@example.com>", "To: Info <info@example.com>",
+			"Subject: Opening hours", "Message-ID: <seed-opening-hours@example.com>", "MIME-Version: 1.0",
+			"Content-Type: multipart/mixed",
+		}, body: []string{"Is the shop open on Saturday morning?"}},
 		{ref: seedPrefix + "site-visit", age: 24 * time.Hour, header: []string{
 			"From: Maria Perez <maria.perez@example.com>", "To: Info <info@example.com>",
 			"Cc: Ada Lovelace <ada@example.com>", "Subject: Site visit on Friday",

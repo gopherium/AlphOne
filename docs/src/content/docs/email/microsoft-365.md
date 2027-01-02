@@ -4,10 +4,9 @@ description: Connect a shared mailbox of Microsoft 365, so AlphOne stores its ma
 ---
 
 AlphOne reads the mail of a shared mailbox of Microsoft 365 and links it
-to the contacts it knows. The [inbox](/guides/email/) lists that mail with
-its first words. Read a whole mail in Outlook or
-[through the API](/email/overview/#reading-mail-through-the-api). AlphOne
-does not send mail yet, so you also answer from Outlook.
+to the contacts it knows. You read that mail in the
+[inbox](/guides/email/) of AlphOne. AlphOne does not send mail yet, so you
+answer from Outlook.
 
 A shared mailbox is an address several people read and answer together,
 such as `info@example.com`. Each workspace of AlphOne reads one. AlphOne
@@ -266,7 +265,7 @@ an address. This block reads it, then lists every mailbox that has it:
 
 ```powershell
 $Alias = (Get-Mailbox -Identity $Mailbox).Alias
-Get-Mailbox -Filter "Alias -eq '$Alias'" | Format-List DisplayName, PrimarySmtpAddress, UserPrincipalName
+Get-Mailbox -Filter "Alias -eq '$Alias'" | Format-List DisplayName, PrimarySmtpAddress
 ```
 
 You must see exactly one mailbox, with the address of yours beside
@@ -274,10 +273,6 @@ You must see exactly one mailbox, with the address of yours beside
 another address there, stop here. Correct `$Mailbox`, paste the values
 again and repeat this part. The next part uses `$Alias`, so do not go on
 without it.
-
-`UserPrincipalName` is the name of the mailbox as an account at Microsoft.
-Most often it is the same address. When it is another one, write it down.
-[Step 6](#6-connect-the-mailbox) can need it.
 
 ### Give the right
 
@@ -594,7 +589,7 @@ name the wrong value or say what to do. These need a word more:
 | --- | --- |
 | `Microsoft rejects the client secret` | You copied the Secret ID, a part of the Value is missing, or the secret has ended. Run `read -rs CLIENT_SECRET` again and paste the **Value**. If you no longer have it, make a new one as in [step 4](#4-make-a-client-secret). |
 | `Microsoft rejects the app` | One of the two ids is wrong. The error names both. Compare them with the **Overview** page of the app. |
-| `Microsoft knows no mailbox info@example.com` | The address is misspelt, or the mailbox does not exist. When the address is right, look at the `UserPrincipalName` under [Find the mailbox](#find-the-mailbox). When that is another address, put that one into `MAILBOX`, add `info@example.com` to `ALIASES` and run the command again. |
+| `Microsoft knows no mailbox info@example.com` | The address is misspelt, or the mailbox does not exist. Compare it with the one in Outlook, correct `MAILBOX` and run the command again. |
 | `Microsoft does not answer now, try again` | Wait some minutes and run it again. When it stays, check that the server reaches `https://login.microsoftonline.com` and `https://graph.microsoft.com`. The end of the error can name the cause, such as `no such host` or `connection refused`. |
 | `AlphOne has no key to encrypt the client secret with` | Do [step 1](#1-check-the-encryption-key). When `.env` already holds the key, run `docker compose up -d`, so AlphOne reads it. |
 | `another workspace already holds info@example.com` | One mailbox belongs to one workspace. Disconnect it there first. |

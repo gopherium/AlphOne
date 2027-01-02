@@ -105,10 +105,14 @@ export {
 	upload,
 } from '@wordpress/icons'
 export { ThemeProvider } from '@wordpress/theme'
+export { useResizeObserver } from '@wordpress/compose'
 export {
 	ConfirmDialog,
+	CopyButton,
 	ErrorNotice,
 	FileButton,
+	FileRow,
+	FileRowList,
 	FormDialog,
 	InitialsAvatar,
 	keyFromLabel,
@@ -121,6 +125,7 @@ export {
 	LogTime,
 	markLatest,
 	MenuCount,
+	MoreItemsSeparator,
 	NavigationScreen,
 	Page as PageScreen,
 	PageBreadcrumb,
@@ -204,6 +209,8 @@ export { AccountGraph } from './AccountGraph'
 export { GraphProvider, useGraph } from './GraphProvider'
 export { useConnection } from './useConnection'
 export type { ConnectionPage, ConnectionResult } from './useConnection'
+export { useOffsetPages } from './useOffsetPages'
+export type { OffsetPage } from './useOffsetPages'
 export { listSearch, openOnTap, useListView } from './listView'
 export type { ListDefaults, ListSearch, ListView } from './listView'
 export { useAdminSettings, useWriteTimeout } from './adminSettings'
@@ -221,6 +228,7 @@ export { useGraphEvents, useGraphStream } from './stream'
 export { __, _n, _nx, _x, sprintf } from '@wordpress/i18n'
 export {
 	displayLocale,
+	formatBytes,
 	formatDate,
 	formatList,
 	formatMoney,

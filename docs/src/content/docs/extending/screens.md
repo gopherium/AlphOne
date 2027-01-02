@@ -75,10 +75,10 @@ of your plugin's `frontend` folder, such as
 - Put the rules for a phone in one `@media` block at the end of the
   sheet, at the width where your screen changes its layout. That is
   `(max-width: 639px)`, the width where the admin turns to its phone
-  layout, unless your screen changes at a width of its own. A list that
-  keeps one column up to 960px uses `(max-width: 960px)`. Coming last,
-  the rules in the block win over the rules above them without a longer
-  selector.
+  layout, unless your screen changes at a width of its own. Cards that
+  run to the screen edges once the sidebar is a drawer use
+  `(max-width: 781px)`. Coming last, the rules in the block win over the
+  rules above them without a longer selector.
 
 The `lint:css` script of `frontend/package.json` reads every sheet at
 the root of a plugin's `frontend` folder, with the same rules as the
@@ -570,8 +570,30 @@ a page.
 <LoadMore query={invoices}>Load more</LoadMore>
 ```
 
-Each row the `select` of `useConnection` returns needs a string `id`,
-which tells the rows apart from page to page. The type check rejects a
+`useConnection` reads a list the server pages with a cursor. For a list
+it pages with `limit` and `offset`, use `useOffsetPages`. It answers the
+same result, so `LoadMore` works with both. Its `select` returns one page
+as `items`, its rows, and `total`, how many rows the whole list holds:
+
+```tsx
+const { settings, failed } = useAdminSettings()
+const isWaitingForSettings = settings === undefined && !failed
+const payments = useOffsetPages({
+	query: invoicePaymentsQuery,
+	variables: { invoiceId, limit: settings?.listPageSize },
+	select: ({ invoicePayments }) => invoicePayments,
+	pause: isWaitingForSettings,
+})
+```
+
+A paused list is not pending. So show the loading state for both, with
+`if (isWaitingForSettings || payments.isPending)`. Leave `offset` out of
+`variables`, since the hook adds the one each page needs. Pick this hook
+for a list that grows on its page. A list with page numbers is a
+DataViews list, as [Paging on the server](#paging-on-the-server) says.
+
+Each row the `select` of either hook returns needs a string `id`, which
+tells the rows apart from page to page. The type check rejects a
 row without one. When a type has no `id` but another field tells its
 rows apart, such as `code` in [Types without an id](#types-without-an-id),
 copy that field into `id` in `select`. A key on `graphKeys` is for the
@@ -721,6 +743,14 @@ Below 640px the hook lays the list out as a list instead of a table,
 `phoneFields` picks what shows there beside the title, and `phone`
 says the hook is in that layout.
 
+The width of the window does not say how much room a list has, because a
+reader can hide the menu beside it. When your list drops columns for lack
+of room, measure the list itself. Pass a `listRef` to `PageScreen` and
+watch that element with `useResizeObserver`, as
+`plugins/email/frontend/EmailInboxScreen.tsx` does. For what follows the
+window, ask `useMediaQuery`. `useMediaQuery(SMALL_VIEWPORT)` is true while
+the sidebar is a drawer. All three come from `@alphone/frontend-sdk`.
+
 `isList` on `PageScreen` lets the list fill the page down to the bottom
 edge. `isLoading` keeps the search box and the columns on screen while
 a page or the settings are still on their way.
@@ -796,8 +826,8 @@ page when it arrives.
 A read that fails stores nothing in the cache. Its result holds the
 `error` and no `data`, even when the server answered part of it. The
 cache still holds what earlier reads brought. When a refresh fails, a
-list read with `useConnection` keeps its rows and sets `isError`. A form
-keeps its values with `useLastAnswer`, as
+list read with `useConnection` or `useOffsetPages` keeps its rows and
+sets `isError`. A form keeps its values with `useLastAnswer`, as
 [Failures in forms](#failures-in-forms) says. Do not use `useLastAnswer`
 for a list with a search or pages. When the read of a new search fails,
 it would show the rows of the old one.
@@ -1299,14 +1329,40 @@ and writes it as it stands: 09:30 with the default locale, or 09:30 AM in
 month heading. An empty string writes nothing, so
 `formatDate(invoice.paidOn ?? '')` stays blank for an invoice not paid yet.
 
-A date column in a DataViews list is the one exception. Render it with
-`listDate`, which writes the date and time the way WordPress lists do, in
-the reader's language, such as Oct 13, 2026 5:04 pm:
+Two dates are the exception, and both follow the reader's language. Render
+a date column in a DataViews list with `listDate`, which writes the date and
+time the way WordPress lists do, such as Oct 13, 2026 5:04 pm:
 
 ```tsx
 import { listDate } from '@alphone/frontend-sdk/dataviews'
 
 render: ({ item }) => listDate(item.createdAt)
+```
+
+Render the date under the name of who wrote a message with `bylineDate`. It
+says how long ago that was, such as 2 days ago, and gives the date once 30
+days have passed. Its own entry keeps the DataViews code out of your screen:
+
+```tsx
+import { bylineDate } from '@alphone/frontend-sdk/dates'
+
+<LogTime dateTime={message.receivedAt}>{bylineDate(message.receivedAt)}</LogTime>
+```
+
+`LogTime` comes from `@alphone/frontend-sdk`.
+
+`formatBytes` writes the size of a file in the largest unit that fits, such
+as 694 B or 12 KB. Hand it the symbols of the units from your own text
+domain, from bytes up. Each unit holds 1024 of the one before it:
+
+```tsx
+import { _x, formatBytes } from '@alphone/frontend-sdk'
+
+formatBytes(file.size, [
+	_x('B', 'unit symbol', 'acme-billing'),
+	_x('KB', 'unit symbol', 'acme-billing'),
+	_x('MB', 'unit symbol', 'acme-billing'),
+])
 ```
 
 ## Failures in forms
@@ -1501,16 +1557,17 @@ that holds it.
 
 A screen that shows a thread, one message under another, folds each
 message in a `CollapsibleCard`. Give its header `role="heading"` and an
-`aria-level`, so a screen reader finds each message by its sender. Do
-not turn the header into an `<h3>` with `render`, because a heading
-element cannot hold the `<div>` inside it. `defaultOpen` opens a card
-from the start, such as the newest message.
+`aria-level`, so a screen reader finds each message by its sender. The
+level is 2 for cards right under the page title. Do not turn the header
+into an `<h2>` with `render`, because a heading element cannot hold the
+`<div>` inside it. `defaultOpen` opens a card from the start, such as the
+newest message.
 
 ```tsx
 import { Card, CollapsibleCard, Text } from '@alphone/frontend-sdk'
 
 <CollapsibleCard.Root defaultOpen>
-	<CollapsibleCard.Header role="heading" aria-level={3}>
+	<CollapsibleCard.Header role="heading" aria-level={2}>
 		<Card.Title>Maria Perez</Card.Title>
 	</CollapsibleCard.Header>
 	<CollapsibleCard.Content>
@@ -1521,6 +1578,52 @@ import { Card, CollapsibleCard, Text } from '@alphone/frontend-sdk'
 
 The whole header opens and closes the card, so keep buttons and links
 out of it.
+
+A long thread shows its first and its newest message and folds the ones
+between. `MoreItemsSeparator` stands for them, a button between two thin
+lines:
+
+```tsx
+<MoreItemsSeparator onClick={showFoldedMessages}>
+	{sprintf(
+		_n('%s older message', '%s older messages', foldedCount, 'acme-mail'),
+		formatNumber(foldedCount),
+	)}
+</MoreItemsSeparator>
+```
+
+The press takes the button away, so move the focus to the first message
+it brought in. Otherwise a keyboard reader starts again at the top of the
+page.
+
+Draw the files of a message as one `FileRow` each, inside a `FileRowList`
+named by the heading above it:
+
+```tsx
+<SectionTitle id={headingId} level={3}>{__('Attachments', 'acme-mail')}</SectionTitle>
+<FileRowList aria-labelledby={headingId}>
+	<FileRow
+		name="quote.pdf"
+		fileSize="12 KB"
+		mimeType="application/pdf"
+		downloadUrl={quote.downloadPath}
+	/>
+	<FileRow
+		name="plans.zip"
+		fileSize="40 MB"
+		mimeType="application/zip"
+		unavailableReason={__('Too large to keep', 'acme-mail')}
+	/>
+</FileRowList>
+```
+
+A file you do not keep takes `unavailableReason` in place of
+`downloadUrl`. `previewUrl` makes the name a link that opens the file in
+a new tab. Pass it only for a type that your server lets a browser show.
+
+`CopyButton` puts a text on the clipboard, such as the address of a
+sender, and says how the copy went: `<CopyButton text={sender.email} />`.
+All of these come from `@alphone/frontend-sdk`.
 
 `FormTokenField` shows each address a reader types as a chip with a
 button that removes it. `DropZone` takes the files a reader drops on

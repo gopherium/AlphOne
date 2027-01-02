@@ -7,16 +7,74 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Domain: alphone-email\n"
 
+msgid "%(date)s, %(time)s"
+msgstr ""
+
+msgid "%(sender)s · %(date)s"
+msgstr ""
+
+msgid "%(sender)s · %(firstDate)s to %(lastDate)s"
+msgstr ""
+
+msgid "%(size)s, %(mediaType)s"
+msgstr ""
+
+msgid "%s older message"
+msgid_plural "%s older messages"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "%s part of this email could not be read and is left out."
+msgid_plural "%s parts of this email could not be read and are left out."
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "(no sender)"
 msgstr ""
 
 msgid "(no subject)"
 msgstr ""
 
+msgid "AlphOne could read only the headers of this email."
+msgstr ""
+
+msgid "AlphOne found no text in this signed email."
+msgstr ""
+
+msgid "Attachments"
+msgstr ""
+
 msgid "Avatar"
 msgstr ""
 
+msgid "Bcc:"
+msgstr ""
+
+msgid "Breadcrumbs"
+msgstr ""
+
+msgid "Cc:"
+msgstr ""
+
 msgid "Date"
+msgstr ""
+
+msgid "Date:"
+msgstr ""
+
+msgid "Deleted to free space"
+msgstr ""
+
+msgid "Download the original"
+msgstr ""
+
+msgid "Download the original to read all of it."
+msgstr ""
+
+msgid "Download the original to read it with your key."
+msgstr ""
+
+msgid "Download the original to read it."
 msgstr ""
 
 msgid "Email"
@@ -31,13 +89,25 @@ msgstr ""
 msgid "From"
 msgstr ""
 
+msgid "From:"
+msgstr ""
+
 msgid "Has attachments"
 msgstr ""
 
 msgid "Inbox"
 msgstr ""
 
+msgid "It was deleted, or it joined another thread."
+msgstr ""
+
+msgid "Load more mail"
+msgstr ""
+
 msgid "Loading mail…"
+msgstr ""
+
+msgid "Loading thread…"
 msgstr ""
 
 msgid "Mail could not be loaded."
@@ -52,10 +122,19 @@ msgstr ""
 msgid "New mail will appear here."
 msgstr ""
 
+msgid "No email with this contact yet."
+msgstr ""
+
 msgid "No mailbox is connected"
 msgstr ""
 
 msgid "No text could be read"
+msgstr ""
+
+msgid "Not kept"
+msgstr ""
+
+msgid "Not kept, the workspace was full"
 msgstr ""
 
 msgid "Read the mail of %(address)s in one place."
@@ -64,7 +143,13 @@ msgstr ""
 msgid "Reads mail. With an admin's token, also deletes mail and its files. Sends no mail."
 msgstr ""
 
+msgid "Reply-To:"
+msgstr ""
+
 msgid "Sent"
+msgstr ""
+
+msgid "Show older messages"
 msgstr ""
 
 msgid "Signed"
@@ -73,7 +158,55 @@ msgstr ""
 msgid "Subject"
 msgstr ""
 
+msgid "Subject:"
+msgstr ""
+
+msgid "The original is %(size)s, too large to keep."
+msgstr ""
+
+msgid "The original keeps what is missing."
+msgstr ""
+
+msgid "The original was deleted to free space."
+msgstr ""
+
+msgid "The original was not kept, because the workspace was full."
+msgstr ""
+
+msgid "The original was not kept."
+msgstr ""
+
+msgid "This email carries a signature. AlphOne does not check it."
+msgstr ""
+
+msgid "This email has no text."
+msgstr ""
+
+msgid "This email is encrypted, so AlphOne cannot show its text."
+msgstr ""
+
+msgid "This email is no longer in this thread."
+msgstr ""
+
+msgid "This email is too long to show in full."
+msgstr ""
+
+msgid "This thread could not be found"
+msgstr ""
+
+msgid "Thread"
+msgstr ""
+
+msgid "To:"
+msgstr ""
+
+msgid "Too large to keep"
+msgstr ""
+
 msgid "You're set up. No mail yet."
+msgstr ""
+
+msgid "attachment"
 msgstr ""
 
 msgctxt "admin section"
@@ -82,4 +215,24 @@ msgstr ""
 
 msgctxt "token area"
 msgid "email"
+msgstr ""
+
+msgctxt "unit symbol"
+msgid "B"
+msgstr ""
+
+msgctxt "unit symbol"
+msgid "GB"
+msgstr ""
+
+msgctxt "unit symbol"
+msgid "KB"
+msgstr ""
+
+msgctxt "unit symbol"
+msgid "MB"
+msgstr ""
+
+msgctxt "unit symbol"
+msgid "TB"
 msgstr ""

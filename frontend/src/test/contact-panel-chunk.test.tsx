@@ -6,10 +6,15 @@ import { expect, test, vi } from 'vitest'
 
 import { renderAt } from './render'
 
-const panelChunkRequested = vi.hoisted(() => vi.fn())
+const recordRequestedPanel = vi.hoisted(() => vi.fn<(pluginId: string) => void>())
 
 vi.mock('../../../plugins/fields/frontend/ContactFieldsPanel', async (importOriginal) => {
-	panelChunkRequested()
+	recordRequestedPanel('fields')
+	return importOriginal()
+})
+
+vi.mock('../../../plugins/email/frontend/ContactEmailPanel', async (importOriginal) => {
+	recordRequestedPanel('email')
 	return importOriginal()
 })
 
@@ -18,6 +23,6 @@ test('starts the contributed contact panels loading while the contact is on its 
 	renderAt('/contacts/0198c000-0000-7000-8000-000000000001')
 
 	expect(await screen.findByRole('status')).toHaveTextContent('Loading contact…')
-	await waitFor(() => expect(panelChunkRequested).toHaveBeenCalledOnce())
+	await waitFor(() => expect(recordRequestedPanel.mock.calls.flat().sort()).toEqual(['email', 'fields']))
 	expect(screen.getByRole('status')).toHaveTextContent('Loading contact…')
 })

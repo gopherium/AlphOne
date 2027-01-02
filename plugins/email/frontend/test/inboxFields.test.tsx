@@ -9,7 +9,7 @@ import type { ComponentType } from 'react'
 import { expect, test } from 'vitest'
 
 import { inboxThread, latestMail } from '../handlers'
-import { drawnView, inboxFields, newestFirst, withoutDrawnStyles } from '../inboxFields'
+import { inboxFields, newestFirst, oneColumnFields, viewToDraw, withoutColumnStyles } from '../inboxFields'
 import type { InboxThread } from '../inboxFields'
 
 /**
@@ -32,10 +32,11 @@ function thread(fields: Record<string, unknown> = {}, mail: Record<string, unkno
  * Renders what one field shows for a thread.
  * @param id - The field to render.
  * @param item - The thread it renders.
+ * @param fields - The fields it is one of, the ones of a wide inbox by default.
  * @returns The element holding what the field drew.
  */
-function renderField(id: string, item: InboxThread): HTMLElement {
-	const field = inboxFields().find((each) => each.id === id)
+function renderField(id: string, item: InboxThread, fields = inboxFields()): HTMLElement {
+	const field = fields.find((each) => each.id === id)
 	const Render = field?.render as ComponentType<{ item: InboxThread; field: unknown }>
 	return render(<Render item={item} field={field} />).container
 }
@@ -54,11 +55,24 @@ test('lays the fields out with the sender as the title, the subject, the count a
 		'avatar',
 		'from',
 		'address',
-		'subjectLine',
 		'subject',
 		'messages',
 		'date',
 	])
+})
+
+test('offers the avatar and the sender alone in one column', () => {
+	expect(oneColumnFields().map((field) => field.id)).toEqual(['avatar', 'from'])
+})
+
+test('names the links of a row after its newest sender, in any number of columns', () => {
+	const senders = [thread(), thread({}, { from: null })]
+	const [wideInboxSenders, oneColumnSenders] = [inboxFields(), oneColumnFields()].map((fields) =>
+		senders.map((item) => fields.find((field) => field.id === 'from')?.getValue?.({ item })),
+	)
+
+	expect(wideInboxSenders).toEqual(['Maria Perez', '(no sender)'])
+	expect(oneColumnSenders).toEqual(wideInboxSenders)
 })
 
 test('offers no sort and no filter, since the server serves neither', () => {
@@ -71,12 +85,12 @@ test('offers no sort and no filter, since the server serves neither', () => {
 	}
 })
 
-test('keeps the sender and the two lines that sit under it out of the columns a reader hides', () => {
+test('keeps the sender and the address under it out of the columns a reader hides', () => {
 	const locked = inboxFields()
 		.filter((field) => field.enableHiding === false)
 		.map((field) => field.id)
 
-	expect(locked).toEqual(['from', 'address', 'subjectLine'])
+	expect(locked).toEqual(['from', 'address'])
 })
 
 test('names the line under the sender Email, the word a list of people uses for an address of mail', () => {
@@ -120,6 +134,14 @@ test('shows the address of the newest sender in small body text and weak foregro
 
 	expect([...address.classList]).toEqual(expect.arrayContaining(textClasses('body-sm')))
 	expect(address).toHaveClass('alphone-plugin-email-inbox__weak', 'alphone-plugin-email-inbox__address')
+})
+
+test('shows the address of the newest sender without the marks that turn text around', () => {
+	const from = { __typename: 'EmailAddress', name: 'Maria Perez', email: '\u202emoc.elpmaxe@ada.example.com' }
+
+	const address = within(renderField('address', thread({}, { from }))).getByText('moc.elpmaxe@ada.example.com')
+
+	expect(address).toHaveAttribute('title', 'moc.elpmaxe@ada.example.com')
 })
 
 test('shows no address under a sender whose name is the address, which the name line already shows', () => {
@@ -212,16 +234,19 @@ test('draws no file glyph for a thread holding no file', () => {
 	expect(screen.queryByRole('img', { name: 'Has attachments' })).toBeNull()
 })
 
-test('shows the subject line with its marks and no preview under the sender on a narrow screen', () => {
-	const fieldElement = renderField('subjectLine', thread({ hasAttachments: true }, { signed: true }))
+test('shows the subject line with its marks and no preview under the sender in one column', () => {
+	const fieldElement = renderField('from', thread({ hasAttachments: true }, { signed: true }), oneColumnFields())
 
-	expect(within(fieldElement).getByText('Site visit on Friday')).toBeInTheDocument()
+	const senderText = within(fieldElement).getByText('Maria Perez')
+	const subjectText = within(fieldElement).getByText('Site visit on Friday')
+	expect(senderText.compareDocumentPosition(subjectText)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+	expect(fieldElement.firstElementChild).toHaveClass('alphone-plugin-email-inbox__lines')
 	expect(within(fieldElement).getByText('Signed')).toBeInTheDocument()
 	expect(within(fieldElement).getByRole('img', { name: 'Has attachments' })).toBeInTheDocument()
 	expect(within(fieldElement).queryByText('Could you come by on Friday morning?')).toBeNull()
 })
 
-test('puts the whole text of each line that can cut short in its title, on a wide and a narrow screen', () => {
+test('puts the whole text of each line that can cut short in its title, in any number of columns', () => {
 	const item = thread()
 	const cell = within(renderField('subject', item))
 
@@ -231,10 +256,9 @@ test('puts the whole text of each line that can cut short in its title, on a wid
 	expect(cell.getByText('Site visit on Friday')).toHaveAttribute('title', 'Site visit on Friday')
 	const preview = cell.getByText('Could you come by on Friday morning?')
 	expect(preview).toHaveAttribute('title', 'Could you come by on Friday morning?')
-	expect(within(renderField('subjectLine', item)).getByText('Site visit on Friday')).toHaveAttribute(
-		'title',
-		'Site visit on Friday',
-	)
+	const oneColumnCell = within(renderField('from', item, oneColumnFields()))
+	expect(oneColumnCell.getByText('Maria Perez')).toHaveAttribute('title', 'Maria Perez')
+	expect(oneColumnCell.getByText('Site visit on Friday')).toHaveAttribute('title', 'Site visit on Friday')
 })
 
 test('puts the fixed words of a sender, a subject or a preview it cannot show in their titles too', () => {
@@ -259,9 +283,9 @@ test('dates a thread by its newest mail, as every list dates its rows', () => {
 })
 
 test('takes the column style a wide screen draws back out of a changed view, keeping the density picked', () => {
-	const held = { type: 'table', fields: ['subject'], layout: { density: 'compact' } } as View
-	const drawn = drawnView(held, false)
+	const readerView = { type: 'table', fields: ['subject'], layout: { density: 'compact' } } as View
+	const wideView = viewToDraw(readerView, false)
 
-	expect(drawn.layout).toEqual({ density: 'compact', styles: { subject: { width: '100%', maxWidth: 0 } } })
-	expect(withoutDrawnStyles(drawn)).toEqual({ ...held, sort: newestFirst })
+	expect(wideView.layout).toEqual({ density: 'compact', styles: { subject: { width: '100%', maxWidth: 0 } } })
+	expect(withoutColumnStyles(wideView)).toEqual({ ...readerView, sort: newestFirst })
 })
