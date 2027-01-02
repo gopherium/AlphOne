@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
-	ErrorNotice,
 	ListEmpty,
 	LoadingScreen,
 	PageScreen,
@@ -26,6 +25,7 @@ import './email.css'
 import type { EmailInboxQuery, EmailMailboxQuery } from './gql/graphql'
 import { drawnView, inboxFields, newestFirst, withHeldColumns, withoutDrawnStyles } from './inboxFields'
 import type { InboxThread } from './inboxFields'
+import { MailLoadFailure } from './MailLoadFailure'
 import { inboxQuery, mailboxQuery } from './operations'
 
 /** ONE_COLUMN_QUERY matches a viewport of at most 960px, where the inbox keeps the sender column alone. */
@@ -135,14 +135,6 @@ function NoMailbox() {
 	)
 }
 
-/**
- * Renders the failure the inbox reports when its mail could not be read.
- * @returns The error notice.
- */
-function MailFailed() {
-	return <ErrorNotice>{__('Mail could not be loaded.', 'alphone-email')}</ErrorNotice>
-}
-
 /** InboxTableProps holds what the table of threads draws. */
 interface InboxTableProps {
 	/** list is the view the address and the reader hold, beside its controls. */
@@ -205,7 +197,7 @@ function InboxList() {
 	const isWaitingForSettings = settings === undefined && !failed
 	const inboxPage = useInboxPage(list.view, settings, isWaitingForSettings)
 	if (inboxPage.error) {
-		return <MailFailed />
+		return <MailLoadFailure />
 	}
 	return (
 		<InboxTable
@@ -224,7 +216,7 @@ function InboxList() {
  */
 function InboxContent({ failed, mailbox }: { failed: boolean; mailbox: EmailMailboxQuery | undefined }) {
 	if (failed) {
-		return <MailFailed />
+		return <MailLoadFailure />
 	}
 	if (mailbox === undefined) {
 		return <LoadingScreen label={__('Loading mail…', 'alphone-email')} />
