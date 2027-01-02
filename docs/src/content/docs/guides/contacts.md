@@ -101,9 +101,11 @@ removal cannot be undone, so **Cancel** keeps the identity.
 ## The contact page
 
 A contact's page has two columns. The wide one holds the tasks and the
-custom fields, which is where the work happens. The narrow one holds the
-name, the identities and the date the contact was created. On a narrow
-screen that column moves under the custom fields.
+custom fields, which is where the work happens. Once the workspace holds
+a mailbox, it also lists the contact's mail between them, see
+[A contact's mail](/guides/email/#a-contacts-mail). The narrow one holds
+the name, the identities and the date the contact was created. On a
+narrow screen that column moves under the custom fields.
 
 The name field is required. **Save changes** turns on once you change the
 name. If you press it with the name empty, the page says **A contact needs
