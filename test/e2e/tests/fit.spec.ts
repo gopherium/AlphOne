@@ -7,54 +7,70 @@ import type { APIRequestContext, Page } from '@playwright/test'
 
 import { createTask, graph, graphUpload } from '../graph'
 import { deliverInboundText } from '../inbound'
-import { ingest, knowSender } from '../ingest'
+import { ingest, knowSender, threadIdOf } from '../ingest'
 
 test.use({ viewport: { width: 390, height: 844 } })
 
 /** listedRows names each route whose sweep waits for the first row of its list, beside the name of that list. */
 const listedRows: Record<string, string> = { '/email': 'Inbox' }
 
+/** SeededRoutes are the routes the sweep visits beside the name of the list each mail route shows, by its path. */
+type SeededRoutes = { routes: string[]; mailListNames: Record<string, string> }
+
 /**
- * Feeds one mail whose sender, subject and body run long with no place to break.
+ * Feeds one mail whose sender, subject, body and file name run long with no place to break.
  * @param request - The Playwright request context.
  * @param stamp - The stamp that keeps the mail apart from other runs.
  * @param unbreakable - The text with no place to break.
+ * @returns The name of the list that shows the mail's file or the mail, by the path of its thread and of its contact.
  */
-async function seedMail(request: APIRequestContext, stamp: number, unbreakable: string): Promise<void> {
+async function seedMail(
+	request: APIRequestContext,
+	stamp: number,
+	unbreakable: string,
+): Promise<Record<string, string>> {
 	const sender = {
 		name: `Maria Perez de la Fuente y Rodriguez ${stamp}`,
 		email: `maria.perez.de.la.fuente.y.rodriguez.${stamp}@example.com`,
 	}
-	await knowSender(request, sender)
+	const subject = `${unbreakable} ${stamp}`
+	const contactId = await knowSender(request, sender)
 	expect(
 		ingest({
 			from: sender,
-			subject: `${unbreakable} ${stamp}`,
+			subject,
 			id: `fit.${stamp}@example.com`,
 			receivedAt: new Date(Math.floor(stamp / 1000) * 1000),
 			body: [unbreakable],
+			files: [{ name: `${unbreakable}.pdf`, mediaType: 'application/pdf', content: Buffer.from('%PDF-1.4') }],
 		}),
 	).toBe('stored')
+	return { [`/email/threads/${await threadIdOf(request, subject)}`]: 'Attachments', [`/contacts/${contactId}`]: 'Email' }
 }
 
 /**
- * Waits for the first row of the route's list when listedRows names one.
+ * Waits for what the route lists: the first row when listedRows names its list, the list itself on a mail route.
  * @param page - The page showing the route.
  * @param route - The route on the page.
+ * @param mailListNames - The name of the list each mail route shows, by its path.
  */
-async function awaitListedRow(page: Page, route: string): Promise<void> {
-	const list = listedRows[route]
-	if (list !== undefined) {
-		await expect(page.getByRole('group', { name: list }).getByRole('row').nth(1)).toBeVisible()
+async function awaitList(page: Page, route: string, mailListNames: Record<string, string>): Promise<void> {
+	const tableName = listedRows[route]
+	if (tableName !== undefined) {
+		await expect(page.getByRole('group', { name: tableName }).getByRole('row').nth(1)).toBeVisible()
+	}
+	const mailListName = mailListNames[route]
+	if (mailListName !== undefined) {
+		await expect(page.getByRole('list', { name: mailListName, exact: true })).toBeVisible()
 	}
 }
 
 /**
  * Seeds one of every record a detail route needs, and returns their paths.
  * @param request - The Playwright request context.
- * @returns Every route the sweep visits.
+ * @returns Every route the sweep visits, and what to wait for on the mail routes.
  */
-async function seedRoutes(request: APIRequestContext): Promise<string[]> {
+async function seedRoutes(request: APIRequestContext): Promise<SeededRoutes> {
 	const stamp = Date.now()
 	const unbreakable = 'W'.repeat(60)
 	const task = await createTask(request, {
@@ -87,7 +103,7 @@ async function seedRoutes(request: APIRequestContext): Promise<string[]> {
 		'{ whatsAppConversations { id } }',
 	)
 
-	await seedMail(request, stamp, unbreakable)
+	const mailListNames = await seedMail(request, stamp, unbreakable)
 
 	const staged = await graphUpload<{ importUpload: { id: string } }>(
 		request,
@@ -107,7 +123,7 @@ async function seedRoutes(request: APIRequestContext): Promise<string[]> {
 	const contactID = contact.createContact.id
 	const conversationID = conversations.whatsAppConversations[0].id
 
-	return [
+	const routes = [
 		'/tasks',
 		'/tasks/new',
 		`/tasks/${taskID}`,
@@ -119,22 +135,24 @@ async function seedRoutes(request: APIRequestContext): Promise<string[]> {
 		'/users/tokens',
 		'/users/tokens/new',
 		'/email',
+		...Object.keys(mailListNames),
 		'/whatsapp',
 		`/whatsapp/conversations/${conversationID}`,
 		'/import',
 		`/import/${importID}`,
 	]
+	return { routes, mailListNames }
 }
 
 test('every screen fits a phone without spilling sideways', async ({ page, request }) => {
-	const routes = await seedRoutes(request)
+	const { routes, mailListNames } = await seedRoutes(request)
 	const spills: string[] = []
 
 	for (const route of routes) {
 		await page.goto(route)
 		await expect(page.locator('.godmin-layout__canvas h1')).toBeVisible()
 		await expect(page.getByText(/^Loading/)).toHaveCount(0)
-		await awaitListedRow(page, route)
+		await awaitList(page, route, mailListNames)
 
 		const report = await page.evaluate(() => {
 			const canvas = document.querySelector('.godmin-layout__canvas')
