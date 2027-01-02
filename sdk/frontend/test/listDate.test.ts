@@ -5,9 +5,10 @@ import { startDates, listDate as godminListDate } from '@gopherium/godmin/dates'
 import { rememberLocale } from '@gopherium/gottext'
 import { resetLocale } from '@gopherium/gottext/testing'
 import { resetLocaleData, setLocaleData } from '@wordpress/i18n'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 
 import { listDate, startDatesInDisplayLocale } from '../dataviews'
+import { bylineDate } from '../dates'
 
 /** Switches the interface to Spanish with the catalogue of godmin loaded. */
 async function switchInterfaceToSpanish(): Promise<void> {
@@ -16,6 +17,7 @@ async function switchInterfaceToSpanish(): Promise<void> {
 }
 
 afterEach(() => {
+	vi.useRealTimers()
 	resetLocaleData(undefined, DEFAULT_TEXT_DOMAIN)
 	resetLocale()
 })
@@ -56,4 +58,25 @@ test('writes list dates in the interface language after a start elsewhere left t
 	resetLocaleData(undefined, DEFAULT_TEXT_DOMAIN)
 
 	expect(listDate('2026-08-03T09:05:00Z')).toBe('Aug 3, 2026 9:05 am')
+})
+
+test('writes a moment of the last days as the words a byline shows', () => {
+	vi.setSystemTime('2026-10-13T15:04:00Z')
+
+	expect(bylineDate('2026-10-11T15:04:00Z')).toBe('2 days ago')
+	expect(bylineDate(new Date('2026-10-13T12:04:00Z'))).toBe('3 hours ago')
+})
+
+test('writes a moment 30 days old as the date alone', () => {
+	vi.setSystemTime('2026-10-13T15:04:00Z')
+
+	expect(bylineDate('2026-09-13T15:04:00Z')).toBe('September 13, 2026')
+})
+
+test('writes a byline in the language the reader settled on', async () => {
+	vi.setSystemTime('2026-10-13T15:04:00Z')
+	await switchInterfaceToSpanish()
+
+	expect(bylineDate('2026-10-11T15:04:00Z')).toBe('hace 2 días')
+	expect(bylineDate('2026-09-13T15:04:00Z')).toBe('13 de septiembre de 2026')
 })

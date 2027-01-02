@@ -7,6 +7,7 @@
 		".": "./index.ts",
 		"./components": "./components.ts",
 		"./dataviews": "./dataviews.ts",
+		"./dates": "./dates.ts",
 		"./testing": "./testing.tsx"
 	},
 	"dependencies": {
