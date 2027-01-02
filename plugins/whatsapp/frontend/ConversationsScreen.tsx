@@ -12,11 +12,7 @@ import './whatsapp.css'
 export function ConversationsScreen() {
 	const isSmallViewport = useMediaQuery(SMALL_VIEWPORT)
 	return (
-		<PageScreen
-			title={__('Conversations', 'alphone-whatsapp')}
-			headingLevel={2}
-			className="alphone-plugin-whatsapp-conversations"
-		>
+		<PageScreen title={__('Conversations', 'alphone-whatsapp')} className="alphone-plugin-whatsapp-conversations">
 			{isSmallViewport ? (
 				<ConversationList isOnPage />
 			) : (

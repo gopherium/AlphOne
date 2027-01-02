@@ -13,11 +13,11 @@ vi.mock('../plugins', async () => ({ plugins: [(await import('./sectionPlugin'))
 const WRAPPER = 'godmin-navigation__screen-wrapper'
 
 /**
- * Returns the sidebar region.
- * @returns The region named Navigation.
+ * Returns the menu the frame draws.
+ * @returns The navigation named Admin.
  */
 function sidebar(): Promise<HTMLElement> {
-	return screen.findByRole('region', { name: 'Navigation' })
+	return screen.findByRole('navigation', { name: 'Admin' })
 }
 
 /**
@@ -81,7 +81,7 @@ test('sends Back on a section opened at its own address to the day of tasks', as
 test('keeps the drawer open on a phone going into the section and coming back', async () => {
 	setViewport({ matches: true })
 	const { router } = renderWithRouterAt('/tasks')
-	await userEvent.click(await screen.findByRole('button', { name: 'Open navigation panel' }))
+	await userEvent.click(await screen.findByRole('button', { name: 'Menu' }))
 	const drawer = await screen.findByRole('dialog')
 
 	await openSection(drawer)

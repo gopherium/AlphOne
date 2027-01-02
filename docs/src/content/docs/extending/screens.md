@@ -76,7 +76,7 @@ of your plugin's `frontend` folder, such as
   sheet, at the width where your screen changes its layout. That is
   `(max-width: 639px)`, the width where the admin turns to its phone
   layout, unless your screen changes at a width of its own. A list that
-  keeps one column up to 782px uses `(max-width: 782px)`. Coming last,
+  keeps one column up to 960px uses `(max-width: 960px)`. Coming last,
   the rules in the block win over the rules above them without a longer
   selector.
 
@@ -110,11 +110,11 @@ spaces, and answers no declarations for it.
 
 ## The contract
 
-A screen puts its title top left and its actions top right. The
-sidebar title is the admin's only first level heading, so the page
-title is the page's only second level heading. `PageScreen` with
-`headingLevel={2}` gives you that shape, and every heading inside the
-page moves one level down with it.
+`PageScreen` draws a screen's title, its breadcrumbs and its actions.
+From 782px they show together in a box in the middle of the admin bar.
+Below 782px they head the page, the title on the left and the actions
+on the right. The title is the screen's first level heading at every
+width, and every heading inside the page starts one level under it.
 
 ```tsx
 import { ButtonLink, PageScreen } from '@alphone/frontend-sdk'
@@ -124,7 +124,6 @@ export function InvoicesScreen() {
 	return (
 		<PageScreen
 			title="Invoices"
-			headingLevel={2}
 			subtitle="Everything billed this month"
 			actions={
 				<ButtonLink
@@ -189,7 +188,6 @@ import { Link } from '@tanstack/react-router'
 
 <PageScreen
 	title="Invoices"
-	headingLevel={2}
 	tabs={
 		<PageTabs label="Invoice sections">
 			<PageTab
@@ -232,7 +230,6 @@ with `aside`:
 ```tsx
 <PageScreen
 	title="Invoice 1042"
-	headingLevel={2}
 	aside={<InvoiceDetails />}
 	asideLabel="Invoice details"
 >
@@ -271,7 +268,6 @@ import { Link } from '@tanstack/react-router'
 
 <PageScreen
 	title="Invoice 1042"
-	headingLevel={2}
 	breadcrumbs={
 		<PageBreadcrumbs label="Breadcrumbs">
 			<PageBreadcrumb
@@ -296,9 +292,35 @@ A record that is still loading, or that failed to load, keeps its
 breadcrumbs and has no `aside`. Its title names the kind of record, such as
 Invoice.
 
-Put navigation and creation controls in `actions`. The button that sends
-the form of a page goes there too, last in the row, on a page with an
-`aside` or without.
+Give a screen one main action in `actions`, since the box in the admin bar
+has room for one. On a list that is the button that adds a record. On a page
+with a form it is the button that sends the form, on a page with an `aside`
+or without. Every other action goes in a More options menu after it:
+
+```tsx
+<Menu.Root>
+	<Menu.Trigger
+		render={
+			<IconButton
+				variant="minimal"
+				tone="neutral"
+				size="compact"
+				icon={moreHorizontal}
+				label={__('More options', 'acme-billing')}
+			/>
+		}
+	/>
+	<Menu.Popup positioner={<Menu.Positioner align="end" />}>
+		<Menu.Item onClick={markPaid}>
+			<Menu.ItemLabel>{__('Mark as paid', 'acme-billing')}</Menu.ItemLabel>
+		</Menu.Item>
+	</Menu.Popup>
+</Menu.Root>
+```
+
+`Menu`, `IconButton` and `moreHorizontal` come from `@alphone/frontend-sdk`.
+A control that is not an action, such as one that steps from day to day, goes
+in the page.
 
 A page that edits a record takes one compact **Save changes** for the
 record's fields, in both columns when it has an `aside`:
@@ -351,13 +373,13 @@ made meanwhile stays unsaved. A failed save shows in a notice, as
 [Failures in forms](#failures-in-forms) says, and a page with unsaved work
 asks before the reader leaves, as [Dialogs](#dialogs) says. A row added to
 a list keeps its own button, and so does a contact panel, since a panel
-cannot reach the page header.
+cannot reach the actions of the page.
 
 Your screen renders in two shells without doing anything. On a wide
-viewport it sits beside the sidebar. Below 1024px the sidebar
-becomes a drawer behind a menu button. Below 782px the canvas meets the
-screen edges, as a WordPress page does on a tablet, and below 640px it
-pads tighter. Build one screen and check it at each of these sizes.
+viewport it sits beside the sidebar. Below 782px the sidebar becomes a
+drawer behind the Menu button and the canvas meets the screen edges, as
+a WordPress page does on a tablet. Below 640px the canvas pads tighter.
+Build one screen and check it at each of these sizes.
 
 ## Who is signed in
 
@@ -457,11 +479,11 @@ system rather than a bare element.
 
 Tables use the `godmin-table` class so padding, borders, and header
 weight match every other table. Each table sits in a
-`godmin-table-scroll` region, so a wide table never drags the whole
+`godmin-table-scroll` group, so a wide table never drags the whole
 page sideways.
 
 ```tsx
-<div className="godmin-table-scroll" role="region" aria-label="Invoices" tabIndex={0}>
+<div className="godmin-table-scroll" role="group" aria-label="Invoices" tabIndex={0}>
 	<table className="godmin-table">
 		<thead>
 			<tr>
@@ -490,9 +512,9 @@ page sideways.
 </div>
 ```
 
-The region needs all three attributes. The label says what the table
-holds. `tabIndex` lets a keyboard reach the region. A table wider than
-its region scrolls sideways inside it, on any page, and a keyboard user
+The group needs all three attributes. The label says what the table
+holds. `tabIndex` lets a keyboard reach the group. A table wider
+than its group scrolls sideways inside it, on any page, and a keyboard user
 scrolls it from there. Without `tabIndex` they cannot reach the columns
 out of view at all.
 
@@ -506,7 +528,7 @@ after the box in its own element, such as a `Text`. Draw the buttons
 of a row with `size="compact"`. A default button is taller than the
 box, so the text beside it would sit higher than the button's label.
 
-When the region is narrower than 640px, such as on a phone, each row
+When the group is narrower than 640px, such as on a phone, each row
 draws as an item of the DataViews list instead. The first cell and the
 cell marked `godmin-table__actions` share the first line. The other
 cells sit under them as small text, the column headers hide, and
@@ -516,14 +538,14 @@ At 640px and wider the table keeps its columns.
 
 A table draws the text of its body cells in grey, as a DataViews table
 does. Give the cell that names the record the class `godmin-table__title`,
-as the example does, and its text stays dark, the first line bold. In a region
+as the example does, and its text stays dark, the first line bold. In a group
 narrower than 640px the first line of a row and its buttons are 24px
 tall, and a note after the box of a cell takes a line of its own.
 
-The region measures its own width to pick a layout. Put it in a parent
+The group measures its own width to pick a layout. Put it in a parent
 that stretches it, such as a page section, a record page column or a
 column `Stack` with no `align`. In a parent that sizes it to its
-content, such as a row `Stack`, the region shrinks to almost nothing.
+content, such as a row `Stack`, the group shrinks to almost nothing.
 
 Form fields go inside `godmin-form`, which stacks them and keeps the
 column readable. A form inside a dialog is `FormDialog` instead, or
@@ -661,7 +683,7 @@ export function InvoicesScreen() {
 	const fields = useMemo(() => invoiceFields(), [])
 
 	return (
-		<PageScreen title={__('Invoices', 'acme-billing')} headingLevel={2} list>
+		<PageScreen title={__('Invoices', 'acme-billing')} isList>
 			{result.error ? (
 				<ErrorNotice>{__('Invoices could not be loaded.', 'acme-billing')}</ErrorNotice>
 			) : (
@@ -699,7 +721,7 @@ Below 640px the hook lays the list out as a list instead of a table,
 `phoneFields` picks what shows there beside the title, and `phone`
 says the hook is in that layout.
 
-`list` on `PageScreen` lets the list fill the page down to the bottom
+`isList` on `PageScreen` lets the list fill the page down to the bottom
 edge. `isLoading` keeps the search box and the columns on screen while
 a page or the settings are still on their way.
 
@@ -853,7 +875,7 @@ The screen holds the run and the refresh, and hands the action its
 `bulk`:
 
 ```tsx
-const { run, refreshing, region } = useListRun('invoices', list.onChangeSelection)
+const { run, isRefreshing, listRef } = useListRun('invoices', list.onChangeSelection)
 const refresh = useCallback(
 	() => graph.client.query(invoicePageQuery, pageVariables, { requestPolicy: 'network-only' }).toPromise(),
 	[graph, pageVariables],
@@ -865,7 +887,7 @@ A call fails when it throws, when its promise rejects, or when it
 answers with its `error` set, so an urql result with an error counts
 as a failure. One bad row never hides the others. `useBulkRun` shows
 the toast as the last call ends and only then calls `refresh`, so the
-old rows stay on screen until it ends. Add `refreshing` to the list's
+old rows stay on screen until it ends. Add `isRefreshing` to the list's
 `isLoading` so those rows grey out. `refresh` must return a promise,
 since the list stays marked as reloading until that promise settles.
 `graph.refetch` returns nothing, so read the list again with
@@ -879,13 +901,13 @@ The toast holds your `failed` words when any row failed, and your
 and `failed` gets each failure with its error and how many rows were
 asked. `useListRun` keeps the ticked rows in step with the list.
 
-Pass its `region` to `PageScreen` as `listRef`, with a `listLabel`, so
-a keyboard reader keeps their place. As the list starts to reload, the
-region takes a focus from the table or the footer. After a run started
+Pass its `listRef` to `PageScreen`, with a `listLabel`, so a keyboard
+reader keeps their place. As the list starts to reload, the group around it
+takes a focus from the table or the footer. After a run started
 from the keyboard it draws the focus ring. Once the new rows land the
 focus goes back to the control the reader pressed, then to the same item
 wherever its row now sits, then to the first control of the row in its
-place. It stays on the region when that control is a primary action, so
+place. It stays on the group when that control is a primary action, so
 a one click action never takes a second Enter meant for another row.
 
 To let it find the same item, mark the title cell of the list:
@@ -1565,14 +1587,22 @@ the screen owns its own scrolling region. `padded` is the default and
 never needs declaring.
 
 A bleed screen builds its own chrome, so it uses `PageTitle` directly
-instead of `PageScreen`. Every route needs exactly one second level
-heading, including a bleed one.
+instead of `PageScreen`. Every route needs exactly one page title,
+including a bleed one.
 
 ```tsx
-<header className="alphone-thread__header">
-	<PageTitle variant="heading-md" level={2}>{contactName}</PageTitle>
+<header className="acme-thread__header">
+	<PageTitle variant="heading-md" isRecordLoading={isPending}>
+		{contactName ?? __('Conversation', 'acme-billing')}
+	</PageTitle>
 </header>
 ```
+
+From 782px `PageTitle` shows in the admin bar and draws nothing in the
+page. A header that holds only the title is then empty, so hide it with
+`.acme-thread__header:empty { display: none; }`. `isRecordLoading` keeps
+the browser tab and a screen reader waiting for the real title while the
+record loads.
 
 ## Sidebar rows and sub menus
 
@@ -1599,11 +1629,11 @@ The SDK passes on a few icons from `@wordpress/icons`: `calendar`,
 `close`, `comment`, `commentAuthorAvatar`, `commentReplyLink`,
 `envelope`, `file`, `formatBold`, `formatItalic`, `formatListBullets`,
 `formatListNumbered`, `inbox`, `inlineImage`, `institution`, `key`,
-`language`, `link`, `list`, `lock`, `menu`, `moveTo`, `notAllowed`,
-`pencil`, `people`, `quote`, `trash` and `upload`. The core rows carry
-`calendar` for Tasks, `commentAuthorAvatar` for Contacts, `people` for
-Users and `language` for Language. Fields carries `list`, Import
-carries `upload`, WhatsApp carries `comment` and Email carries
+`language`, `link`, `list`, `lock`, `menu`, `moreHorizontal`, `moveTo`,
+`notAllowed`, `pencil`, `people`, `quote`, `trash` and `upload`. The core
+rows carry `calendar` for Tasks, `commentAuthorAvatar` for Contacts,
+`people` for Users and `language` for Language. Fields carries `list`,
+Import carries `upload`, WhatsApp carries `comment` and Email carries
 `envelope`, and each empty list draws the icon of its
 row. Rows that list like items, such as the WhatsApp conversations,
 each carry the same icon, so their labels line up under the sub menu
@@ -1688,16 +1718,16 @@ loader, the sidebar shows no menu for a moment while the code arrives.
    `backTo`, so Back goes home. Draw the sub menu's rows in a
    `NavigationList`, so they look like every sidebar row and mark the
    current one.
-3. Pass `headingLevel={2}` to every `PageScreen` and `level={2}` to a
-   `PageTitle`, and draw an empty list with `ListEmpty`.
+3. Drop `headingLevel` from every `PageScreen` and `level` from a
+   `PageTitle`, since the admin sets the level. Draw an empty list with
+   `ListEmpty`.
 4. Stop importing `useCanvas` and `useFrameLocation`. Only the admin's
    frame reads them now, so the SDK no longer passes them on.
 5. In every test through `renderPluginAt`, pass `session` or serve
    `/api/auth/session`, since the test host now reads the session to
    draw the sidebar and hides a row the reader cannot open. Find the
-   sidebar with `getByRole('region', { name: 'Navigation' })`, and look
-   for the page title at heading level 2, since the sidebar title is the
-   only first level heading.
+   sidebar with `getByRole('navigation', { name: 'Admin' })`, and look
+   for the page title at heading level 1.
 
 ## Hiding your screens in a workspace
 
@@ -1737,34 +1767,6 @@ Keep the answer to one short read, such as one row of the database.
 line, `plugin hook failed`, which names your plugin and the hook
 `admin.screens`.
 
-## Links under the account panel
-
-A plugin adds links under the account panel, at the foot of the
-sidebar, through `accountLinks`. Use them for addresses outside the
-admin, such as a help page or a support chat. A screen of your own
-still goes in `nav`. Each link is an `AccountLink`: the `label` it
-shows, the address `href`, and an optional `capability` and
-`openInNewTab`.
-
-```ts
-accountLinks: [{
-	get label() {
-		return __('Help center', 'alphone-help')
-	},
-	href: 'https://help.example.com/',
-	capability: MANAGE_USERS,
-	openInNewTab: true,
-}],
-```
-
-The admin shows a link only to a signed-in reader, and only to one
-holding its `capability` when it names one. The links keep the order
-of the plugins and the order each plugin gives them. Every link sends
-no referrer. A link with `openInNewTab` opens in a new tab and shows
-an arrow, and its name tells a screen reader it opens in a new tab.
-Leave it out for a `mailto:` address, which opens the reader's mail
-program instead.
-
 ## What not to do
 
 Almost all of these fail the test suite rather than reaching a user. The
@@ -1773,10 +1775,10 @@ last one is a convention a reviewer will hold you to.
 | Do not | Do instead | Caught by |
 | ------ | ---------- | --------- |
 | Write a raw `<h1>` or `<h2>` | `PageScreen title`, `PageTitle`, or a design system heading | source invariant |
-| Leave a route without a page title | Give every route exactly one second level heading | rendered outline test |
+| Leave a route without a page title | Give every route exactly one page title | rendered outline test |
 | Add a route without listing it in the outline test | List it | rendered outline test |
 | Draw an empty list with `EmptyState` | `ListEmpty` | source invariant |
-| Leave a table outside the scrolling region | Wrap it in `godmin-table-scroll` | source invariant |
+| Leave a table outside the scrolling group | Wrap it in `godmin-table-scroll` | source invariant |
 | Let a screen spill sideways on a phone | Keep it inside the canvas | end to end fit sweep |
 | Put failure copy in a plain `Text` | `ErrorNotice` for a failed load, `useRejectedField` for a message about one field, the dialog itself for a failure in a dialog that stays open, a notice with Try again for a failed save of a record page, a toast for any other failed write | screen tests assert the alert role, the field's description, the dialog's words, the notice or the toast |
 | Cap the page width yourself | Let the page span the canvas | end to end geometry test |
@@ -1787,10 +1789,10 @@ Three kinds of test carry these rules.
 The **source invariant** reads every screen file and rejects the
 patterns above, so a raw heading fails before anything renders.
 
-The **rendered outline test** mounts every route, counts the second
-level headings on the canvas and checks that the sidebar holds the only
-first level one, so a screen that renders no title fails even though
-its source looks clean. It also compares its route list against the router,
+The **rendered outline test** mounts every route, checks that one first
+level heading outside the sidebar titles the screen and that the canvas
+takes its name, so a screen that renders no title fails even though its
+source looks clean. It also compares its route list against the router,
 so adding a route without covering it fails too.
 
 **Screen tests** find the error state by its alert role rather than by

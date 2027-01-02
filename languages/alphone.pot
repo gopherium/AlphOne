@@ -308,6 +308,9 @@ msgstr ""
 msgid "Manage the tokens your programs sign in with."
 msgstr ""
 
+msgid "More options"
+msgstr ""
+
 msgid "Name"
 msgstr ""
 

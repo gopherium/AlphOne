@@ -908,3 +908,7 @@ msgstr "Administrador"
 msgctxt "role"
 msgid "Member"
 msgstr "Miembro"
+
+#, fuzzy
+msgid "More options"
+msgstr "Más opciones"

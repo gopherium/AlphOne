@@ -5,7 +5,7 @@ import { useAdminSettings, useListView } from '@alphone/frontend-sdk'
 import { startDatesInDisplayLocale } from '@alphone/frontend-sdk/dataviews'
 import { offeredSize } from '@gopherium/godmin'
 import { UsersPage, usersListDefaults } from '@gopherium/react-auth/wpds/users'
-import { Link } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import { useMemo } from 'react'
 
 import { accountErrorMessages } from './errorMessages'
@@ -18,6 +18,7 @@ import { UserTabs } from './UserTabs'
  */
 export function UsersScreen() {
 	startDatesInDisplayLocale()
+	const navigate = useNavigate()
 	const { settings, failed: isSettingsReadFailed } = useAdminSettings()
 	const pageSizes = settings?.listPageSizes
 	const pageSize = settings?.listPageSize
@@ -32,9 +33,8 @@ export function UsersScreen() {
 			sizesFailed={isSettingsReadFailed}
 			roleLabels={roleLabelsByName}
 			errorMessages={errorMessages}
-			addLink={<Link to="/users/new" />}
+			onAdd={() => void navigate({ to: '/users/new' })}
 			tabs={<UserTabs current="users" />}
-			headingLevel={2}
 		/>
 	)
 }

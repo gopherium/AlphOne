@@ -107,7 +107,6 @@ export function NewTaskScreen({
 		<PageScreen
 			title={__('Add Task', 'alphone')}
 			breadcrumbs={<TaskBreadcrumbs date={date} />}
-			headingLevel={2}
 			actions={
 				<Button
 					type="submit"

@@ -74,7 +74,7 @@
 	color: var(--wpds-color-foreground-content-neutral-weak);
 }
 
-@media (min-width: 783px) and (max-width: 1279px) {
+@media (width > 960px) and (max-width: 1279px) {
 	.alphone-plugin-email-inbox__line {
 		max-inline-size: 14em;
 	}
@@ -84,7 +84,7 @@
 	}
 }
 
-@media (max-width: 782px) {
+@media (max-width: 960px) {
 	.alphone-plugin-email-inbox .dataviews-view-table__primary-column-content {
 		flex-grow: 1;
 	}

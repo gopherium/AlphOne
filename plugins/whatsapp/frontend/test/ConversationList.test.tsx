@@ -25,10 +25,10 @@ beforeEach(() => {
 
 /**
  * Returns the sidebar the host draws.
- * @returns The region named Navigation.
+ * @returns The navigation named Admin.
  */
 function sidebar(): Promise<HTMLElement> {
-	return screen.findByRole('region', { name: 'Navigation' })
+	return screen.findByRole('navigation', { name: 'Admin' })
 }
 
 /**
@@ -76,9 +76,9 @@ test('lists conversations from the graph, most recent first', async () => {
 	expect(await screen.findByText('John Doe')).toBeInTheDocument()
 	expect(screen.getByText('María Pérez')).toBeInTheDocument()
 
-	const names = screen.getAllByRole('listitem').map((item) => item.textContent)
-	expect(names[0]).toContain('John Doe')
-	expect(names[1]).toContain('María Pérez')
+	const rowTexts = within(await sidebar()).getAllByRole('listitem').map((item) => item.textContent)
+	expect(rowTexts[0]).toContain('John Doe')
+	expect(rowTexts[1]).toContain('María Pérez')
 })
 
 test('draws each conversation as a row of the sub menu list, as every sidebar row', async () => {
@@ -295,8 +295,8 @@ test('reads the conversations of the number the filter picks, then every one aga
  * @returns The drawer.
  */
 async function openDrawer(): Promise<HTMLElement> {
-	await userEvent.click(await screen.findByRole('button', { name: 'Open navigation panel' }))
-	return screen.findByRole('dialog', { name: 'Navigation' })
+	await userEvent.click(await screen.findByRole('button', { name: 'Menu' }))
+	return screen.findByRole('dialog', { name: 'Admin' })
 }
 
 test('keeps the phone drawer open while the filter narrows the list', async () => {
@@ -308,7 +308,7 @@ test('keeps the phone drawer open while the filter narrows the list', async () =
 	await chooseNumber('5550002')
 
 	await filterReads('5550002')
-	expect(screen.getByRole('dialog', { name: 'Navigation' })).toBe(drawer)
+	expect(screen.getByRole('dialog', { name: 'Admin' })).toBe(drawer)
 	expect(router.state.location.search).toEqual({})
 })
 

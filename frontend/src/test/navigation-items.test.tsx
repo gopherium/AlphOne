@@ -26,7 +26,7 @@ function serveHidden(ids: string[]) {
  * @returns The labels.
  */
 async function sidebarRows(): Promise<(string | null)[]> {
-	const sidebar = await screen.findByRole('region', { name: 'Navigation' })
+	const sidebar = await screen.findByRole('navigation', { name: 'Admin' })
 	return within(within(sidebar).getByRole('list')).getAllByRole('listitem').map((row) => row.textContent)
 }
 
@@ -43,7 +43,7 @@ function drawingOf(held: Element | ReactElement): string | undefined {
 test('dresses a core row and a plugin row like every other sidebar row', async () => {
 	renderAt('/tasks')
 
-	const sidebar = await screen.findByRole('region', { name: 'Navigation' })
+	const sidebar = await screen.findByRole('navigation', { name: 'Admin' })
 	expect(within(sidebar).getByRole('link', { name: 'Tasks' })).toHaveClass(ROW)
 	expect(within(sidebar).getByRole('link', { name: 'WhatsApp' })).toHaveClass(ROW)
 })
@@ -51,7 +51,7 @@ test('dresses a core row and a plugin row like every other sidebar row', async (
 test('lists every sidebar row as an item of one list, the core rows first', async () => {
 	renderAt('/tasks', fullAccessSession)
 
-	const sidebar = await screen.findByRole('region', { name: 'Navigation' })
+	const sidebar = await screen.findByRole('navigation', { name: 'Admin' })
 	const rows = within(within(sidebar).getByRole('list')).getAllByRole('listitem')
 	expect(rows.map((row) => row.textContent)).toEqual(everyMenuItem.map((item) => item.label))
 	expect(rows.slice(0, 4).map((row) => row.textContent)).toEqual(['Tasks', 'Contacts', 'Users', 'Language'])
@@ -77,7 +77,7 @@ test('never skips a core row, whichever plugins hide their screens', async () =>
 test('draws each sidebar row with the glyph WordPress draws for it', async () => {
 	renderAt('/tasks')
 
-	const sidebar = within(await screen.findByRole('region', { name: 'Navigation' }))
+	const sidebar = within(await screen.findByRole('navigation', { name: 'Admin' }))
 	const glyphs: [string, ReactElement][] = [
 		['Tasks', calendar],
 		['Contacts', commentAuthorAvatar],

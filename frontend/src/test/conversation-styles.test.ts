@@ -54,3 +54,7 @@ test('draws no hover, focus or current state of its own on a conversation row', 
 	expect(declarations(".alphone-conversation[data-status='active']")).toEqual({})
 	expect(declarations('.alphone-conversations')).toEqual({})
 })
+
+test('hides the header of a conversation when the bar takes its title', () => {
+	expect(declarations('.alphone-thread__header:empty')).toEqual({ display: 'none' })
+})

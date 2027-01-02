@@ -130,17 +130,17 @@ test('the expected boxes hold the core areas and every area a plugin grants, by 
 test('serves the new token screen at /users/tokens/new', async () => {
 	renderAt('/users/tokens/new')
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'Add Token' })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'Add Token' })).toBeInTheDocument()
 })
 
-test('sets Create token last in the page header, compact, naming the form of the token fields', async () => {
+test('sets Create token last in the title box of the bar, compact, naming the form of the token fields', async () => {
 	renderAt('/users/tokens/new')
-	await screen.findByRole('heading', { level: 2, name: 'Add Token' })
+	await screen.findByRole('heading', { level: 1, name: 'Add Token' })
 
 	const createButton = screen.getByRole('button', { name: 'Create token' })
-	const pageHeader = createButton.closest('.godmin-page__head') as HTMLElement
-	expect(pageHeader).not.toBeNull()
-	expect(within(pageHeader).getAllByRole('button').at(-1)).toBe(createButton)
+	const titleBox = createButton.closest('.godmin-bar__box') as HTMLElement
+	expect(titleBox).not.toBeNull()
+	expect(within(titleBox).getAllByRole('button').at(-1)).toBe(createButton)
 	expect([...createButton.classList]).toEqual(expect.arrayContaining(compactClasses()))
 	const tokenForm = screen.getByLabelText('Name (Required)').closest('form') as HTMLFormElement
 	expect(createButton).toHaveAttribute('type', 'submit')
@@ -361,7 +361,7 @@ test('shows the secret once and warns it is never shown again', async () => {
 	expect(await screen.findByText(secret)).toBeInTheDocument()
 	expect(screen.getByText(/never shown again/)).toBeInTheDocument()
 	expect(screen.queryByRole('button', { name: 'Create token' })).not.toBeInTheDocument()
-	expect(screen.getByRole('heading', { level: 2, name: 'Add Token' })).toBeInTheDocument()
+	expect(screen.getByRole('heading', { level: 1, name: 'Add Token' })).toBeInTheDocument()
 })
 
 test('copies the secret to the clipboard', async () => {

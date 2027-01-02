@@ -40,14 +40,26 @@ async function tasksBreadcrumb() {
 	return within(breadcrumbs).getByRole('link', { name: 'Tasks' })
 }
 
+/** The rule godmin ships for a title beside breadcrumbs in the bar. */
+const TITLE_RULE = /\.godmin-bar__box-trail > \.godmin-page__breadcrumbs \.godmin-page__title \{[^}]*\}/
+
 /**
- * Applies the rule godmin ships for a title beside breadcrumbs until the test finishes.
+ * Applies the rule godmin ships for a title beside breadcrumbs in the bar until the test finishes.
  */
 function applyTitleRule() {
 	const style = document.createElement('style')
-	style.textContent = /\.godmin-page__heading > :last-child \{[^}]*\}/.exec(godminStyles)?.[0] ?? ''
+	style.textContent = TITLE_RULE.exec(godminStyles)?.[0] ?? ''
 	document.head.append(style)
 	onTestFinished(() => style.remove())
+}
+
+/**
+ * Opens the More options menu of the task and presses one of its items.
+ * @param itemName - The name of the item.
+ */
+async function pressMoreOption(itemName: string) {
+	await userEvent.click(await screen.findByRole('button', { name: 'More options' }))
+	await userEvent.click(await screen.findByRole('menuitem', { name: itemName }))
 }
 
 /** Returns the stored task as the node the mocked server answers. */
@@ -105,7 +117,7 @@ test('keeps the page chrome while the task is on its way', async () => {
 	server.use(graphql.query('TaskDetail', () => new Promise(() => {})))
 	renderAt(`/tasks/${taskID}`)
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'Task' })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'Task' })).toBeInTheDocument()
 	const status = screen.getByRole('status')
 	expect(status).toHaveTextContent('Loading task…')
 	expect(status.closest('.godmin-loading-screen')).not.toBeNull()
@@ -125,14 +137,14 @@ test('leads the breadcrumb to the list while the task is on its way', async () =
 
 test('leads the breadcrumb back to the day of the task', async () => {
 	const { router } = renderWithRouterAt(`/tasks/${taskID}`)
-	await screen.findByRole('heading', { level: 2, name: 'Call the supplier' })
+	await screen.findByRole('heading', { level: 1, name: 'Call the supplier' })
 	const tasksLink = await tasksBreadcrumb()
 
 	expect(tasksLink).toHaveAttribute('href', '/tasks?date=2026-08-10')
 	expect(tasksLink).not.toHaveAttribute('aria-current')
 	await userEvent.click(tasksLink)
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'Tasks' })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'Tasks' })).toBeInTheDocument()
 	expect(router.state.location.search).toEqual({ date: '2026-08-10' })
 })
 
@@ -142,7 +154,7 @@ test('keeps a long task title on one line beside the breadcrumb, ending in an el
 	applyTitleRule()
 	renderAt(`/tasks/${taskID}`)
 
-	const heading = await screen.findByRole('heading', { level: 2, name: title })
+	const heading = await screen.findByRole('heading', { level: 1, name: title })
 
 	expect(heading).toHaveStyle({ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })
 })
@@ -157,17 +169,19 @@ test('shows the task with its due date and priority', async () => {
 })
 
 test(
-	'sets Complete and Save last in the page header, compact, with Save naming the form of the task fields',
+	'sets Save in the title box of the bar, then More options, both compact, with Save naming the form of the task fields',
 	async () => {
 		renderAt(`/tasks/${taskID}`)
-		await screen.findByRole('heading', { level: 2, name: 'Call the supplier' })
+		await screen.findByRole('heading', { level: 1, name: 'Call the supplier' })
 
-		const completeButton = screen.getByRole('button', { name: 'Complete' })
+		const moreOptionsButton = screen.getByRole('button', { name: 'More options' })
 		const saveButton = screen.getByRole('button', { name: 'Save changes' })
-		const pageHeader = saveButton.closest('.godmin-page__head') as HTMLElement
-		expect(pageHeader).not.toBeNull()
-		expect(within(pageHeader).getAllByRole('button').slice(-2)).toEqual([completeButton, saveButton])
-		expect([...completeButton.classList]).toEqual(buttonClasses('outline', 'compact'))
+		const titleBox = saveButton.closest('.godmin-bar__box') as HTMLElement
+		expect(titleBox).not.toBeNull()
+		expect(within(titleBox).getAllByRole('button').slice(-2)).toEqual([saveButton, moreOptionsButton])
+		expect([...moreOptionsButton.classList]).toEqual(
+			expect.arrayContaining(buttonClasses('minimal', 'compact', 'neutral')),
+		)
 		expect([...saveButton.classList]).toEqual(expect.arrayContaining(compactClasses()))
 		const taskForm = screen.getByLabelText('Title (Required)').closest('form') as HTMLFormElement
 		expect(saveButton).toHaveAttribute('type', 'submit')
@@ -358,7 +372,7 @@ test('shows a time changed elsewhere once the task is read again', async () => {
 	expect(await screen.findByLabelText('Time')).toHaveValue('09:30')
 	storedTask = { ...storedTask, due_time: '11:00' }
 
-	await userEvent.click(screen.getByRole('button', { name: 'Complete' }))
+	await pressMoreOption('Complete')
 
 	await waitFor(() => expect(screen.getByLabelText('Time')).toHaveValue('11:00'))
 })
@@ -377,18 +391,32 @@ test('raises the priority of a task', async () => {
 test('completes and reopens a task from its detail', async () => {
 	renderAt(`/tasks/${taskID}`)
 
-	await userEvent.click(await screen.findByRole('button', { name: 'Complete' }))
+	await pressMoreOption('Complete')
 
 	await waitFor(() => expect(taskChanges).toHaveLength(1))
 	expect(taskChanges[0]).toMatchObject({ status: 'done' })
 	expect(await screen.findByText('Task completed.')).toBeInTheDocument()
 
-	await userEvent.click(await screen.findByRole('button', { name: 'Reopen' }))
+	await pressMoreOption('Reopen')
 
 	await waitFor(() => expect(taskChanges).toHaveLength(2))
 	expect(taskChanges[1]).toMatchObject({ status: 'open' })
 	expect(await screen.findByText('Task reopened.')).toBeInTheDocument()
 	expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+})
+
+test('turns Complete off in the menu while the task completes, so a second press sends nothing', async () => {
+	const updateAnswerGate = gate()
+	server.use(graphql.mutation('UpdateTask', () => updateAnswerGate.held))
+	renderAt(`/tasks/${taskID}`)
+	await pressMoreOption('Complete')
+
+	await pressMoreOption('Complete')
+
+	expect(screen.getByRole('menuitem', { name: 'Complete' })).toHaveAttribute('aria-disabled', 'true')
+	updateAnswerGate.release()
+	expect(await screen.findByText('Task completed.')).toBeInTheDocument()
+	expect(taskChanges).toHaveLength(1)
 })
 
 test('links a task to the contact it belongs to', async () => {
@@ -460,7 +488,7 @@ test('reports when the task cannot be loaded', async () => {
 	expect(await screen.findByRole('alert')).toHaveTextContent(
 		'The task could not be loaded.',
 	)
-	expect(screen.getByRole('heading', { level: 2, name: 'Task' })).toBeInTheDocument()
+	expect(screen.getByRole('heading', { level: 1, name: 'Task' })).toBeInTheDocument()
 	expect(await tasksBreadcrumb()).toHaveAttribute('href', '/tasks')
 })
 
@@ -594,7 +622,7 @@ test('says in a toast when completing from the detail fails', async () => {
 	server.use(graphql.mutation('UpdateTask', () => HttpResponse.json(internalErrorAnswer)))
 	renderAt(`/tasks/${taskID}`)
 
-	await userEvent.click(await screen.findByRole('button', { name: 'Complete' }))
+	await pressMoreOption('Complete')
 
 	expect(await screen.findByText('Could not save the task.', { selector: '.godmin-toast' })).toBeInTheDocument()
 	expect(screen.queryByText('Task completed.')).not.toBeInTheDocument()
@@ -605,7 +633,7 @@ test('says in a toast when reopening from the detail fails', async () => {
 	server.use(graphql.mutation('UpdateTask', () => HttpResponse.json(internalErrorAnswer)))
 	renderAt(`/tasks/${taskID}`)
 
-	await userEvent.click(await screen.findByRole('button', { name: 'Reopen' }))
+	await pressMoreOption('Reopen')
 
 	expect(await screen.findByText('Could not save the task.', { selector: '.godmin-toast' })).toBeInTheDocument()
 	expect(screen.queryByText('Task reopened.')).not.toBeInTheDocument()
@@ -615,7 +643,7 @@ test('keeps a failed Complete in a toast, whatever field the server names', asyn
 	server.use(graphql.mutation('UpdateTask', () => HttpResponse.json(emptyTitleAnswer)))
 	renderAt(`/tasks/${taskID}`)
 
-	await userEvent.click(await screen.findByRole('button', { name: 'Complete' }))
+	await pressMoreOption('Complete')
 
 	expect(
 		await screen.findByText(`Could not save the task. ${emptyTitleMessage}`, { selector: '.godmin-toast' }),

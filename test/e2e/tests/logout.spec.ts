@@ -2,6 +2,7 @@
 
 import { expect, test } from '@playwright/test'
 
+import { accountButton, logOut } from '../account'
 import { credentials } from '../env'
 
 test.use({ storageState: { cookies: [], origins: [] } })
@@ -11,12 +12,12 @@ test('logs out and cannot be restored by reloading', async ({ page }) => {
 	await page.getByLabel('Email').fill(credentials.email)
 	await page.getByLabel('Password').fill(credentials.password)
 	await page.getByRole('button', { name: 'Log in' }).click()
-	await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible()
+	await expect(accountButton(page)).toBeVisible()
 
-	await page.getByRole('button', { name: 'Log out' }).click()
+	await logOut(page)
 
 	await expect(page.getByLabel('Email')).toBeVisible()
-	await expect(page.getByRole('button', { name: 'Log out' })).toBeHidden()
+	await expect(accountButton(page)).toBeHidden()
 
 	await page.reload()
 

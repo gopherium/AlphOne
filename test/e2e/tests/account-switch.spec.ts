@@ -3,6 +3,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
+import { logOut } from '../account'
 import { credentials } from '../env'
 import { graph } from '../graph'
 import { provisionUser } from '../provision'
@@ -22,7 +23,7 @@ async function signIn(page: Page, email: string, secret: string): Promise<void> 
 	await page.getByLabel('Email').fill(email)
 	await page.getByLabel('Password').fill(secret)
 	await page.getByRole('button', { name: 'Log in' }).click()
-	await expect(page.getByRole('heading', { level: 2, name: 'Tasks' })).toBeVisible()
+	await expect(page.getByRole('heading', { level: 1, name: 'Tasks' })).toBeVisible()
 }
 
 /**
@@ -78,11 +79,11 @@ test('reads the API tokens afresh for the next account that signs in on the same
 	await page.goto('/users/tokens')
 	await expect(page.getByText(adminToken)).toBeVisible()
 
-	const menu = page.getByRole('region', { name: 'Navigation' })
+	const menu = page.getByRole('navigation', { name: 'Admin' })
 	await menu.getByRole('link', { name: 'Tasks' }).click()
-	await expect(page.getByRole('heading', { level: 2, name: 'Tasks' })).toBeVisible()
+	await expect(page.getByRole('heading', { level: 1, name: 'Tasks' })).toBeVisible()
 
-	await page.getByRole('button', { name: 'Log out' }).click()
+	await logOut(page)
 	await expect(page.getByLabel('Email')).toBeVisible()
 
 	await signIn(page, email, password)
@@ -91,7 +92,7 @@ test('reads the API tokens afresh for the next account that signs in on the same
 	const read = await holdTokensRead(page)
 	await menu.getByRole('link', { name: 'API tokens' }).click()
 	await read.held
-	await expect(page.getByRole('heading', { level: 2, name: 'API tokens' })).toBeVisible()
+	await expect(page.getByRole('heading', { level: 1, name: 'API tokens' })).toBeVisible()
 	await expect(page.getByText(adminToken)).toHaveCount(0)
 
 	read.release()

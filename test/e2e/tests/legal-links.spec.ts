@@ -3,6 +3,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
+import { accountButton, logOut } from '../account'
 import { credentials, legalAddresses } from '../env'
 
 test.use({ storageState: { cookies: [], origins: [] } })
@@ -55,10 +56,10 @@ test('a reader who opened the app signed in sees the links after logging out', a
 	await page.getByLabel('Email').fill(credentials.email)
 	await page.getByLabel('Password').fill(credentials.password)
 	await page.getByRole('button', { name: 'Log in' }).click()
-	await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible()
+	await expect(accountButton(page)).toBeVisible()
 
 	await page.reload()
-	await page.getByRole('button', { name: 'Log out' }).click()
+	await logOut(page)
 	await expect(page.getByLabel('Email')).toBeVisible()
 
 	await expectLegalLinks(page)

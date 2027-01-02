@@ -46,8 +46,8 @@ browser's Back button brings you back to the same place.
 
 Open the actions menu at the end of a contact's row and choose
 **Rename**. Type the new name and press **Save**. You can also open the
-contact, edit the name field there and press **Save changes** in the page
-header.
+contact, edit the name field there and press **Save changes** at the top of
+the screen.
 The new name applies everywhere immediately, including past conversations
 in the WhatsApp inbox, because conversations reference the contact rather
 than copying its name.

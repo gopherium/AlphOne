@@ -192,7 +192,7 @@ test('a spinner stands under the title until the catalogue answers', async () =>
 	const loading = await screen.findByRole('status')
 	expect(loading).toHaveTextContent('Loading fields…')
 	expect(loading.closest('.godmin-loading-screen')).not.toBeNull()
-	expect(screen.getByRole('heading', { level: 2, name: 'Fields' })).toBeInTheDocument()
+	expect(screen.getByRole('heading', { level: 1, name: 'Fields' })).toBeInTheDocument()
 	expect(screen.queryByText(/No fields yet/i)).not.toBeInTheDocument()
 	release()
 	expect(await screen.findByText(/No fields yet/i)).toBeInTheDocument()
@@ -1129,8 +1129,8 @@ test('sets the Add a field and Sub fields headings a size above the field labels
 	renderScreen()
 	await startRepeater()
 
-	const add = screen.getByRole('heading', { level: 3, name: 'Add a field' })
-	const sub = screen.getByRole('heading', { level: 4, name: 'Sub fields' })
+	const add = screen.getByRole('heading', { level: 2, name: 'Add a field' })
+	const sub = screen.getByRole('heading', { level: 3, name: 'Sub fields' })
 	expect([...add.classList]).toEqual(expect.arrayContaining(textClasses('heading-lg')))
 	expect([...sub.classList]).toEqual(expect.arrayContaining(textClasses('heading-md')))
 })
@@ -1804,7 +1804,7 @@ test('every trash stays locked until the read drops the archived row', async () 
 	expect(row.getByRole('button', { name: 'Archive Shoe size' })).toHaveAttribute('aria-disabled', 'true')
 	expect(screen.getByRole('button', { name: 'Archive Nickname' })).toHaveAttribute('aria-disabled', 'true')
 	releaseRead()
-	await waitFor(() => expect(screen.getByRole('region', { name: 'Fields' })).toHaveFocus())
+	await waitFor(() => expect(screen.getByRole('group', { name: 'Fields' })).toHaveFocus())
 	expect(screen.getByRole('button', { name: 'Archive Nickname' })).not.toHaveAttribute('aria-disabled', 'true')
 })
 
@@ -1943,14 +1943,14 @@ test('an archive lost on the way can be pressed again', async () => {
 test.each([
 	['a middle row', 'Shoe size', 'Archive Nickname'],
 	['the last row', 'Nickname', 'Archive Shoe size'],
-])('after an archive of %s focus moves to the list region', async (_, archived, near) => {
+])('after an archive of %s focus moves to the list group', async (_, archived, near) => {
 	serveFieldStore([birthDate, shoeSize, nickname])
 
 	renderScreen()
 	await archiveField(archived)
 	await waitFor(() => expect(screen.queryByText(archived)).not.toBeInTheDocument())
 
-	expect(screen.getByRole('region', { name: 'Fields' })).toHaveFocus()
+	expect(screen.getByRole('group', { name: 'Fields' })).toHaveFocus()
 	const trash = screen.getByRole('button', { name: near })
 	expect(trash).not.toHaveFocus()
 	expect(trash).not.toHaveAttribute('aria-disabled', 'true')
@@ -1974,7 +1974,7 @@ test('a second Enter or Space after an archive archives nothing more', async () 
 	expect(screen.getByText('Nickname')).toBeInTheDocument()
 })
 
-test('a row a read drops while its trash holds focus hands focus to the list region', async () => {
+test('a row a read drops while its trash holds focus hands focus to the list group', async () => {
 	const store = serveFieldStore([birthDate, shoeSize, nickname])
 	const { graph } = fakeGraphClient([plugin])
 
@@ -1985,7 +1985,7 @@ test('a row a read drops while its trash holds focus hands focus to the list reg
 	act(() => graph.refetch(['FieldCatalogue']))
 	await waitFor(() => expect(screen.queryByText('Shoe size')).not.toBeInTheDocument())
 
-	expect(screen.getByRole('region', { name: 'Fields' })).toHaveFocus()
+	expect(screen.getByRole('group', { name: 'Fields' })).toHaveFocus()
 	expect(screen.getByRole('button', { name: 'Archive Nickname' })).not.toHaveFocus()
 })
 
@@ -2003,16 +2003,16 @@ test('a row a read drops hands focus to the same arrow in the next row', async (
 	expect(screen.getByRole('button', { name: 'Move Nickname down' })).toHaveFocus()
 })
 
-test('after the last field is archived focus moves to the list region', async () => {
+test('after the last field is archived focus moves to the list group', async () => {
 	serveFieldStore([birthDate])
 
 	renderScreen()
 	await archiveField('Birth date')
 
 	expect(await screen.findByText(/No fields yet/i)).toBeInTheDocument()
-	const region = screen.getByRole('region', { name: 'Fields' })
-	expect(region).toHaveFocus()
-	expect(region).toHaveAttribute('tabindex', '-1')
+	const fieldListGroup = screen.getByRole('group', { name: 'Fields' })
+	expect(fieldListGroup).toHaveFocus()
+	expect(fieldListGroup).toHaveAttribute('tabindex', '-1')
 	expect(screen.getByText(archivedSaid('Birth date'))).toBeInTheDocument()
 })
 
@@ -2053,7 +2053,7 @@ test('a list holding fields is one tab stop so a keyboard can scroll it', async 
 	renderScreen()
 	await screen.findByRole('button', { name: 'Archive Birth date' })
 
-	expect(screen.getByRole('region', { name: 'Fields' })).toHaveAttribute('tabindex', '0')
+	expect(screen.getByRole('group', { name: 'Fields' })).toHaveAttribute('tabindex', '0')
 })
 
 /** StoredField is a catalogue row as a test server keeps it. */
@@ -2214,7 +2214,7 @@ test('a restore that fails puts focus on the field list', async () => {
 	await undoArchive('Shoe size')
 
 	await screen.findByText(/^Could not restore the field\./, TOAST)
-	await waitFor(() => expect(screen.getByRole('region', { name: 'Fields' })).toHaveFocus())
+	await waitFor(() => expect(screen.getByRole('group', { name: 'Fields' })).toHaveFocus())
 })
 
 test('a restore that fails leaves a focus the reader moved', async () => {

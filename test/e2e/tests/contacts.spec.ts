@@ -37,7 +37,7 @@ test('creates a contact, adds and removes an identity, searches, and renames it'
 	await expect(page.getByRole('heading', { name: 'Contacts' })).toBeVisible()
 
 	await page.getByRole('link', { name: 'Add Contact' }).first().click()
-	await page.getByLabel('Name').fill(name)
+	await page.getByRole('textbox', { name: 'Name' }).fill(name)
 	await page.getByRole('button', { name: 'Create contact' }).click()
 	await expect(page.getByRole('heading', { name })).toBeVisible()
 
@@ -54,7 +54,7 @@ test('creates a contact, adds and removes an identity, searches, and renames it'
 	await expect(page.getByText('No identities yet.')).toBeVisible()
 	await expect(page.getByRole('combobox', { name: 'Channel' })).toBeFocused()
 
-	const menu = page.getByRole('region', { name: 'Navigation' })
+	const menu = page.getByRole('navigation', { name: 'Admin' })
 	await menu.getByRole('link', { name: 'Contacts' }).click()
 	await page.getByRole('searchbox', { name: 'Search contacts…' }).fill(String(stamp))
 	await page.getByRole('link', { name }).first().click()
@@ -221,7 +221,7 @@ test('renames a contact from its row in a dialog that hands the Name field the f
 	await page.getByRole('button', { name: 'Create contact' }).click()
 	await expect(page.getByRole('heading', { name })).toBeVisible()
 
-	await page.getByRole('region', { name: 'Navigation' }).getByRole('link', { name: 'Contacts' }).click()
+	await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Contacts' }).click()
 	await page.getByRole('searchbox', { name: 'Search contacts…' }).fill(String(stamp))
 	const row = page.getByRole('row').filter({ hasText: name })
 	await row.getByRole('button', { name: 'Actions' }).click()

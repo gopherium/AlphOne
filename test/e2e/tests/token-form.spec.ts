@@ -60,7 +60,7 @@ async function openForm(browser: Browser, viewport: { width: number; height: num
 	const spanishReaderContext = await browser.newContext({ baseURL, storageState: spanishReaderState, viewport })
 	const spanishReaderPage = await spanishReaderContext.newPage()
 	await spanishReaderPage.goto('/users/tokens/new')
-	await expect(spanishReaderPage.getByRole('heading', { level: 2, name: 'Añadir token' })).toBeVisible()
+	await expect(spanishReaderPage.getByRole('heading', { level: 1, name: 'Añadir token' })).toBeVisible()
 	await expect(spanishReaderPage.getByRole('checkbox', { name: 'Escribir correo electrónico' })).toBeVisible()
 	return spanishReaderPage
 }

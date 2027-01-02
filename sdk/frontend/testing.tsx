@@ -2,7 +2,7 @@
 
 import '@testing-library/jest-dom/vitest'
 import { Frame, Toaster } from '@gopherium/godmin'
-import { Navigation, useCanvas, useFrameLocation } from '@gopherium/godmin/router'
+import { Navigation, useCanvas, useFrameLocation, useShownPath } from '@gopherium/godmin/router'
 import { installTestEnvironment as installAdminTestEnvironment } from '@gopherium/godmin/testing'
 import { can, sessionQueryKey } from '@gopherium/react-auth'
 import {
@@ -321,17 +321,17 @@ function hostQueryClient(session?: Session): QueryClient {
 }
 
 /**
- * Renders the frame the admin draws around a plugin's screens: the sidebar holding the plugin's rows, and the canvas.
+ * Renders the frame the admin draws around a plugin's screens: the bar, the menu of the plugin's rows, and the canvas.
  * @param props - The rows the plugin adds to the menu.
  * @returns The frame element.
  */
 function TestHost({ nav }: { nav: readonly MenuItem[] }) {
 	const session = useSession()
 	return (
-		<Frame.Root location={useFrameLocation()}>
+		<Frame.Root location={useFrameLocation()} shownPath={useShownPath()} appName="Test host">
+			<Frame.Bar />
 			<Frame.Sidebar>
 				<Navigation
-					title="Test host"
 					items={nav}
 					home={<Link to="/" />}
 					can={(capability) => can(session, capability)}

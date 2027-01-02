@@ -12,7 +12,7 @@ test.describe('on a phone', () => {
 
 	test('swaps the sidebar for a drawer and spends the width on content', async ({ page }) => {
 		await page.goto('/tasks')
-		await expect(page.getByRole('heading', { level: 2, name: 'Tasks' })).toBeVisible()
+		await expect(page.getByRole('heading', { level: 1, name: 'Tasks' })).toBeVisible()
 
 		await expect(page.locator('.godmin-layout__sidebar')).toHaveCount(0)
 
@@ -38,7 +38,7 @@ test.describe('on a phone', () => {
 
 	test('spends its pixels on content rather than canvas chrome', async ({ page }) => {
 		await page.goto('/tasks')
-		await expect(page.getByRole('heading', { level: 2, name: 'Tasks' })).toBeVisible()
+		await expect(page.getByRole('heading', { level: 1, name: 'Tasks' })).toBeVisible()
 
 		const canvas = await page.evaluate(() => {
 			const element = document.querySelector('.godmin-layout__canvas')
@@ -136,13 +136,13 @@ test.describe('on a phone', () => {
 
 	test('reaches another section through the drawer', async ({ page }) => {
 		await page.goto('/tasks')
-		await page.getByRole('button', { name: 'Open navigation panel' }).click()
+		await page.getByRole('button', { name: 'Menu' }).click()
 
-		const drawer = page.getByRole('dialog', { name: 'Navigation' })
+		const drawer = page.getByRole('dialog', { name: 'Admin' })
 		await expect(drawer).toBeVisible()
 		await drawer.getByRole('link', { name: 'Contacts' }).click()
 
-		await expect(page.getByRole('heading', { level: 2, name: 'Contacts' })).toBeVisible()
+		await expect(page.getByRole('heading', { level: 1, name: 'Contacts' })).toBeVisible()
 		await expect(drawer).toBeHidden()
 	})
 })
@@ -179,9 +179,9 @@ test.describe('on a phone with a touch screen', () => {
 
 	test('closes the drawer on a tap beside it and on Escape', async ({ page }) => {
 		await page.goto('/tasks')
-		await expect(page.getByRole('heading', { level: 2, name: 'Tasks' })).toBeVisible()
+		await expect(page.getByRole('heading', { level: 1, name: 'Tasks' })).toBeVisible()
 		const address = page.url()
-		const menu = page.getByRole('button', { name: 'Open navigation panel' })
+		const menu = page.getByRole('button', { name: 'Menu' })
 		const drawer = page.getByRole('dialog')
 
 		await menu.tap()
@@ -199,11 +199,23 @@ test.describe('on a phone with a touch screen', () => {
 	})
 })
 
-test('keeps the sidebar on a desktop viewport', async ({ page }) => {
+test('keeps the menu beside the canvas on a desktop viewport', async ({ page }) => {
 	await page.goto('/tasks')
-	await expect(page.getByRole('heading', { level: 2, name: 'Tasks' })).toBeVisible()
+	await expect(page.getByRole('heading', { level: 1, name: 'Tasks' })).toBeVisible()
 
-	await expect(page.getByRole('region', { name: 'Navigation' })).toBeVisible()
+	await expect(page.getByRole('navigation', { name: 'Admin' })).toBeVisible()
 	await expect(page.locator('.godmin-layout__sidebar')).toBeVisible()
-	await expect(page.getByRole('button', { name: 'Open navigation panel' })).toHaveCount(0)
+	await expect(page.getByRole('button', { name: 'Menu' })).toHaveAttribute('aria-expanded', 'true')
+})
+
+test('hides the header of a conversation when the bar takes its title', async ({ page, request }) => {
+	const stamp = Date.now()
+	const contactName = `Maria ${stamp}`
+	await deliverInboundText(request, `1888${stamp}`, contactName, 'hello')
+
+	await page.goto('/whatsapp')
+	await page.getByRole('link').filter({ hasText: contactName }).click()
+	await expect(page.getByRole('heading', { level: 1, name: contactName })).toBeVisible()
+
+	await expect(page.locator('.alphone-thread__header')).toBeHidden()
 })

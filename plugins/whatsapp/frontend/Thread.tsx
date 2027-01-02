@@ -468,7 +468,7 @@ export function Thread({ conversationId }: { conversationId: string }) {
 	return (
 		<div className="alphone-thread">
 			<header className="alphone-thread__header">
-				<PageTitle variant="heading-md" level={2}>
+				<PageTitle variant="heading-md" isRecordLoading={thread.isPending}>
 					{conversation?.contact.name ?? __('Conversation', 'alphone-whatsapp')}
 				</PageTitle>
 				{manyNumbers && conversation?.number ? (
@@ -483,40 +483,70 @@ export function Thread({ conversationId }: { conversationId: string }) {
 }
 
 /**
- * useThreadScroll keeps the log on the newest message while the reader follows it, and on the same row while
- * older messages load.
+ * sizeOf returns the inner size of an element, such as 800x600.
+ * @param element - The element to measure.
+ * @returns The width and the height in pixels.
+ */
+function sizeOf(element: Element): string {
+	return `${element.clientWidth}x${element.clientHeight}`
+}
+
+/**
+ * useThreadScroll keeps the log on the newest message while the reader follows it, whatever size the log takes, and on
+ * the same row while older messages load.
  * @param thread - The thread read.
- * @param count - How many messages the log lists.
+ * @param messageCount - How many messages the log lists.
  * @returns The log ref beside its scroll handler.
  */
-function useThreadScroll(thread: ThreadRead, count: number) {
+function useThreadScroll(thread: ThreadRead, messageCount: number) {
 	const logRef = useRef<HTMLDivElement>(null)
-	const followRef = useRef(true)
-	const distanceFromBottomRef = useRef<number | null>(null)
+	const isFollowingRef = useRef(true)
+	const isLoadingOlderMessagesRef = useRef(false)
+	const distanceFromBottomRef = useRef(0)
+	const observedSizeRef = useRef('')
+	const isLogShown = thread.data !== undefined
 	useLayoutEffect(() => {
 		const log = logRef.current
 		if (!log) {
 			return
 		}
 		if (thread.isFetchingNextPage) {
+			isLoadingOlderMessagesRef.current = true
 			distanceFromBottomRef.current = log.scrollHeight - log.scrollTop
 			return
 		}
-		if (distanceFromBottomRef.current !== null) {
+		if (isLoadingOlderMessagesRef.current) {
+			isLoadingOlderMessagesRef.current = false
 			log.scrollTop = log.scrollHeight - distanceFromBottomRef.current
-			distanceFromBottomRef.current = null
 			return
 		}
-		if (followRef.current) {
+		if (isFollowingRef.current) {
 			log.scrollTop = log.scrollHeight
 		}
-	}, [thread.data, count, thread.isFetchingNextPage])
+	}, [thread.data, messageCount, thread.isFetchingNextPage])
+	useEffect(() => {
+		const log = logRef.current
+		if (!log) {
+			return
+		}
+		observedSizeRef.current = sizeOf(log)
+		const observer = new ResizeObserver(() => {
+			observedSizeRef.current = sizeOf(log)
+			distanceFromBottomRef.current = log.scrollHeight - log.scrollTop
+			if (isFollowingRef.current && !isLoadingOlderMessagesRef.current) {
+				log.scrollTop = log.scrollHeight
+			}
+		})
+		observer.observe(log)
+		return () => observer.disconnect()
+	}, [isLogShown])
 	const onScroll = (event: UIEvent<HTMLDivElement>) => {
 		const log = event.currentTarget
-		followRef.current = log.scrollHeight - log.scrollTop - log.clientHeight < followThresholdPx
-		if (distanceFromBottomRef.current !== null) {
-			distanceFromBottomRef.current = log.scrollHeight - log.scrollTop
+		if (sizeOf(log) !== observedSizeRef.current) {
+			return
 		}
+		distanceFromBottomRef.current = log.scrollHeight - log.scrollTop
+		isFollowingRef.current = distanceFromBottomRef.current - log.clientHeight < followThresholdPx
 	}
 	return { logRef, onScroll }
 }

@@ -50,7 +50,8 @@ opens the same form with that contact already picked.
 **Complete** moves a task into the **Done** group at the bottom of the
 day, which stays collapsed until you open it. Completed work is kept in
 view rather than disappearing, so a misclick is one **Reopen** away and
-the finished pile is visible at the end of the day.
+the finished pile is visible at the end of the day. On the task's own page
+both are in the **More options** menu beside **Save changes**.
 
 ## Overdue work
 
@@ -72,7 +73,7 @@ on its new day.
 
 For any other date or time, open the task and edit its **Due date** or
 **Time** field directly. To take the time off a task, empty the **Time**
-field and press **Save changes** in the page header. The **Title** and
+field and press **Save changes** at the top of the screen. The **Title** and
 **Due date** fields are required, so a press with either one empty says what
 is missing under the field and saves nothing.
 

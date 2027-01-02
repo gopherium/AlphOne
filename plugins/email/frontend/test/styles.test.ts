@@ -25,11 +25,11 @@ function declarations(selector: string, media?: string): Record<string, string> 
 	return declarationsIn(source('email.css'), selector, media)
 }
 
-/** narrow is the condition of the phone block, the width the inbox keeps the sender column alone at. */
-const narrow = '(max-width: 782px)'
+/** oneColumn is the condition of the block up to the width the inbox keeps the sender column alone at. */
+const oneColumn = '(max-width: 960px)'
 
-/** tablet is the condition of the block from the phone width to the wide breakpoint, where the sender cap shrinks. */
-const tablet = '(min-width: 783px) and (max-width: 1279px)'
+/** tablet is the condition of the block from the large breakpoint to the wide one, where the sender cap shrinks. */
+const tablet = '(width > 960px) and (max-width: 1279px)'
 
 /**
  * Returns every selector of a sheet's rules, comments and media conditions left out.
@@ -154,33 +154,33 @@ test('starts every rule with a class of its own, so no rule reaches a plugin tha
 	expect(selectors.filter((selector) => !selector.startsWith('.alphone-plugin-email'))).toEqual([])
 })
 
-test('keeps the width blocks at the end of the sheet, the phone block last at the width the inbox turns narrow', () => {
+test('keeps the width blocks at the end of the sheet, the one column block last and at the width of the screen', () => {
 	const sheet = source('email.css')
 	const blocks = [...sheet.matchAll(/@media[^{]*\{/g)]
 	const start = blocks[0]?.index ?? sheet.length
 
-	expect(blocks.map((block) => block[0])).toEqual([`@media ${tablet} {`, `@media ${narrow} {`])
+	expect(blocks.map((block) => block[0])).toEqual([`@media ${tablet} {`, `@media ${oneColumn} {`])
 	expect(/\n[^\t\n}@]/.test(sheet.slice(start + 1))).toBe(false)
-	expect(source('EmailInboxScreen.tsx')).toContain(`const NARROW = '${narrow}'`)
+	expect(source('EmailInboxScreen.tsx')).toContain(`const ONE_COLUMN_QUERY = '${oneColumn}'`)
 })
 
-test('caps the sender and its address at 14em from 783px to 1279px, so the subject keeps room for its marks', () => {
+test('caps the sender and its address at 14em past 960px up to 1279px, so the subject keeps room for its marks', () => {
 	expect(declarations('.alphone-plugin-email-inbox__line', tablet)).toEqual({ 'max-inline-size': '14em' })
 	expect(declarations('.alphone-plugin-email-inbox__address', tablet)).toEqual({ 'max-inline-size': '14em' })
 })
 
 test('lets each line of the narrow sender cell fill it in place of a cap, so a phone never scrolls sideways', () => {
-	expect(declarations('.alphone-plugin-email-inbox .dataviews-view-table__primary-column-content', narrow)).toEqual({
+	expect(declarations('.alphone-plugin-email-inbox .dataviews-view-table__primary-column-content', oneColumn)).toEqual({
 		'flex-grow': '1',
 	})
-	expect(declarations('.alphone-plugin-email-inbox__line', narrow)).toEqual({
+	expect(declarations('.alphone-plugin-email-inbox__line', oneColumn)).toEqual({
 		'inline-size': '0',
 		'min-inline-size': '100%',
 	})
 })
 
 test("lets the narrow subject line's marks overhang it by 2px, so a badge row grows as much as a Sent row", () => {
-	expect(declarations('.alphone-plugin-email-inbox__marks', narrow)).toEqual({ 'margin-block': '-2px' })
+	expect(declarations('.alphone-plugin-email-inbox__marks', oneColumn)).toEqual({ 'margin-block': '-2px' })
 })
 
 test('loads with the inbox screen alone, never with the entry the first paint holds', () => {

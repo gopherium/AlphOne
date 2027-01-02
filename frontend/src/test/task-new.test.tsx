@@ -131,17 +131,17 @@ test('leads the breadcrumb back to the day being viewed', async () => {
 	expect(tasksLink).not.toHaveAttribute('aria-current')
 	await userEvent.click(tasksLink)
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'Tasks' })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'Tasks' })).toBeInTheDocument()
 	expect(router.state.location.search).toEqual({ date: '2026-08-10' })
 })
 
-test('sets Create task last in the page header, compact, naming the form of the task fields', async () => {
+test('sets Create task last in the title box of the bar, compact, naming the form of the task fields', async () => {
 	renderAt('/tasks/new')
 
 	const createButton = await screen.findByRole('button', { name: 'Create task' })
-	const pageHeader = createButton.closest('.godmin-page__head') as HTMLElement
-	expect(pageHeader).not.toBeNull()
-	expect(within(pageHeader).getAllByRole('button').at(-1)).toBe(createButton)
+	const titleBox = createButton.closest('.godmin-bar__box') as HTMLElement
+	expect(titleBox).not.toBeNull()
+	expect(within(titleBox).getAllByRole('button').at(-1)).toBe(createButton)
 	expect([...createButton.classList]).toEqual(expect.arrayContaining(compactClasses()))
 	const taskForm = screen.getByLabelText('Title (Required)').closest('form') as HTMLFormElement
 	expect(createButton).toHaveAttribute('type', 'submit')

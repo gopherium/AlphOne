@@ -126,21 +126,21 @@ export function FieldsScreen() {
 
 	if (catalogue.fetching && !answer) {
 		return (
-			<PageScreen title={__('Fields', 'alphone-fields')} headingLevel={2}>
+			<PageScreen title={__('Fields', 'alphone-fields')}>
 				<LoadingScreen label={__('Loading fields…', 'alphone-fields')} />
 			</PageScreen>
 		)
 	}
 	if (catalogue.error && !answer) {
 		return (
-			<PageScreen title={__('Fields', 'alphone-fields')} headingLevel={2}>
+			<PageScreen title={__('Fields', 'alphone-fields')}>
 				{loadFailureNotice}
 			</PageScreen>
 		)
 	}
 	const rows = catalogueRows(answer)
 	return (
-		<PageScreen title={__('Fields', 'alphone-fields')} headingLevel={2}>
+		<PageScreen title={__('Fields', 'alphone-fields')}>
 			<Stack direction="column" gap="lg">
 				{catalogue.error ? loadFailureNotice : null}
 				<FieldList fields={rows.live} onChanged={reload} readFailure={catalogue.error} />
@@ -202,17 +202,17 @@ function FieldList({
 			onChanged()
 		},
 	})
-	const regionRef = useRef<HTMLDivElement>(null)
-	const archiveState = useArchive(fieldOrder.rows, onChanged, readFailure, regionRef)
+	const listRef = useRef<HTMLDivElement>(null)
+	const archiveState = useArchive(fieldOrder.rows, onChanged, readFailure, listRef)
 	const bodyRef = useRef<HTMLTableSectionElement>(null)
-	const onLeave = useKeepListFocus(regionRef, bodyRef, fieldOrder.rows)
+	const onLeave = useKeepListFocus(listRef, bodyRef, fieldOrder.rows)
 	const isEmpty = fieldOrder.rows.length === 0
 
 	return (
 		<div
-			ref={regionRef}
+			ref={listRef}
 			className="godmin-table-scroll"
-			role="region"
+			role="group"
 			aria-label={__('Fields', 'alphone-fields')}
 			tabIndex={isEmpty ? -1 : 0}
 		>
@@ -306,14 +306,14 @@ function useRestoredFocus(rows: readonly FieldRow[], setTrashFocus: (trashFocus:
  * @param rows - The rows in the order shown.
  * @param onChanged - The reload run after every answer an archive or a restore gets.
  * @param readFailure - The latest read's failure, which frees the trashes waiting for that read.
- * @param region - The region the list renders in, which takes focus from the page or the toasts after a failed restore.
+ * @param listRef - The box the list renders in, which takes focus from the page or the toasts after a failed restore.
  * @returns The lock on every trash, the trash to focus and the archive.
  */
 function useArchive(
 	rows: readonly FieldRow[],
 	onChanged: () => void,
 	readFailure: GraphFailure | undefined,
-	region: RefObject<HTMLDivElement | null>,
+	listRef: RefObject<HTMLDivElement | null>,
 ): ArchiveState {
 	const toaster = useToaster()
 	const [, archiveField] = useGraphMutation(archiveFieldMutation)
@@ -338,7 +338,7 @@ function useArchive(
 		if (isRestored) {
 			setRestoredFieldId(id)
 		} else if (isFocusOnPageOrToasts()) {
-			region.current?.focus()
+			listRef.current?.focus()
 		}
 	}
 	const undoActionOf = (field: FieldRow): ToastAction => ({
@@ -416,14 +416,14 @@ function FieldTable({
 }
 
 /**
- * Keeps focus in the list as its rows change, a trash giving it to the region, and returns a leaving row's report.
- * @param regionRef - The region the list renders in.
+ * Keeps focus in the list as its rows change, a trash giving it to the box, and returns a leaving row's report.
+ * @param listRef - The box the list renders in.
  * @param bodyRef - The table body the rows render in, empty while no row is left.
  * @param rows - The rows in the order shown.
  * @returns The report of the control that held focus in a row as it went.
  */
 function useKeepListFocus(
-	regionRef: RefObject<HTMLDivElement | null>,
+	listRef: RefObject<HTMLDivElement | null>,
 	bodyRef: RefObject<HTMLTableSectionElement | null>,
 	rows: readonly FieldRow[],
 ) {
@@ -443,9 +443,9 @@ function useKeepListFocus(
 		const focusTargetRow =
 			leftFocus.control === TRASH ? undefined : bodyRef.current?.rows[Math.min(leftFocus.at, rowCount - 1)]
 		const focusTarget =
-			focusTargetRow?.querySelectorAll('button')[leftFocus.control] ?? (regionRef.current as HTMLDivElement)
+			focusTargetRow?.querySelectorAll('button')[leftFocus.control] ?? (listRef.current as HTMLDivElement)
 		focusTarget.focus()
-	}, [regionRef, bodyRef, shownRowIds, rowCount])
+	}, [listRef, bodyRef, shownRowIds, rowCount])
 	return onLeave
 }
 

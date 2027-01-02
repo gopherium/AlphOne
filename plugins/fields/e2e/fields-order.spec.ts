@@ -74,8 +74,8 @@ test('moves a field up, archives another, brings it back with Undo, and shows th
 
 	await page.goto('/')
 	await page.getByRole('link', { name: 'Fields' }).click()
-	await expect(page.getByRole('heading', { name: 'Fields', level: 2 })).toBeVisible()
-	const rows = page.getByRole('region', { name: 'Fields' }).getByRole('row').filter({ hasText: String(stamp) })
+	await expect(page.getByRole('heading', { name: 'Fields', level: 1 })).toBeVisible()
+	const rows = page.getByRole('group', { name: 'Fields' }).getByRole('row').filter({ hasText: String(stamp) })
 	await expect(rows).toContainText([first, second, third])
 	const ordered = orderAnswer(page)
 	await page.getByRole('button', { name: `Move ${second} up`, exact: true }).click()
@@ -99,7 +99,7 @@ test('moves a field up, archives another, brings it back with Undo, and shows th
 	await expect(rows).toHaveCount(2)
 	await expect(rows).toContainText([second, first])
 	await expect(rows.filter({ hasText: third })).toHaveCount(0)
-	await expect(page.getByRole('region', { name: 'Fields' })).toBeFocused()
+	await expect(page.getByRole('group', { name: 'Fields' })).toBeFocused()
 
 	await page.goto(`/contacts/${created.createContact.id}`)
 	const forms = page.locator('form').filter({ has: page.getByRole('button', { name: 'Save fields' }) })
@@ -109,7 +109,7 @@ test('moves a field up, archives another, brings it back with Undo, and shows th
 	await expect(inputs.nth(1)).toHaveAccessibleName(first)
 })
 
-test('an archive from the keyboard leaves focus on the Fields region, so a second Enter archives nothing', async ({
+test('an archive from the keyboard leaves focus on the Fields group, so a second Enter archives nothing', async ({
 	page,
 	request,
 }) => {
@@ -122,13 +122,13 @@ test('an archive from the keyboard leaves focus on the Fields region, so a secon
 
 	await page.goto('/')
 	await page.getByRole('link', { name: 'Fields' }).click()
-	const region = page.getByRole('region', { name: 'Fields' })
-	const rows = region.getByRole('row').filter({ hasText: String(stamp) })
+	const fieldListGroup = page.getByRole('group', { name: 'Fields' })
+	const rows = fieldListGroup.getByRole('row').filter({ hasText: String(stamp) })
 	await expect(rows).toContainText([first, second])
 	await page.getByRole('button', { name: `Archive ${first}`, exact: true }).focus()
 	await page.keyboard.press('Enter')
 	await expect(rows).toHaveCount(1)
-	await expect(region).toBeFocused()
+	await expect(fieldListGroup).toBeFocused()
 	await page.keyboard.press('Enter')
 	await page.keyboard.press('Space')
 

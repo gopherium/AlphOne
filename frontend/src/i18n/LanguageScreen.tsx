@@ -28,14 +28,14 @@ export function LanguageScreen() {
 	const [settingsResult] = useGraphQuery({ query: languageSettingsQuery, requestPolicy: 'network-only' })
 	if (settingsResult.error !== undefined) {
 		return (
-			<PageScreen title={__('Language', 'alphone')} headingLevel={2}>
+			<PageScreen title={__('Language', 'alphone')}>
 				<ErrorNotice>{__('The languages could not be read.', 'alphone')}</ErrorNotice>
 			</PageScreen>
 		)
 	}
 	if (settingsResult.data === undefined) {
 		return (
-			<PageScreen title={__('Language', 'alphone')} headingLevel={2}>
+			<PageScreen title={__('Language', 'alphone')}>
 				<LoadingScreen label={__('Reading the languages', 'alphone')} />
 			</PageScreen>
 		)
@@ -93,7 +93,6 @@ function LanguageForm({ supportedLocales, storedLocale }: { supportedLocales: st
 	return (
 		<PageScreen
 			title={__('Language', 'alphone')}
-			headingLevel={2}
 			actions={
 				<Button
 					ref={saveButtonRef}

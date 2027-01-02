@@ -51,6 +51,9 @@ const enterCreateDay = '2125-12-15'
 /** doneToggleDay is the day the Done toggle checks list their tasks on, kept clear of the days other tests fill. */
 const doneToggleDay = '2126-01-19'
 
+/** titleBoxDay is the day the title box check leaves its task on, kept clear of the days other tests fill. */
+const titleBoxDay = '2126-03-16'
+
 /** ListedRow is a task row as the time checks read it, its title beside the text of its time column. */
 type ListedRow = { title: string | null; time: string }
 
@@ -415,6 +418,34 @@ test('adds, completes, and reopens a task', async ({ page }) => {
 	await expect(openTasks.getByRole('link', { name: title })).toBeVisible()
 })
 
+test('keeps the title of a task in view beside its actions at 782px, and completes the task from More options', async ({
+	page,
+	request,
+}) => {
+	const title = `Approve the pricing before the renewal ${Date.now()}`
+	const { id } = await createTask(request, { title, dueOn: titleBoxDay })
+	await page.setViewportSize({ width: 782, height: 1000 })
+	await page.goto(`/tasks/${id}`)
+	const titleBox = page.locator('.godmin-bar__box')
+	const heading = titleBox.getByRole('heading', { level: 1, name: title })
+	await expect(heading).toBeVisible()
+	const headingBox = await heading.boundingBox()
+	const saveButtonBox = await titleBox.getByRole('button', { name: 'Save changes' }).boundingBox()
+	if (headingBox === null || saveButtonBox === null) {
+		throw new Error('the title box draws no title or no Save changes')
+	}
+
+	expect(headingBox.width, 'the title keeps room for a few letters').toBeGreaterThanOrEqual(48)
+	expect(headingBox.x + headingBox.width, 'the title ends before Save changes').toBeLessThanOrEqual(saveButtonBox.x)
+
+	await titleBox.getByRole('button', { name: 'More options' }).click()
+	await page.getByRole('menuitem', { name: 'Complete' }).click()
+
+	await expect(page.locator('.godmin-toast').getByText('Task completed.')).toBeVisible()
+	await titleBox.getByRole('button', { name: 'More options' }).click()
+	await expect(page.getByRole('menuitem', { name: 'Reopen' })).toBeVisible()
+})
+
 test('turns the Done chevron over while the group is open, with no animation when less motion is asked for', async ({
 	page,
 	request,
@@ -715,34 +746,36 @@ test('keeps the High badge of a timed task on its title line on a phone in Engli
 	expect(middle, 'the badge drops below the title line').toBeLessThan(cell.bottom)
 })
 
-test('sets the due date and Postpone of a High overdue task side by side under its title, on a phone', async ({
-	page,
-	request,
-}) => {
-	const title = `Chase the unpaid invoice ${Date.now()}`
-	const task = await createTask(request, { title, dueOn: overdueDay, dueTime: '08:45', priority: 1 })
+for (const width of [390, 782]) {
+	test(`sets the due date and Postpone of a High overdue task side by side under its title at ${width} pixels`, async ({
+		page,
+		request,
+	}) => {
+		const title = `Chase the unpaid invoice ${Date.now()}`
+		const task = await createTask(request, { title, dueOn: overdueDay, dueTime: '08:45', priority: 1 })
 
-	try {
-		await page.setViewportSize({ width: 390, height: 844 })
-		await page.goto('/tasks')
-		const overdueTasks = page.getByRole('list', { name: 'Overdue tasks', exact: true })
-		const placement = await taskRowPlacement(overdueTasks.getByRole('listitem', { name: title, exact: true }))
+		try {
+			await page.setViewportSize({ width, height: 844 })
+			await page.goto('/tasks')
+			const overdueTasks = page.getByRole('list', { name: 'Overdue tasks', exact: true })
+			const placement = await taskRowPlacement(overdueTasks.getByRole('listitem', { name: title, exact: true }))
 
-		expect(placement).toMatchObject({
-			isCheckboxOnTitleLine: true,
-			isDueOnTitleLine: false,
-			isPostponeOnTitleLine: false,
-			isDueLevelWithPostpone: true,
-		})
-		expect(placement.titleShare, 'the title is squeezed').toBeGreaterThan(0.4)
-	} finally {
-		await graph(
-			request,
-			'mutation($id: UUID!, $input: UpdateTaskInput!) { updateTask(id: $id, input: $input) { id } }',
-			{ id: task.id, input: { status: 'done' } },
-		)
-	}
-})
+			expect(placement).toMatchObject({
+				isCheckboxOnTitleLine: true,
+				isDueOnTitleLine: false,
+				isPostponeOnTitleLine: false,
+				isDueLevelWithPostpone: true,
+			})
+			expect(placement.titleShare, 'the title is squeezed').toBeGreaterThan(0.4)
+		} finally {
+			await graph(
+				request,
+				'mutation($id: UUID!, $input: UpdateTaskInput!) { updateTask(id: $id, input: $input) { id } }',
+				{ id: task.id, input: { status: 'done' } },
+			)
+		}
+	})
+}
 
 test('keeps Postpone on the title line with and without the High badge, clear of a long word, on a phone', async ({
 	page,
@@ -924,7 +957,7 @@ test('opens the contact of a task from its name on the row', async ({ page, requ
 	await row.getByRole('link', { name: contact, exact: true }).click()
 
 	await expect(page).toHaveURL(new RegExp(`/contacts/${created.createContact.id}$`))
-	await expect(page.getByRole('heading', { level: 2, name: contact, exact: true })).toBeVisible()
+	await expect(page.getByRole('heading', { level: 1, name: contact, exact: true })).toBeVisible()
 })
 
 test('keeps a row with the contact name as tall as a row without, titles level, on a desktop', async ({
@@ -1089,7 +1122,7 @@ test('adds a task from a contact and links it back', async ({ page }) => {
 	await page.goto('/')
 	await page.getByRole('link', { name: 'Contacts' }).click()
 	await page.getByRole('link', { name: 'Add Contact' }).first().click()
-	await page.getByLabel('Name').fill(contactName)
+	await page.getByRole('textbox', { name: 'Name' }).fill(contactName)
 	await page.getByRole('button', { name: 'Create contact' }).click()
 	await expect(page.getByRole('heading', { name: contactName })).toBeVisible()
 
@@ -1117,7 +1150,7 @@ test('adds a task from a contact on a chosen day', async ({ page }) => {
 	await page.goto('/')
 	await page.getByRole('link', { name: 'Contacts' }).click()
 	await page.getByRole('link', { name: 'Add Contact' }).first().click()
-	await page.getByLabel('Name').fill(contactName)
+	await page.getByRole('textbox', { name: 'Name' }).fill(contactName)
 	await page.getByRole('button', { name: 'Create contact' }).click()
 	await expect(page.getByRole('heading', { name: contactName })).toBeVisible()
 

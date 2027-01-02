@@ -105,7 +105,6 @@ function AddUserPage({ actions, children }: { actions?: ReactNode; children: Rea
 					</PageBreadcrumb>
 				</PageBreadcrumbs>
 			}
-			headingLevel={2}
 			actions={actions}
 		>
 			{children}

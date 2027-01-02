@@ -257,7 +257,7 @@ function drawingOf(tree: ReactNode): string | null | undefined {
  * @returns The empty state.
  */
 async function emptyTitled(title: string) {
-	const heading = await screen.findByRole('heading', { level: 3, name: title }, settled)
+	const heading = await screen.findByRole('heading', { level: 2, name: title }, settled)
 	return heading.closest('.godmin-empty') as HTMLElement
 }
 
@@ -298,7 +298,7 @@ test('keeps the list toolbar while the contacts arrive', async () => {
 test('serves the contacts screen at /contacts', async () => {
 	renderAt('/contacts')
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'Contacts' })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'Contacts' })).toBeInTheDocument()
 	expect((await rowOf('Ana Lopez')).getByText('ana@example.com')).toBeInTheDocument()
 })
 
@@ -307,7 +307,7 @@ test('navigates to the contacts screen from the main menu', async () => {
 
 	await userEvent.click(await screen.findByRole('link', { name: 'Contacts' }))
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'Contacts' })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'Contacts' })).toBeInTheDocument()
 })
 
 test('says under the title what the contacts list is for', async () => {
@@ -343,11 +343,11 @@ test('lines the list up with the title, out to the canvas edges', async () => {
 	expect(search.closest('.godmin-page__list')).not.toBeNull()
 })
 
-test('names the list region after the list', async () => {
+test('names the list group after the list', async () => {
 	renderAt('/contacts')
 
 	const search = await screen.findByRole('searchbox', { name: 'Search contacts…' })
-	expect(search.closest('.godmin-page__list')).toBe(screen.getByRole('region', { name: 'Contacts' }))
+	expect(search.closest('.godmin-page__list')).toBe(screen.getByRole('group', { name: 'Contacts' }))
 })
 
 test('shows an empty state with a solid add button when no contacts exist', async () => {
@@ -417,7 +417,7 @@ test('opens a contact from its name', async () => {
 
 	await userEvent.click((await rowOf('Ada Lovelace')).getAllByRole('link', { name: 'Ada Lovelace' })[1])
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'Ada Lovelace' }, settled)).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'Ada Lovelace' }, settled)).toBeInTheDocument()
 })
 
 test('draws one outline badge per channel a contact is reached on', async () => {
@@ -689,10 +689,10 @@ test('reads the contacts afresh each time the list opens', async () => {
 	renderAt('/contacts')
 	await rowOf('Ana Lopez')
 	await userEvent.click(screen.getByRole('link', { name: 'Add Contact' }))
-	await screen.findByRole('heading', { level: 2, name: 'Add Contact' })
+	await screen.findByRole('heading', { level: 1, name: 'Add Contact' })
 	serving([contactOf('05', 'Grace Hopper', '2026-07-09T10:00:00Z'), ana, ada, maria])
 
-	const menu = screen.getByRole('region', { name: 'Navigation' })
+	const menu = screen.getByRole('navigation', { name: 'Admin' })
 	await userEvent.click(within(menu).getByRole('link', { name: 'Contacts' }))
 
 	await waitFor(async () => expect((await shownNames())[0]).toBe('Grace Hopper'))
@@ -700,28 +700,28 @@ test('reads the contacts afresh each time the list opens', async () => {
 
 test('leads from a new contact back to the list through its breadcrumb', async () => {
 	renderAt('/contacts/new')
-	await screen.findByRole('heading', { level: 2, name: 'Add Contact' })
+	await screen.findByRole('heading', { level: 1, name: 'Add Contact' })
 
 	const breadcrumbs = screen.getByRole('navigation', { name: 'Breadcrumbs' })
 	const link = within(breadcrumbs).getByRole('link', { name: 'Contacts' })
 	expect(link).not.toHaveAttribute('aria-current')
 	await userEvent.click(link)
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'Contacts' })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'Contacts' })).toBeInTheDocument()
 	await rowOf('Ana Lopez')
 })
 
 test('leads from a contact back to the list through its breadcrumb', async () => {
 	detailing()
 	renderAt(`/contacts/${ana.id}`)
-	await screen.findByRole('heading', { level: 2, name: 'Ana Lopez' })
+	await screen.findByRole('heading', { level: 1, name: 'Ana Lopez' })
 
 	const breadcrumbs = screen.getByRole('navigation', { name: 'Breadcrumbs' })
 	const link = within(breadcrumbs).getByRole('link', { name: 'Contacts' })
 	expect(link).not.toHaveAttribute('aria-current')
 	await userEvent.click(link)
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'Contacts' })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'Contacts' })).toBeInTheDocument()
 	await rowOf('Ana Lopez')
 })
 
@@ -775,7 +775,7 @@ test('opens the contact a tap lands on in the list a phone shows', async () => {
 
 	await userEvent.click(await screen.findByRole('button', { name: 'Ada Lovelace' }, settled))
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'Ada Lovelace' }, settled)).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'Ada Lovelace' }, settled)).toBeInTheDocument()
 })
 
 test('offers Add task before Rename in the row menu, the one click primary action first', async () => {
@@ -918,7 +918,7 @@ test('puts the focus back on the actions menu of the row once a rename reloaded 
 
 	await renameTo(dialog, 'Zoe Lopez')
 
-	await waitFor(() => expect(screen.getByRole('region', { name: 'Contacts' })).toHaveFocus())
+	await waitFor(() => expect(screen.getByRole('group', { name: 'Contacts' })).toHaveFocus())
 	expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'true')
 	reload.release()
 	await waitFor(() => expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'false'))
@@ -947,7 +947,7 @@ test('keeps the focus on the contact a rename moved, not on the row now in its p
 	holdingPages(reload.held)
 
 	await renameTo(dialog, 'Zoe Lovelace')
-	await waitFor(() => expect(screen.getByRole('region', { name: 'Contacts' })).toHaveFocus())
+	await waitFor(() => expect(screen.getByRole('group', { name: 'Contacts' })).toHaveFocus())
 	reload.release()
 
 	await waitFor(async () => expect(await shownNames()).toEqual(['Ana Lopez', 'Maria Perez', 'Zoe Lovelace']))
@@ -961,7 +961,7 @@ test('finds the contact a rename moved when the window narrows in the reload and
 	holdingPages(reload.held)
 
 	await renameTo(dialog, 'Zoe Lovelace')
-	await waitFor(() => expect(screen.getByRole('region', { name: 'Contacts' })).toHaveFocus())
+	await waitFor(() => expect(screen.getByRole('group', { name: 'Contacts' })).toHaveFocus())
 	actOn(() => setViewport({ matches: true }))
 	reload.release()
 
@@ -1179,6 +1179,6 @@ test('opens a new task for the contact from its row', async () => {
 
 	await act('Ana Lopez', 'Add task')
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'Add Task' })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'Add Task' })).toBeInTheDocument()
 	expect(await screen.findByRole('button', { name: 'Remove Ana Lopez' })).toBeInTheDocument()
 })

@@ -8,10 +8,10 @@ import { beforeAll, beforeEach, expect, onTestFinished, test } from 'vitest'
 
 import { handlers } from '@alphone/plugin-whatsapp/handlers'
 import { startAppLocale } from '../i18n/start'
-import { renderAt } from './render'
+import { openAccountMenu, renderAt } from './render'
 
-/** The name godmin gives the button that opens the sidebar on a phone. */
-const MENU_BUTTON = 'Open navigation panel'
+/** The name godmin gives the button that opens and hides the menu. */
+const MENU_BUTTON = 'Menu'
 
 beforeAll(async () => {
 	await import('../contacts/ContactsScreen')
@@ -26,19 +26,19 @@ test('holds the navigation behind a menu button on a narrow viewport', async () 
 	await screen.findByRole('heading', { name: 'Tasks' })
 
 	expect(screen.getByRole('button', { name: MENU_BUTTON })).toBeInTheDocument()
-	expect(screen.queryByRole('region', { name: 'Navigation' })).toBeNull()
+	expect(screen.queryByRole('navigation', { name: 'Admin' })).toBeNull()
 })
 
-test('opens the navigation in a drawer named for it, holding no region of its own', async () => {
+test('opens the navigation in a drawer headed by the app name, holding no second menu landmark', async () => {
 	setViewport({ matches: true })
 	renderAt('/tasks')
 
 	await userEvent.click(await screen.findByRole('button', { name: MENU_BUTTON }))
 
-	const drawer = await screen.findByRole('dialog', { name: 'Navigation' })
+	const drawer = await screen.findByRole('dialog', { name: 'Admin' })
 	expect(within(drawer).getByRole('link', { name: 'Contacts' })).toBeInTheDocument()
-	expect(within(drawer).getByRole('button', { name: 'Log out' })).toBeInTheDocument()
-	expect(within(drawer).queryByRole('region')).toBeNull()
+	expect(within(drawer).getByText('AlphOne')).toBeInTheDocument()
+	expect(within(drawer).queryByRole('navigation', { name: 'Admin' })).toBeNull()
 })
 
 test('puts the navigation away once it takes the reader somewhere', async () => {
@@ -53,6 +53,15 @@ test('puts the navigation away once it takes the reader somewhere', async () => 
 	expect(await screen.findByRole('heading', { name: 'Contacts' })).toBeInTheDocument()
 })
 
+test('offers Log out in the Account menu on a narrow viewport', async () => {
+	setViewport({ matches: true })
+	renderAt('/tasks')
+
+	await openAccountMenu()
+
+	expect(await screen.findByRole('menuitem', { name: 'Log out' })).toBeInTheDocument()
+})
+
 test('names the menu button in Spanish from the words godmin ships', async () => {
 	server.use(graphql.query('AppLocale', () => HttpResponse.json({ data: { locale: 'es-ES' } })))
 	await startAppLocale()
@@ -60,14 +69,14 @@ test('names the menu button in Spanish from the words godmin ships', async () =>
 	setViewport({ matches: true })
 	renderAt('/tasks')
 
-	expect(await screen.findByRole('button', { name: 'Abrir el panel de navegación' })).toBeInTheDocument()
+	expect(await screen.findByRole('button', { name: 'Menú' })).toBeInTheDocument()
 })
 
 test('lists the conversations on the page of a small screen, without opening the drawer', async () => {
 	setViewport({ matches: true })
 	renderAt('/whatsapp')
 
-	const page = await screen.findByRole('main')
+	const page = await screen.findByRole('region', { name: 'Conversations' })
 	expect(await within(page).findByRole('link', { name: /John Doe/ })).toBeInTheDocument()
 	expect(within(page).queryByText('No conversation selected')).toBeNull()
 	expect(screen.queryByRole('dialog')).toBeNull()
@@ -80,12 +89,19 @@ test('keeps the empty state on the page of a wide viewport', async () => {
 	expect(await screen.findByText('No conversation selected')).toBeInTheDocument()
 })
 
-test('keeps the sidebar beside the canvas when there is room', async () => {
+test('keeps the menu beside the canvas when there is room, until the menu button hides it', async () => {
 	setViewport({ matches: false })
 	renderAt('/tasks')
 
 	await screen.findByRole('heading', { name: 'Tasks' })
 
-	expect(screen.getByRole('region', { name: 'Navigation' })).toBeInTheDocument()
-	expect(screen.queryByRole('button', { name: MENU_BUTTON })).toBeNull()
+	const menu = screen.getByRole('navigation', { name: 'Admin' })
+	expect(menu).not.toHaveAttribute('inert')
+	const menuButton = screen.getByRole('button', { name: MENU_BUTTON })
+	expect(menuButton).toHaveAttribute('aria-expanded', 'true')
+
+	await userEvent.click(menuButton)
+
+	expect(menu).toHaveAttribute('inert')
+	expect(menuButton).toHaveAttribute('aria-expanded', 'false')
 })

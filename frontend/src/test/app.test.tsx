@@ -5,7 +5,7 @@ import { HttpResponse, adminSession, graphql, memberSession, server } from '@alp
 import { configureAuthTransport, createAuthQueryClient, sessionQueryKey } from '@gopherium/react-auth'
 import type { User } from '@gopherium/react-auth'
 import { createMemoryHistory } from '@tanstack/react-router'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import type { ReactNode } from 'react'
@@ -16,6 +16,7 @@ import { graphAuthTransport } from '../auth/graphTransport'
 import { plugins } from '../plugins'
 import { createAppRouter } from '../router'
 import { gate } from './gate'
+import { openAccountMenu } from './render'
 import { dayTasks, taskServer } from './tasksScreen'
 import type { TaskRow } from './tasksScreen'
 
@@ -153,9 +154,10 @@ async function logIn(email: string) {
 	await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
 }
 
-/** Signs out from the account panel and waits for the login screen. */
+/** Signs out from the Account menu and waits for the login screen. */
 async function logOut() {
-	await userEvent.click(await screen.findByRole('button', { name: 'Log out' }))
+	await openAccountMenu()
+	await userEvent.click(await screen.findByRole('menuitem', { name: 'Log out' }))
 	await screen.findByLabelText('Email')
 }
 
@@ -219,7 +221,7 @@ test('reads the tokens afresh for the next account that signs in on the same tab
 	await logOut()
 	await logIn(memberSession.email)
 
-	expect(await screen.findByRole('heading', { level: 2, name: 'API tokens' })).toBeInTheDocument()
+	expect(await screen.findByRole('heading', { level: 1, name: 'API tokens' })).toBeInTheDocument()
 	expect(screen.queryByText('Admin token')).toBeNull()
 	memberRead.release()
 	expect(await screen.findByText('Member token')).toBeInTheDocument()
@@ -250,11 +252,11 @@ test('asks again which plugins hide their screens for the next account that sign
 		}),
 	)
 	renderApp('/tasks')
-	await screen.findByRole('heading', { level: 2, name: 'Tasks' })
+	await screen.findByRole('heading', { level: 1, name: 'Tasks' })
 
 	await logOut()
 	await logIn(memberSession.email)
-	await screen.findByRole('heading', { level: 2, name: 'Tasks' })
+	await screen.findByRole('heading', { level: 1, name: 'Tasks' })
 	await waitQuiet()
 
 	expect(asked).toEqual([adminSession.email, memberSession.email])
@@ -264,10 +266,22 @@ test('shows no version line in the menu and asks the graph for no version', asyn
 	serveAccounts(adminSession)
 	const operationNames = recordOperations()
 	renderApp('/tasks')
-	await screen.findByRole('heading', { level: 2, name: 'Tasks' })
+	await screen.findByRole('heading', { level: 1, name: 'Tasks' })
 	await waitQuiet()
 
-	const sidebar = screen.getByRole('region', { name: 'Navigation' })
-	expect(sidebar.querySelector('.godmin-sidebar__footer-note')).toBeNull()
+	const sidebar = screen.getByRole('navigation', { name: 'Admin' })
+	expect(sidebar).toHaveTextContent('AlphOne')
+	expect(sidebar).not.toHaveTextContent(/\d+\.\d+\.\d+/)
 	expect(operationNames).not.toContain('Version')
+})
+
+test('names the tab after the app alone once the reader signs out', async () => {
+	serveAccounts(adminSession)
+	renderApp('/tasks')
+	await waitFor(() => expect(document.title).toBe('Tasks ‹ AlphOne'))
+
+	await logOut()
+
+	expect(await screen.findByRole('button', { name: 'Log in' })).toBeInTheDocument()
+	expect(document.title).toBe('AlphOne')
 })

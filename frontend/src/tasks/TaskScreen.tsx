@@ -3,14 +3,17 @@
 import {
 	Button,
 	ErrorNotice,
+	IconButton,
 	InputControl,
 	LoadingScreen,
+	Menu,
 	PageBreadcrumb,
 	PageBreadcrumbs,
 	PageScreen,
 	RequiredField,
 	Text,
 	__,
+	moreHorizontal,
 	useGraph,
 	useGraphMutation,
 	useGraphQuery,
@@ -67,14 +70,14 @@ export function TaskScreen({ taskId }: { taskId: string }) {
 
 	if (taskResult.fetching && task === undefined) {
 		return (
-			<PageScreen title={__('Task', 'alphone')} breadcrumbs={<TaskBreadcrumbs />} headingLevel={2}>
+			<PageScreen title={__('Task', 'alphone')} breadcrumbs={<TaskBreadcrumbs />}>
 				<LoadingScreen label={__('Loading task…', 'alphone')} />
 			</PageScreen>
 		)
 	}
 	if (taskResult.error || !task) {
 		return (
-			<PageScreen title={__('Task', 'alphone')} breadcrumbs={<TaskBreadcrumbs />} headingLevel={2}>
+			<PageScreen title={__('Task', 'alphone')} breadcrumbs={<TaskBreadcrumbs />}>
 				<ErrorNotice>{__('The task could not be loaded.', 'alphone')}</ErrorNotice>
 			</PageScreen>
 		)
@@ -97,7 +100,43 @@ function ContactLink({ contact }: { contact: { id: string; name: string } }) {
 }
 
 /**
- * Renders a loaded task as its page, its fields in a form and Complete or Reopen then Save changes in the page header.
+ * Renders the More options menu of a task, holding Reopen for a done task and Complete for an open one.
+ * @param props - Whether the task is done, whether its status is changing, and the callback that changes it.
+ * @returns The menu behind its button.
+ */
+function TaskOptionsMenu({
+	isDone,
+	isStatusChanging,
+	onToggleStatus,
+}: {
+	isDone: boolean
+	isStatusChanging: boolean
+	onToggleStatus: () => void
+}) {
+	return (
+		<Menu.Root>
+			<Menu.Trigger
+				render={
+					<IconButton
+						variant="minimal"
+						tone="neutral"
+						size="compact"
+						icon={moreHorizontal}
+						label={__('More options', 'alphone')}
+					/>
+				}
+			/>
+			<Menu.Popup positioner={<Menu.Positioner align="end" />}>
+				<Menu.Item disabled={isStatusChanging} onClick={onToggleStatus}>
+					<Menu.ItemLabel>{isDone ? __('Reopen', 'alphone') : __('Complete', 'alphone')}</Menu.ItemLabel>
+				</Menu.Item>
+			</Menu.Popup>
+		</Menu.Root>
+	)
+}
+
+/**
+ * Renders a loaded task as its page, its fields in a form and Save changes then More options as its actions.
  * @param props - The task.
  * @returns The task's page.
  */
@@ -110,7 +149,7 @@ function TaskRecord({ task }: { task: DetailedTask }) {
 	const [dueTime, setDueTime] = useState(task.dueTime ?? '')
 	const [priority, setPriority] = useState(task.priority)
 	const [{ fetching: isSaving }, runSave] = useGraphMutation(updateTaskMutation)
-	const [{ fetching: isToggling }, runToggle] = useGraphMutation(updateTaskMutation)
+	const [{ fetching: isStatusChanging }, runStatusChange] = useGraphMutation(updateTaskMutation)
 	const rejectedTitle = useRejectedField(title)
 	const nextStatus = task.status === 'done' ? 'open' : 'done'
 	const showToastAndRefetch = (message: string) => {
@@ -132,11 +171,11 @@ function TaskRecord({ task }: { task: DetailedTask }) {
 		}
 	}
 	const toggleStatus = async () => {
-		const toggleResult = await runToggle({ id: task.id, input: { status: nextStatus } })
-		if (toggleResult.data) {
+		const statusResult = await runStatusChange({ id: task.id, input: { status: nextStatus } })
+		if (statusResult.data) {
 			showToastAndRefetch(statusMessage(nextStatus))
 		} else {
-			showSaveFailure(toggleResult.error)
+			showSaveFailure(statusResult.error)
 		}
 	}
 
@@ -144,12 +183,8 @@ function TaskRecord({ task }: { task: DetailedTask }) {
 		<PageScreen
 			title={task.title}
 			breadcrumbs={<TaskBreadcrumbs date={task.dueOn} />}
-			headingLevel={2}
 			actions={
 				<>
-					<Button variant="outline" size="compact" loading={isToggling} onClick={() => void toggleStatus()}>
-						{task.status === 'done' ? __('Reopen', 'alphone') : __('Complete', 'alphone')}
-					</Button>
 					<Button
 						type="submit"
 						form={formId}
@@ -159,6 +194,11 @@ function TaskRecord({ task }: { task: DetailedTask }) {
 					>
 						{__('Save changes', 'alphone')}
 					</Button>
+					<TaskOptionsMenu
+						isDone={task.status === 'done'}
+						isStatusChanging={isStatusChanging}
+						onToggleStatus={() => void toggleStatus()}
+					/>
 				</>
 			}
 		>

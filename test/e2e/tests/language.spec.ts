@@ -41,10 +41,10 @@ test('reads the interface in the language the reader chose', async ({ page, brow
 
 	await readerPage.reload()
 
-	await expect(readerPage.getByRole('heading', { level: 2, name: 'Idioma' })).toBeVisible()
+	await expect(readerPage.getByRole('heading', { level: 1, name: 'Idioma' })).toBeVisible()
 	await expect(readerPage.getByRole('button', { name: 'Guardar cambios' })).toBeVisible()
-	await expect(readerPage.getByRole('region', { name: 'Navegación' })).toBeVisible()
+	await expect(readerPage.getByRole('navigation', { name: 'Administración' })).toBeVisible()
 
-	await expect(page.getByRole('region', { name: 'Navigation' })).toBeVisible()
+	await expect(page.getByRole('navigation', { name: 'Admin' })).toBeVisible()
 	await readerContext.close()
 })

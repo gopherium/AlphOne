@@ -62,7 +62,6 @@ export function TasksScreen({ date, today }: { date: string; today: string }) {
 	return (
 		<PageScreen
 			title={__('Tasks', 'alphone')}
-			headingLevel={2}
 			subtitle={formatDay(date)}
 			actions={
 				<>
