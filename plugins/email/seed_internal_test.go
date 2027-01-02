@@ -126,7 +126,7 @@ func TestSeedStoresTheSampleMailboxWithItsThreadsMailsFilesAndLinks(t *testing.T
 
 	seeded := it.seedWorkspace()
 
-	if got, want := seeded.counts(t, it), [5]int{1, 5, 7, 3, 8}; got != want {
+	if got, want := seeded.counts(t, it), [5]int{1, 6, 8, 3, 9}; got != want {
 		t.Errorf("the seed stored %v mailboxes, threads, mails, attachments and links, want %v", got, want)
 	}
 	if seeded.box.address != "info@example.com" || !slices.Equal(seeded.box.aliases, []string{"sales@example.com"}) {
@@ -143,6 +143,7 @@ func TestSeedThreadsTheSampleMailOnTheSeededContacts(t *testing.T) {
 	threads := map[string]string{
 		"seed:lamp-quote":      "Quote for the new lamp | Re: Quote for the new lamp | Re: Quote for the new lamp",
 		"seed:payment-details": "Payment details",
+		"seed:opening-hours":   "Opening hours",
 		"seed:site-visit":      "Site visit on Friday",
 		"seed:order-confirmed": "Order confirmed",
 		"seed:delivery-date":   "Delivery date",
@@ -152,6 +153,7 @@ func TestSeedThreadsTheSampleMailOnTheSeededContacts(t *testing.T) {
 		"seed:lamp-quote-reply": {"maria.perez@example.com"},
 		"seed:lamp-photo":       {"maria.perez@example.com"},
 		"seed:payment-details":  {"maria.perez@example.com"},
+		"seed:opening-hours":    {"maria.perez@example.com"},
 		"seed:site-visit":       {"ada@example.com", "maria.perez@example.com"},
 		"seed:order-confirmed":  {"maria.perez@example.com"},
 		"seed:delivery-date":    {"ada@example.com"},
@@ -237,6 +239,27 @@ func TestSeedKeepsAnEncryptedMailAndASignedMail(t *testing.T) {
 	}
 }
 
+func TestSeedStoresAMailReadByItsHeadersAlone(t *testing.T) {
+	t.Parallel()
+
+	it := newIngestTest(t)
+	seeded := it.seedWorkspace()
+	id := seeded.mail(t, it, "seed:opening-hours")
+
+	row := storedRow(t, it.pool, id)
+
+	got := [5]string{row.bodyState, row.bodyText, row.safeHTML, row.snippet, row.rawState}
+	if want := [5]string{bodyHeadersOnly, "", "", "", fileStored}; got != want {
+		t.Errorf("the opening hours mail has the body state, text, HTML, preview and original state %q, want %q", got, want)
+	}
+	if files := it.attachmentsOf(id); len(files) != 0 {
+		t.Errorf("the opening hours mail keeps the files %+v, want none", files)
+	}
+	if got := seeded.fileContent(t, it, row.rawFileID); !bytes.Contains(got, []byte("Subject: Opening hours\r\n")) {
+		t.Errorf("the kept original holds %q, want the mail as it arrived", got)
+	}
+}
+
 func TestSeedListsTheEncryptedAndTheSignedMailAmongTheThreadsByTheirDates(t *testing.T) {
 	t.Parallel()
 
@@ -253,7 +276,8 @@ func TestSeedListsTheEncryptedAndTheSignedMailAmongTheThreadsByTheirDates(t *tes
 		listed = append(listed, thread.subject)
 	}
 	want := []string{
-		"Delivery date", "Order confirmed", "Site visit on Friday", "Payment details", "Quote for the new lamp",
+		"Delivery date", "Order confirmed", "Site visit on Friday", "Opening hours", "Payment details",
+		"Quote for the new lamp",
 	}
 	if !slices.Equal(listed, want) {
 		t.Errorf("the inbox lists %q, want %q, newest mail first", listed, want)
@@ -267,7 +291,8 @@ func TestSeedDatesEachMailAtTheTimeTheMailboxReceivedIt(t *testing.T) {
 	seeded := it.seedWorkspace()
 
 	for _, ref := range []string{"seed:lamp-quote", "seed:lamp-quote-reply", "seed:lamp-photo",
-		"seed:payment-details", "seed:site-visit", "seed:order-confirmed", "seed:delivery-date"} {
+		"seed:payment-details", "seed:opening-hours", "seed:site-visit", "seed:order-confirmed",
+		"seed:delivery-date"} {
 		row := storedRow(t, it.pool, seeded.mail(t, it, ref))
 		if !row.sentAt.Equal(row.receivedAt) || !row.receivedAt.Before(ingestNow) {
 			t.Errorf("the mail %s was sent %v and received %v, want both the same time before %v",
