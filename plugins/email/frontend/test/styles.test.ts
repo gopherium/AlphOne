@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { declarationsIn } from '@alphone/frontend-sdk/testing'
@@ -30,6 +30,9 @@ const oneColumn = '.alphone-plugin-email-inbox--one-column'
 
 /** belowWideBreakpoint is the condition of the block where the sender cap shrinks. */
 const belowWideBreakpoint = '(max-width: 1279px)'
+
+/** smallViewport is the condition of the block where a thread runs from edge to edge. */
+const smallViewport = '(max-width: 781px)'
 
 /**
  * Returns every selector of a sheet's rules, comments and media conditions left out.
@@ -183,7 +186,7 @@ test('keeps the width blocks at the end of the sheet', () => {
 	const blocks = [...sheet.matchAll(/@media[^{]*\{/g)]
 	const start = blocks[0]?.index ?? sheet.length
 
-	expect(blocks.map((block) => block[0])).toEqual([`@media ${belowWideBreakpoint} {`])
+	expect(blocks.map((block) => block[0])).toEqual([`@media ${belowWideBreakpoint} {`, `@media ${smallViewport} {`])
 	expect(/\n[^\t\n}@]/.test(sheet.slice(start + 1))).toBe(false)
 })
 
@@ -206,9 +209,85 @@ test("lets the narrow subject line's marks overhang it by 2px, so a badge row gr
 	expect(declarations(`${oneColumn} .alphone-plugin-email-inbox__marks`)).toEqual({ 'margin-block': '-2px' })
 })
 
-test('loads with the inbox screen alone, never with the entry the first paint holds', () => {
-	expect(source('EmailInboxScreen.tsx')).toContain("import './email.css'")
-	for (const eager of ['index.ts', 'nav.ts', 'routes.tsx']) {
-		expect({ eager, imports: source(eager).includes('email.css') }).toEqual({ eager, imports: false })
-	}
+test('centres a thread page in a column 768px wide at most, where a word too long for its line breaks anywhere', () => {
+	expect(declarations('.alphone-plugin-email-thread')).toEqual({
+		'inline-size': '100%',
+		'max-inline-size': '768px',
+		'margin-inline': 'auto',
+		'overflow-wrap': 'anywhere',
+	})
+})
+
+test('gives way to a long name in the header of a card, so it wraps before the arrow', () => {
+	expect(declarations('.alphone-plugin-email-thread__byline')).toEqual({ 'min-inline-size': '0' })
+})
+
+test('cuts the start of a closed mail with an ellipsis at the end of one line', () => {
+	expect(declarations('.alphone-plugin-email-thread__preview')).toEqual({
+		overflow: 'hidden',
+		'text-overflow': 'ellipsis',
+		'white-space': 'nowrap',
+	})
+})
+
+test('draws the headers of a mail as a table as wide as its words, the weak labels 16px before their values', () => {
+	const headers = '.alphone-plugin-email-thread__headers'
+	const weak = '--wpds-color-foreground-content-neutral-weak'
+	const gap = '--wpds-dimension-gap-lg'
+	const [size, weight, height] = ['font-size-md', 'font-weight-default', 'line-height-sm']
+
+	expect(declarations(headers)).toEqual({
+		'inline-size': 'fit-content',
+		'border-collapse': 'collapse',
+		'font-size': `var(--wpds-typography-${size})`,
+		'line-height': `var(--wpds-typography-${height})`,
+	})
+	expect(declarations(`${headers} th`)).toEqual({
+		'padding-block': '0 6px',
+		'padding-inline': `0 var(${gap})`,
+		color: `var(${weak})`,
+		'font-weight': `var(--wpds-typography-${weight})`,
+		'text-align': 'start',
+		'vertical-align': 'baseline',
+		'white-space': 'nowrap',
+	})
+	expect(declarations(`${headers} td`)).toEqual({
+		'padding-block': '0 6px',
+		'padding-inline': '0',
+		'vertical-align': 'baseline',
+	})
+})
+
+test('keeps the line breaks and the spaces of the text of a mail', () => {
+	expect(declarations('.alphone-plugin-email-thread__text')).toEqual({
+		'white-space': 'pre-wrap',
+		'unicode-bidi': 'plaintext',
+	})
+})
+
+test('draws the words beside the text of a mail in the weak foreground', () => {
+	const weak = '--wpds-color-foreground-content-neutral-weak'
+
+	expect(declarations('.alphone-plugin-email-thread__weak')).toEqual({ color: `var(${weak})` })
+})
+
+test('runs the cards of a thread from edge to edge below 782px, their words in line with the title', () => {
+	const padding = '--wpds-dimension-padding-lg'
+
+	expect(declarations('.alphone-plugin-email-thread__cards', smallViewport)).toEqual({
+		'margin-inline': 'calc(-1 * var(--godmin-canvas-gutter, 0px))',
+	})
+	expect(declarations('.alphone-plugin-email-thread__card', smallViewport)).toEqual({
+		'--wp-ui-card-padding': `var(${padding})`,
+		'border-inline-width': '0',
+		'border-radius': '0',
+	})
+})
+
+test('loads with the inbox and the thread screens alone, never with what the first paint or a contact holds', () => {
+	const sourceFiles = readdirSync(join(import.meta.dirname, '..')).filter((name) => /\.tsx?$/.test(name))
+
+	const filesImportingTheSheet = sourceFiles.filter((name) => source(name).includes('email.css')).sort()
+
+	expect(filesImportingTheSheet).toEqual(['EmailInboxScreen.tsx', 'EmailThreadScreen.tsx'])
 })
