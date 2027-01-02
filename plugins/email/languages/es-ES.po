@@ -61,6 +61,10 @@ msgid "AlphOne could read only the headers of this email."
 msgstr "AlphOne solo ha podido leer las cabeceras de este correo."
 
 #, fuzzy
+msgid "AlphOne found no text in this signed email."
+msgstr "AlphOne no ha encontrado texto en este correo firmado."
+
+#, fuzzy
 msgid "Attachments"
 msgstr "Adjuntos"
 

@@ -19,6 +19,7 @@ function renderNotice(fields: Record<string, unknown> = {}) {
 		...mailContents('019f6a00-0000-7000-8000-000000000205'),
 		bodyState: 'whole',
 		encrypted: false,
+		signed: false,
 		...fields,
 	}
 	return render(<MissingPartsNotice mail={mail} />).container

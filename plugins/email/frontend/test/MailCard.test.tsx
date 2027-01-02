@@ -242,11 +242,13 @@ test('says a mail has no text when it holds blank lines alone, whatever it says 
 	expect(screen.getByText('The original was not kept, because the workspace was full.')).toBeInTheDocument()
 })
 
-test('says the text of a signed mail could not be read when the mail brings none', async () => {
+test('says no text could be read in a signed mail that brings none, with a link to its original', async () => {
 	serveMail({ body: { __typename: 'EmailBody', text: '' } })
 	renderCard({ fields: { signed: true } })
 
 	expect(await screen.findByText('No text could be read')).toBeInTheDocument()
+	expect(screen.getByText(/^AlphOne found no text in this signed email/)).toBeInTheDocument()
+	expect(screen.getByRole('link', { name: 'Download the original' })).toBeInTheDocument()
 })
 
 test('says when a mail could not be loaded', async () => {

@@ -27,8 +27,10 @@ interface MailOriginal {
 
 /** MailContentState is the part of a mail that says what of it the reader does not see. */
 interface MailContentState extends MailOriginal {
+	body: { text: string }
 	bodyState: string
 	encrypted: boolean
+	signed: boolean
 	skippedParts: number
 }
 
@@ -184,7 +186,7 @@ interface MissingTextSentences {
 /**
  * Returns what a card says of the text of a mail it does not show.
  * @param mail - The mail.
- * @returns No sentence for a mail shown whole, one alone for an encrypted mail or one read by its headers.
+ * @returns No sentence for a mail shown whole, one alone when it is encrypted, headers only or signed with no text.
  */
 function missingTextSentences(mail: MailContentState): MissingTextSentences {
 	if (mail.encrypted) {
@@ -199,6 +201,12 @@ function missingTextSentences(mail: MailContentState): MissingTextSentences {
 			originalSentence: __('Download the original to read it.', 'alphone-email'),
 		}
 	}
+	if (isSignedWithNoText(mail)) {
+		return {
+			sentences: [__('AlphOne found no text in this signed email.', 'alphone-email')],
+			originalSentence: __('Download the original to read it.', 'alphone-email'),
+		}
+	}
 	const isCut = mail.bodyState === 'cut'
 	return {
 		sentences: [
@@ -209,6 +217,15 @@ function missingTextSentences(mail: MailContentState): MissingTextSentences {
 			? __('Download the original to read all of it.', 'alphone-email')
 			: __('The original keeps what is missing.', 'alphone-email'),
 	}
+}
+
+/**
+ * Reports whether a mail is signed and brings no text, with no part left out that would explain it.
+ * @param mail - The mail.
+ * @returns Whether it is.
+ */
+function isSignedWithNoText(mail: MailContentState): boolean {
+	return mail.signed && mail.skippedParts === 0 && mail.body.text.trim() === ''
 }
 
 /**

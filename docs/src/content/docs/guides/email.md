@@ -136,6 +136,7 @@ A notice in the card says when it does not show the whole mail:
 
 - The mail is encrypted, so AlphOne cannot show its text.
 - AlphOne could read only its headers.
+- The mail is signed, and AlphOne found no text in it.
 - The mail is too long to show in full.
 - Some parts of the mail could not be read.
 

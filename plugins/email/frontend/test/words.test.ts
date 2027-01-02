@@ -56,6 +56,8 @@ function sentencesFor(fields: Partial<Parameters<typeof missingPartsSentences>[0
 	return missingPartsSentences({
 		bodyState: 'whole',
 		encrypted: false,
+		signed: false,
+		body: { text: 'Could you come by on Friday morning?' },
 		skippedParts: 0,
 		rawState: 'stored',
 		rawSize: 2048,
@@ -234,6 +236,29 @@ test('says of an encrypted mail only that its text cannot be shown, whatever els
 
 	expect(sentencesFor({ encrypted: true })).toEqual(sentences)
 	expect(sentencesFor({ encrypted: true, bodyState: 'cut', skippedParts: 2 })).toEqual(sentences)
+})
+
+test('says that AlphOne found no text in a signed mail that brings none, and points at the original', () => {
+	expect(sentencesFor({ signed: true, body: { text: ' \n' } })).toEqual([
+		'AlphOne found no text in this signed email.',
+		'Download the original to read it.',
+	])
+	expect(sentencesFor({ signed: true, body: { text: '' }, rawState: 'over_limit', originalPath: null })).toEqual([
+		'AlphOne found no text in this signed email.',
+		'The original was not kept, because the workspace was full.',
+	])
+})
+
+test('says nothing about the text of a signed mail that shows it, or of a mail with no signature and no text', () => {
+	expect(sentencesFor({ signed: true })).toEqual([])
+	expect(sentencesFor({ body: { text: '' } })).toEqual([])
+})
+
+test('says of a signed mail with no text and parts left out only that the parts are missing', () => {
+	expect(sentencesFor({ signed: true, body: { text: '' }, skippedParts: 1 })).toEqual([
+		'1 part of this email could not be read and is left out.',
+		'The original keeps what is missing.',
+	])
 })
 
 test.each([

@@ -38,6 +38,9 @@ msgstr ""
 msgid "AlphOne could read only the headers of this email."
 msgstr ""
 
+msgid "AlphOne found no text in this signed email."
+msgstr ""
+
 msgid "Attachments"
 msgstr ""
 
