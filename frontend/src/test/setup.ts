@@ -15,6 +15,9 @@ const emptyTaskPage = {
 	pageInfo: { __typename: 'PageInfo', hasNextPage: false, endCursor: null },
 }
 
+/** emptyMailPage is the mail every contact page sees before a test says otherwise. */
+const emptyMailPage = { __typename: 'EmailMessagePage', items: [], total: 0 }
+
 /** adminSettings are the settings every screen reads before a test says otherwise. */
 const adminSettings = {
 	__typename: 'AdminSettings',
@@ -34,5 +37,6 @@ beforeEach(() => {
 		graphql.query('OverdueTasks', () => HttpResponse.json({ data: { tasks: emptyTaskPage } })),
 		graphql.query('AdminSettings', () => HttpResponse.json({ data: { adminSettings } })),
 		graphql.query('HiddenPlugins', () => HttpResponse.json({ data: { hiddenPlugins: [] } })),
+		graphql.query('EmailContactMail', () => HttpResponse.json({ data: { emailContactMessages: emptyMailPage } })),
 	)
 })

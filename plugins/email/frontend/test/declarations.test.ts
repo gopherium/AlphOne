@@ -7,7 +7,7 @@ import { expect, test, vi } from 'vitest'
 
 import { handlers, quoteThreadId, quoteThreadMails } from '../handlers'
 import { DOMAIN, plugin } from '../index'
-import { inboxQuery, mailQuery, mailboxQuery, threadQuery } from '../operations'
+import { contactMailQuery, inboxQuery, mailQuery, mailboxQuery, threadQuery } from '../operations'
 
 /** WRITE_DESCRIPTION is the line under the Write email box, in English. */
 const WRITE_DESCRIPTION = "Reads mail. With an admin's token, also deletes mail and its files. Sends no mail."
@@ -65,6 +65,11 @@ test('mounts the inbox at the address its menu row leads to, and each thread und
 	const paths = plugin.routes(createRootRoute()).map((route) => (route.options as { path?: string }).path)
 
 	expect(paths).toEqual(['/email', '/email/threads/$threadId'])
+})
+
+test("adds one panel to a contact's page, loaded on demand", () => {
+	expect(plugin.contactPanels?.map((panel) => panel.id)).toEqual(['email'])
+	expect(plugin.contactPanels?.[0]?.Panel.preload).toBeTypeOf('function')
 })
 
 test('keys the seven types that carry no id, so the cache keeps each inside its parent', () => {
@@ -131,5 +136,22 @@ test('a client keying the plugin caches one mail with its people and files witho
 	const mail = result.data?.emailThread?.message
 	expect(mail?.participants.map((person) => person.role)).toEqual(['from', 'to'])
 	expect(mail?.attachments.map((file) => file.filename)).toEqual(['quote.pdf'])
+	expect(warn).not.toHaveBeenCalled()
+})
+
+test('a client keying the plugin caches a page of the mail of a contact without warning', async () => {
+	const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+	server.use(...handlers)
+	const { graph } = fakeGraphClient([plugin])
+
+	const result = await graph.client
+		.query(contactMailQuery, { contactId: '019f6a00-0000-7000-8000-000000000501', limit: 2, offset: 0 })
+		.toPromise()
+
+	expect(result.data?.emailContactMessages.total).toBe(4)
+	expect(result.data?.emailContactMessages.items.map((mail) => mail.subject)).toEqual([
+		'Order confirmed',
+		'Re: Quote for the new lamp',
+	])
 	expect(warn).not.toHaveBeenCalled()
 })
