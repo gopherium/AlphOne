@@ -432,11 +432,11 @@ test('keeps the first card when a refresh answers the place of the first mail wi
 		firstCards.push(screen.queryAllByRole('heading', { level: 2 }).at(0)?.textContent ?? '')
 	})
 	observer.observe(document.body, { childList: true, subtree: true, characterData: true })
+	onTestFinished(() => observer.disconnect())
 	graph.refetch(['EmailThread'])
 
 	expect(await screen.findByRole('button', { name: '3 older messages' })).toBeInTheDocument()
 	await waitFor(() => expect(threadServer.pagesAsked).toContainEqual({ limit: 1, offset: 4 }))
-	observer.disconnect()
 	expect(firstCards.filter((card) => !card.includes('Sender 1'))).toEqual([])
 })
 
