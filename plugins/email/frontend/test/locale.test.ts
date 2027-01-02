@@ -54,6 +54,20 @@ test('speaks Spanish for every word of the inbox', async () => {
 	})
 })
 
+test('speaks Spanish for a thread, its files and the mail of a contact', async () => {
+	const catalog = await plugin.locale?.load('es-ES')
+
+	expect(catalog).toMatchObject({
+		'Thread': ['Hilo'],
+		'%(sender)s · %(firstDate)s to %(lastDate)s': ['%(sender)s · del %(firstDate)s al %(lastDate)s'],
+		'%s older message': ['%s mensaje anterior', '%s de mensajes anteriores', '%s mensajes anteriores'],
+		'Show older messages': ['Mostrar mensajes anteriores'],
+		'Attachments': ['Adjuntos'],
+		'Download the original': ['Descargar el original'],
+		'No email with this contact yet.': ['Todavía no hay correo con este contacto.'],
+	})
+})
+
 test('translates every string its template names', async () => {
 	const catalog = (await plugin.locale?.load('es-ES')) ?? {}
 

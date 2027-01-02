@@ -19,6 +19,36 @@ msgid "email"
 msgstr "correo electrónico"
 
 #, fuzzy
+msgid "%(date)s, %(time)s"
+msgstr "%(date)s, %(time)s"
+
+#, fuzzy
+msgid "%(sender)s · %(date)s"
+msgstr "%(sender)s · %(date)s"
+
+#, fuzzy
+msgid "%(sender)s · %(firstDate)s to %(lastDate)s"
+msgstr "%(sender)s · del %(firstDate)s al %(lastDate)s"
+
+#, fuzzy
+msgid "%(size)s, %(mediaType)s"
+msgstr "%(size)s, %(mediaType)s"
+
+#, fuzzy
+msgid "%s older message"
+msgid_plural "%s older messages"
+msgstr[0] "%s mensaje anterior"
+msgstr[1] "%s de mensajes anteriores"
+msgstr[2] "%s mensajes anteriores"
+
+#, fuzzy
+msgid "%s part of this email could not be read and is left out."
+msgid_plural "%s parts of this email could not be read and are left out."
+msgstr[0] "%s parte de este correo no se ha podido leer y se ha omitido."
+msgstr[1] "%s de partes de este correo no se han podido leer y se han omitido."
+msgstr[2] "%s partes de este correo no se han podido leer y se han omitido."
+
+#, fuzzy
 msgid "(no sender)"
 msgstr "(sin remitente)"
 
@@ -27,12 +57,56 @@ msgid "(no subject)"
 msgstr "(sin asunto)"
 
 #, fuzzy
+msgid "AlphOne could read only the headers of this email."
+msgstr "AlphOne solo ha podido leer las cabeceras de este correo."
+
+#, fuzzy
+msgid "Attachments"
+msgstr "Adjuntos"
+
+#, fuzzy
 msgid "Avatar"
 msgstr "Avatar"
 
 #, fuzzy
+msgid "Bcc:"
+msgstr "Cco:"
+
+#, fuzzy
+msgid "Breadcrumbs"
+msgstr "Migas de pan"
+
+#, fuzzy
+msgid "Cc:"
+msgstr "Cc:"
+
+#, fuzzy
 msgid "Date"
 msgstr "Fecha"
+
+#, fuzzy
+msgid "Date:"
+msgstr "Fecha:"
+
+#, fuzzy
+msgid "Deleted to free space"
+msgstr "Borrado para liberar espacio"
+
+#, fuzzy
+msgid "Download the original"
+msgstr "Descargar el original"
+
+#, fuzzy
+msgid "Download the original to read all of it."
+msgstr "Descarga el original para leerlo completo."
+
+#, fuzzy
+msgid "Download the original to read it with your key."
+msgstr "Descarga el original para leerlo con tu clave."
+
+#, fuzzy
+msgid "Download the original to read it."
+msgstr "Descarga el original para leerlo."
 
 #, fuzzy
 msgid "Email"
@@ -51,6 +125,10 @@ msgid "From"
 msgstr "De"
 
 #, fuzzy
+msgid "From:"
+msgstr "De:"
+
+#, fuzzy
 msgid "Has attachments"
 msgstr "Tiene adjuntos"
 
@@ -59,8 +137,20 @@ msgid "Inbox"
 msgstr "Bandeja de entrada"
 
 #, fuzzy
+msgid "It was deleted, or it joined another thread."
+msgstr "Se ha borrado o se ha unido a otro hilo."
+
+#, fuzzy
+msgid "Load more mail"
+msgstr "Cargar más correo"
+
+#, fuzzy
 msgid "Loading mail…"
 msgstr "Cargando el correo…"
+
+#, fuzzy
+msgid "Loading thread…"
+msgstr "Cargando el hilo…"
 
 #, fuzzy
 msgid "Mail could not be loaded."
@@ -79,6 +169,10 @@ msgid "New mail will appear here."
 msgstr "El correo nuevo aparecerá aquí."
 
 #, fuzzy
+msgid "No email with this contact yet."
+msgstr "Todavía no hay correo con este contacto."
+
+#, fuzzy
 msgid "No mailbox is connected"
 msgstr "No hay ningún buzón conectado"
 
@@ -87,12 +181,28 @@ msgid "No text could be read"
 msgstr "No se ha podido leer el texto"
 
 #, fuzzy
+msgid "Not kept"
+msgstr "No conservado"
+
+#, fuzzy
+msgid "Not kept, the workspace was full"
+msgstr "No conservado, el espacio de trabajo estaba lleno"
+
+#, fuzzy
 msgid "Read the mail of %(address)s in one place."
 msgstr "Lee el correo de %(address)s en un solo lugar."
 
 #, fuzzy
+msgid "Reply-To:"
+msgstr "Responder a:"
+
+#, fuzzy
 msgid "Sent"
 msgstr "Enviado"
+
+#, fuzzy
+msgid "Show older messages"
+msgstr "Mostrar mensajes anteriores"
 
 #, fuzzy
 msgid "Signed"
@@ -103,10 +213,99 @@ msgid "Subject"
 msgstr "Asunto"
 
 #, fuzzy
+msgid "Subject:"
+msgstr "Asunto:"
+
+#, fuzzy
+msgid "The original is %(size)s, too large to keep."
+msgstr "El original ocupa %(size)s, demasiado para conservarlo."
+
+#, fuzzy
+msgid "The original keeps what is missing."
+msgstr "El original conserva lo que falta."
+
+#, fuzzy
+msgid "The original was deleted to free space."
+msgstr "El original se ha borrado para liberar espacio."
+
+#, fuzzy
+msgid "The original was not kept, because the workspace was full."
+msgstr "El original no se ha conservado porque el espacio de trabajo estaba lleno."
+
+#, fuzzy
+msgid "The original was not kept."
+msgstr "El original no se ha conservado."
+
+#, fuzzy
+msgid "This email carries a signature. AlphOne does not check it."
+msgstr "Este correo lleva una firma. AlphOne no la comprueba."
+
+#, fuzzy
+msgid "This email has no text."
+msgstr "Este correo no tiene texto."
+
+#, fuzzy
+msgid "This email is encrypted, so AlphOne cannot show its text."
+msgstr "Este correo está cifrado, así que AlphOne no puede mostrar su texto."
+
+#, fuzzy
+msgid "This email is no longer in this thread."
+msgstr "Este correo ya no está en este hilo."
+
+#, fuzzy
+msgid "This email is too long to show in full."
+msgstr "Este correo es demasiado largo para mostrarlo entero."
+
+#, fuzzy
+msgid "This thread could not be found"
+msgstr "No se ha encontrado este hilo"
+
+#, fuzzy
+msgid "Thread"
+msgstr "Hilo"
+
+#, fuzzy
+msgid "To:"
+msgstr "Para:"
+
+#, fuzzy
+msgid "Too large to keep"
+msgstr "Demasiado grande para conservarlo"
+
+#, fuzzy
 msgid "You're set up. No mail yet."
 msgstr "Todo listo. Todavía no hay correo."
+
+#, fuzzy
+msgid "attachment"
+msgstr "adjunto"
 
 #, fuzzy
 msgctxt "admin section"
 msgid "Email"
 msgstr "Correo electrónico"
+
+#, fuzzy
+msgctxt "unit symbol"
+msgid "B"
+msgstr "B"
+
+#, fuzzy
+msgctxt "unit symbol"
+msgid "GB"
+msgstr "GB"
+
+#, fuzzy
+msgctxt "unit symbol"
+msgid "KB"
+msgstr "KB"
+
+#, fuzzy
+msgctxt "unit symbol"
+msgid "MB"
+msgstr "MB"
+
+#, fuzzy
+msgctxt "unit symbol"
+msgid "TB"
+msgstr "TB"
