@@ -132,44 +132,51 @@ async function rowsAfterArrival(loaded: ReturnType<typeof message>, arrival: Ret
 	}
 }
 
-/** Loads the older page of a long chat whose log reports the given metrics, and returns the spy on each scroll set. */
+/** Loads the older page of a long chat whose log reports the given metrics, returning its graph and its scroll spy. */
 async function loadOlderMessages({
 	clientHeight,
 	scrollTop,
-	scrolled,
-	scrolledTo,
+	hasScrolled,
+	scrollTopWhileLoading,
+	scrollHeightWhileLoading,
 }: {
 	clientHeight: number
 	scrollTop: number
-	scrolled: boolean
-	scrolledTo?: number
+	hasScrolled: boolean
+	scrollTopWhileLoading?: number
+	scrollHeightWhileLoading?: number
 }) {
 	const user = userEvent.setup()
-	let height = 1000
-	vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(() => height)
+	let scrollHeight = 1000
+	vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(() => scrollHeight)
 	vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(clientHeight)
 	const scrollTopGet = vi.spyOn(Element.prototype, 'scrollTop', 'get').mockReturnValue(scrollTop)
 	const scrollTopSet = vi.spyOn(Element.prototype, 'scrollTop', 'set').mockImplementation(() => {})
+	const { resize } = stubResizeObserver()
 	const gate = heldGate()
 	chatInPagesOfTwo(chatOf(4), gate.wait)
-	renderThread()
+	const fake = renderThread()
 	const button = await screen.findByRole('button', OLDER)
 	const log = screen.getByRole('log')
-	if (scrolled) {
+	if (hasScrolled) {
 		fireEvent.scroll(log)
 	}
 	scrollTopSet.mockClear()
 
 	await user.click(button)
 	await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'true'))
-	if (scrolledTo !== undefined) {
-		scrollTopGet.mockReturnValue(scrolledTo)
+	if (scrollTopWhileLoading !== undefined) {
+		scrollTopGet.mockReturnValue(scrollTopWhileLoading)
 		fireEvent.scroll(log)
 	}
-	height = 1600
+	if (scrollHeightWhileLoading !== undefined) {
+		scrollHeight = scrollHeightWhileLoading
+		resize(log)
+	}
+	scrollHeight += 600
 	gate.open()
 	await screen.findByText('Message 1')
-	return scrollTopSet
+	return { fake, scrollTopSet }
 }
 
 /** Stubs the resize observer, returning the callback of each element it watches and what resizes one of them. */
@@ -690,21 +697,47 @@ test('hides the button once the oldest message is loaded', async () => {
 })
 
 test('keeps the reader on the same row when older messages load', async () => {
-	const scrollTopSet = await loadOlderMessages({ clientHeight: 100, scrollTop: 0, scrolled: true })
+	const { scrollTopSet } = await loadOlderMessages({ clientHeight: 100, scrollTop: 0, hasScrolled: true })
 
 	expect(scrollTopSet).toHaveBeenLastCalledWith(600)
 })
 
 test('does not jump to the newest message when older messages load while following', async () => {
-	const scrollTopSet = await loadOlderMessages({ clientHeight: 900, scrollTop: 50, scrolled: false })
+	const { scrollTopSet } = await loadOlderMessages({ clientHeight: 900, scrollTop: 50, hasScrolled: false })
 
 	expect(scrollTopSet).toHaveBeenLastCalledWith(650)
 })
 
+test('follows the newest message again once the older messages are loaded', async () => {
+	const { fake, scrollTopSet } = await loadOlderMessages({ clientHeight: 900, scrollTop: 50, hasScrolled: false })
+	scrollTopSet.mockClear()
+
+	fake.emit({ whatsAppMessageReceived: chatMessage(5) })
+	await screen.findByText('Message 5')
+
+	expect(scrollTopSet).toHaveBeenCalledExactlyOnceWith(1600)
+})
+
 test('keeps the row the reader scrolls to while older messages load', async () => {
-	const scrollTopSet = await loadOlderMessages({ clientHeight: 100, scrollTop: 0, scrolled: true, scrolledTo: 300 })
+	const { scrollTopSet } = await loadOlderMessages({
+		clientHeight: 100,
+		scrollTop: 0,
+		hasScrolled: true,
+		scrollTopWhileLoading: 300,
+	})
 
 	expect(scrollTopSet).toHaveBeenLastCalledWith(900)
+})
+
+test('keeps the reader on the same row when the log changes size while older messages load', async () => {
+	const { scrollTopSet } = await loadOlderMessages({
+		clientHeight: 900,
+		scrollTop: 50,
+		hasScrolled: false,
+		scrollHeightWhileLoading: 1200,
+	})
+
+	expect(scrollTopSet).toHaveBeenCalledExactlyOnceWith(650)
 })
 
 test('lists each row once when new messages move the first page and an older page repeats an arrival', async () => {

@@ -501,7 +501,8 @@ function sizeOf(element: Element): string {
 function useThreadScroll(thread: ThreadRead, messageCount: number) {
 	const logRef = useRef<HTMLDivElement>(null)
 	const isFollowingRef = useRef(true)
-	const distanceFromBottomRef = useRef<number | null>(null)
+	const isLoadingOlderMessagesRef = useRef(false)
+	const distanceFromBottomRef = useRef(0)
 	const observedSizeRef = useRef('')
 	const isLogShown = thread.data !== undefined
 	useLayoutEffect(() => {
@@ -510,12 +511,13 @@ function useThreadScroll(thread: ThreadRead, messageCount: number) {
 			return
 		}
 		if (thread.isFetchingNextPage) {
+			isLoadingOlderMessagesRef.current = true
 			distanceFromBottomRef.current = log.scrollHeight - log.scrollTop
 			return
 		}
-		if (distanceFromBottomRef.current !== null) {
+		if (isLoadingOlderMessagesRef.current) {
+			isLoadingOlderMessagesRef.current = false
 			log.scrollTop = log.scrollHeight - distanceFromBottomRef.current
-			distanceFromBottomRef.current = null
 			return
 		}
 		if (isFollowingRef.current) {
@@ -530,7 +532,8 @@ function useThreadScroll(thread: ThreadRead, messageCount: number) {
 		observedSizeRef.current = sizeOf(log)
 		const observer = new ResizeObserver(() => {
 			observedSizeRef.current = sizeOf(log)
-			if (isFollowingRef.current) {
+			distanceFromBottomRef.current = log.scrollHeight - log.scrollTop
+			if (isFollowingRef.current && !isLoadingOlderMessagesRef.current) {
 				log.scrollTop = log.scrollHeight
 			}
 		})
@@ -542,10 +545,8 @@ function useThreadScroll(thread: ThreadRead, messageCount: number) {
 		if (sizeOf(log) !== observedSizeRef.current) {
 			return
 		}
-		isFollowingRef.current = log.scrollHeight - log.scrollTop - log.clientHeight < followThresholdPx
-		if (distanceFromBottomRef.current !== null) {
-			distanceFromBottomRef.current = log.scrollHeight - log.scrollTop
-		}
+		distanceFromBottomRef.current = log.scrollHeight - log.scrollTop
+		isFollowingRef.current = distanceFromBottomRef.current - log.clientHeight < followThresholdPx
 	}
 	return { logRef, onScroll }
 }
