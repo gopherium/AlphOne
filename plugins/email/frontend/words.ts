@@ -220,12 +220,13 @@ function missingTextSentences(mail: MailContentState): MissingTextSentences {
 }
 
 /**
- * Reports whether a mail is signed and brings no text, with no part left out that would explain it.
+ * Reports whether a mail is signed and brings no text, with nothing cut or left out that would explain it.
  * @param mail - The mail.
  * @returns Whether it is.
  */
 function isSignedWithNoText(mail: MailContentState): boolean {
-	return mail.signed && mail.skippedParts === 0 && mail.body.text.trim() === ''
+	const isKeptWhole = mail.bodyState === 'whole' && mail.skippedParts === 0
+	return mail.signed && isKeptWhole && mail.body.text.trim() === ''
 }
 
 /**

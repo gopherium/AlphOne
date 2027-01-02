@@ -254,7 +254,11 @@ test('says nothing about the text of a signed mail that shows it, or of a mail w
 	expect(sentencesFor({ body: { text: '' } })).toEqual([])
 })
 
-test('says of a signed mail with no text and parts left out only that the parts are missing', () => {
+test('says of a signed mail with no text that it is cut or misses parts, when that is why', () => {
+	expect(sentencesFor({ signed: true, body: { text: '' }, bodyState: 'cut' })).toEqual([
+		'This email is too long to show in full.',
+		'Download the original to read all of it.',
+	])
 	expect(sentencesFor({ signed: true, body: { text: '' }, skippedParts: 1 })).toEqual([
 		'1 part of this email could not be read and is left out.',
 		'The original keeps what is missing.',
