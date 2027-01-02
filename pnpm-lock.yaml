@@ -168,11 +168,11 @@ importers:
         specifier: 0.37.0
         version: 0.37.0(2582c408e454a3e9439d0187f497e349)
       '@gopherium/gottext':
-        specifier: 0.8.2
-        version: 0.8.2(@wordpress/i18n@7.4.1)(gettext-extractor@4.0.6)(react@19.3.1)
+        specifier: 0.8.3
+        version: 0.8.3(@wordpress/i18n@7.4.1)(gettext-extractor@4.0.6)(react@19.3.1)
       '@gopherium/react-auth':
         specifier: 0.24.0
-        version: 0.24.0(c9054f9ba020a45659b6b65d930384fc)
+        version: 0.24.0(2f3fe8535c071ff58628781ee4ac6778)
       '@tanstack/react-query':
         specifier: ^5.108.11
         version: 5.108.11(@types/react@19.3.4)(react@19.3.1)
@@ -437,11 +437,11 @@ importers:
         specifier: 0.37.0
         version: 0.37.0(2582c408e454a3e9439d0187f497e349)
       '@gopherium/gottext':
-        specifier: 0.8.2
-        version: 0.8.2(@wordpress/i18n@7.4.1)(gettext-extractor@4.0.6)(react@19.3.1)
+        specifier: 0.8.3
+        version: 0.8.3(@wordpress/i18n@7.4.1)(gettext-extractor@4.0.6)(react@19.3.1)
       '@gopherium/react-auth':
         specifier: 0.24.0
-        version: 0.24.0(c9054f9ba020a45659b6b65d930384fc)
+        version: 0.24.0(2f3fe8535c071ff58628781ee4ac6778)
       '@tanstack/react-query':
         specifier: ^5.108.11
         version: 5.108.11(@types/react@19.3.4)(react@19.3.1)
@@ -1172,8 +1172,8 @@ packages:
       vitest:
         optional: true
 
-  '@gopherium/gottext@0.8.2':
-    resolution: {integrity: sha512-zhNAzgZ1amdFgUfMwj6r6O4Blict0qpj6RLrGR3a4nscIwIFdtZgUjmQuakFlchx5F0x5oiq94tFwuN5GhwegQ==}
+  '@gopherium/gottext@0.8.3':
+    resolution: {integrity: sha512-wz3zNxNVRgzC+7ckUrftHa43Es8x06HJcNEXVW7UP9JBOOH1JFbVOn049Je266q9ilem5st/ySIWWy/Hm+U4pw==}
     engines: {node: '>=22.13.0'}
     peerDependencies:
       '@wordpress/i18n': '>=7.0.0 <8.0.0'
@@ -5867,7 +5867,7 @@ snapshots:
       stylelint: 18.2.0
       vitest: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0)(msw@3.0.13(@types/node@26.6.12)(graphql@17.1.0)(supports-color@10.2.2)(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0)))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
 
-  '@gopherium/gottext@0.8.2(@wordpress/i18n@7.4.1)(gettext-extractor@4.0.6)(react@19.3.1)':
+  '@gopherium/gottext@0.8.3(@wordpress/i18n@7.4.1)(gettext-extractor@4.0.6)(react@19.3.1)':
     dependencies:
       '@wordpress/i18n': 7.4.1
       gettext-parser: 9.1.1
@@ -5875,7 +5875,7 @@ snapshots:
       gettext-extractor: 4.0.6
       react: 19.3.1
 
-  '@gopherium/react-auth@0.24.0(c9054f9ba020a45659b6b65d930384fc)':
+  '@gopherium/react-auth@0.24.0(2f3fe8535c071ff58628781ee4ac6778)':
     dependencies:
       '@tanstack/react-query': 5.108.11(@types/react@19.3.4)(react@19.3.1)
       '@wordpress/i18n': 7.4.1
@@ -5884,7 +5884,7 @@ snapshots:
       zxcvbn: 4.4.1
     optionalDependencies:
       '@gopherium/godmin': 0.37.0(2582c408e454a3e9439d0187f497e349)
-      '@gopherium/gottext': 0.8.2(@wordpress/i18n@7.4.1)(gettext-extractor@4.0.6)(react@19.3.1)
+      '@gopherium/gottext': 0.8.3(@wordpress/i18n@7.4.1)(gettext-extractor@4.0.6)(react@19.3.1)
       '@testing-library/jest-dom': 8.0.0(@testing-library/dom@10.4.1)(vitest@5.1.2)
       '@testing-library/react': 16.3.3(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@wordpress/components': 45.2.1(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

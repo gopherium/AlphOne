@@ -11,7 +11,7 @@
 	},
 	"dependencies": {
 		"@gopherium/godmin": "0.37.0",
-		"@gopherium/gottext": "0.8.2",
+		"@gopherium/gottext": "0.8.3",
 		"@gopherium/react-auth": "0.24.0",
 		"@tanstack/react-query": "^5.108.11",
 		"@urql/exchange-graphcache": "9.0.3",
