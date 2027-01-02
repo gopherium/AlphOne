@@ -13,7 +13,7 @@ import {
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
-import { beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 
 import { handlers, inboxPage, inboxThread, latestMail, mailbox, threads } from '../handlers'
 import type { PageVariables } from '../handlers'
@@ -22,7 +22,7 @@ import { plugin } from '../index'
 /** settled is how long a wait lasts for the rows. */
 const settled = { timeout: 10000 }
 
-/** widest are the column headings from 961px up, the date marked as the order the server answers in. */
+/** widest are the column headings of a list with room for each, the date marked as the order the server answers in. */
 const widest = ['From', 'Subject', 'Messages', 'Date↓']
 
 /** asked records the variables of every page of threads the inbox asked for. */
@@ -141,6 +141,48 @@ function drawingOf(glyph: ReactElement): string | null | undefined {
 	unmount()
 	return drawn
 }
+
+/**
+ * Gives every element the same width and tells each size observer when it changes, as a browser does.
+ * @param initialWidth - The width in pixels each element reports first.
+ * @returns What changes the width.
+ */
+function stubElementWidth(initialWidth: number): (width: number) => void {
+	let elementWidth = initialWidth
+	const observedElements = new Map<ResizeObserver, Element>()
+	const callbacks = new Map<ResizeObserver, ResizeObserverCallback>()
+	vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => elementWidth)
+	vi.spyOn(globalThis, 'ResizeObserver').mockImplementation(
+		class implements ResizeObserver {
+			constructor(callback: ResizeObserverCallback) {
+				callbacks.set(this, callback)
+			}
+			observe(element: Element) {
+				observedElements.set(this, element)
+			}
+			unobserve() {
+				observedElements.delete(this)
+			}
+			disconnect() {
+				observedElements.delete(this)
+			}
+		},
+	)
+	return (width) => {
+		elementWidth = width
+		act(() => {
+			for (const [observer, target] of observedElements) {
+				callbacks.get(observer)?.([{ target } as ResizeObserverEntry], observer)
+			}
+		})
+	}
+}
+
+beforeAll(() => import('../EmailInboxScreen'))
+
+afterEach(() => {
+	vi.restoreAllMocks()
+})
 
 beforeEach(() => {
 	asked = []
@@ -420,8 +462,8 @@ test('reports when the mailbox cannot be read', async () => {
 	expect(screen.queryByRole('table')).not.toBeInTheDocument()
 })
 
-test('keeps the sender column alone up to 960px, the subject and its marks under the sender', async () => {
-	setViewport({ width: 960 })
+test('keeps the sender column alone below 782px, the subject and its marks under the sender', async () => {
+	setViewport({ width: 781 })
 	openInbox()
 
 	expect(await columnHeadings()).toEqual(['From'])
@@ -432,11 +474,37 @@ test('keeps the sender column alone up to 960px, the subject and its marks under
 	expect(row.queryByText('I confirm the order of two wicker lamps.')).toBeNull()
 })
 
-test('shows every column from 961px up', async () => {
-	setViewport({ width: 961 })
+test('keeps the sender column alone from 782px in a list of 712px at most', async () => {
+	setViewport({ width: 960 })
+	stubElementWidth(712)
+	openInbox()
+
+	expect(await columnHeadings()).toEqual(['From'])
+	const inboxGroup = screen.getByRole('group', { name: 'Inbox' })
+	expect(inboxGroup.closest('.alphone-plugin-email-inbox')).toHaveClass('alphone-plugin-email-inbox--one-column')
+})
+
+test('shows every column from 782px in a list wider than 712px', async () => {
+	setViewport({ width: 782 })
+	stubElementWidth(713)
 	openInbox()
 
 	expect(await columnHeadings()).toEqual(widest)
+	const inboxGroup = screen.getByRole('group', { name: 'Inbox' })
+	expect(inboxGroup.closest('.alphone-plugin-email-inbox')).not.toHaveClass('alphone-plugin-email-inbox--one-column')
+})
+
+test('follows the width of its list as the menu beside it hides and shows', async () => {
+	setViewport({ width: 820 })
+	const setElementWidth = stubElementWidth(572)
+	openInbox()
+	expect(await columnHeadings()).toEqual(['From'])
+
+	setElementWidth(812)
+	expect(await columnHeadings()).toEqual(widest)
+
+	setElementWidth(572)
+	expect(await columnHeadings()).toEqual(['From'])
 })
 
 test('gives the subject column the room the others leave on a wide screen, beside the density picked', async () => {
@@ -463,7 +531,7 @@ test('offers on a narrow screen no property its sender cell leaves out, and name
 	await screen.findByRole('heading', { level: 2, name: 'Appearance' }, settled)
 	const labels = document.querySelectorAll('.dataviews-view-config__properties .dataviews-view-config__label')
 	const offered = [...labels].map((label) => label.textContent ?? '')
-	expect(offered.filter((label) => !['From', 'Avatar', 'Subject'].includes(label))).toEqual([])
+	expect(offered.filter((label) => !['From', 'Avatar'].includes(label))).toEqual([])
 	expect(new Set(offered).size).toBe(offered.length)
 })
 

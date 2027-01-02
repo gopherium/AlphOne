@@ -4,6 +4,7 @@ import {
 	ListEmpty,
 	LoadingScreen,
 	PageScreen,
+	SMALL_VIEWPORT,
 	Stack,
 	__,
 	_x,
@@ -14,22 +15,31 @@ import {
 	useAdminSettings,
 	useGraphQuery,
 	useListView,
+	useMediaQuery,
+	useResizeObserver,
 	useServerPaging,
 } from '@alphone/frontend-sdk'
 import type { AdminSettings, ListView, PagedView } from '@alphone/frontend-sdk'
 import { DataViews } from '@alphone/frontend-sdk/dataviews'
-import type { Field, View } from '@alphone/frontend-sdk/dataviews'
-import { useMemo, useSyncExternalStore } from 'react'
+import type { View } from '@alphone/frontend-sdk/dataviews'
+import { useCallback, useMemo, useState } from 'react'
 
 import './email.css'
 import type { EmailInboxQuery, EmailMailboxQuery } from './gql/graphql'
-import { drawnView, inboxFields, newestFirst, withHeldColumns, withoutDrawnStyles } from './inboxFields'
+import {
+	inboxFields,
+	newestFirst,
+	oneColumnFields,
+	viewToDraw,
+	withColumnsOf,
+	withoutColumnStyles,
+} from './inboxFields'
 import type { InboxThread } from './inboxFields'
 import { MailLoadFailure } from './MailLoadFailure'
 import { inboxQuery, mailboxQuery } from './operations'
 
-/** ONE_COLUMN_QUERY matches a viewport of at most 960px, where the inbox keeps the sender column alone. */
-const ONE_COLUMN_QUERY = '(max-width: 960px)'
+/** ONE_COLUMN_LIST_WIDTH is the widest list, in pixels, that keeps the sender column alone. */
+const ONE_COLUMN_LIST_WIDTH = 712
 
 /** noThreads stands in for the list until the threads arrive. */
 const noThreads: InboxThread[] = []
@@ -38,42 +48,34 @@ const noThreads: InboxThread[] = []
 const tableOnBothSides = { wide: 'table', phone: 'table' }
 
 /**
- * Calls back each time the viewport crosses the large breakpoint.
- * @param onChange - The callback.
- * @returns What stops the calls.
+ * Reports whether a list has room for the sender column alone.
+ * @param list - The list element, 0px wide until it is laid out.
+ * @returns Whether it is laid out and at most ONE_COLUMN_LIST_WIDTH wide.
  */
-function subscribeToOneColumnQuery(onChange: () => void): () => void {
-	const oneColumnQuery = window.matchMedia(ONE_COLUMN_QUERY)
-	oneColumnQuery.addEventListener('change', onChange)
-	return () => oneColumnQuery.removeEventListener('change', onChange)
+function isOneColumnList(list: HTMLElement): boolean {
+	return list.offsetWidth > 0 && list.offsetWidth <= ONE_COLUMN_LIST_WIDTH
 }
 
 /**
- * Reports whether the viewport sits at or below the large breakpoint now.
- * @returns Whether it does.
+ * Tells whether the inbox keeps the sender column alone.
+ * @returns Whether it does, beside the ref of the list it measures.
  */
-function isOneColumnWidth(): boolean {
-	return window.matchMedia(ONE_COLUMN_QUERY).matches
-}
-
-/**
- * Reports whether the viewport sits at or below the large breakpoint, answering again each time it crosses it.
- * @returns Whether it does.
- */
-function useIsOneColumn(): boolean {
-	return useSyncExternalStore(subscribeToOneColumnQuery, isOneColumnWidth)
-}
-
-/** wideScreenColumns names the columns only a wide screen draws. */
-const wideScreenColumns = new Set(['subject', 'messages', 'date'])
-
-/**
- * Returns the fields the inbox offers in one column, the ones its sender cell shows.
- * @param fields - The fields the inbox shows.
- * @returns The fields left once the subject, messages and date columns are taken out.
- */
-function oneColumnFields(fields: Field<InboxThread>[]): Field<InboxThread>[] {
-	return fields.filter((field) => !wideScreenColumns.has(field.id))
+function useOneColumn(): { isOneColumn: boolean; listRef: (list: HTMLDivElement | null) => void } {
+	const isSmallViewport = useMediaQuery(SMALL_VIEWPORT)
+	const [isNarrowList, setIsNarrowList] = useState(false)
+	const observeList = useResizeObserver<HTMLDivElement>(([entry]) =>
+		setIsNarrowList(isOneColumnList(entry.target as HTMLElement)),
+	)
+	const listRef = useCallback(
+		(list: HTMLDivElement | null) => {
+			observeList(list)
+			if (list !== null) {
+				setIsNarrowList(isOneColumnList(list))
+			}
+		},
+		[observeList],
+	)
+	return { isOneColumn: isSmallViewport || isNarrowList, listRef }
 }
 
 /**
@@ -145,25 +147,25 @@ interface InboxTableProps {
 	page: EmailInboxQuery['emailThreads'] | undefined
 	/** isLoading tells whether the page is still on its way. */
 	isLoading: boolean
+	/** isOneColumn tells whether the inbox keeps the sender column alone. */
+	isOneColumn: boolean
 }
 
 /**
  * Renders a page of threads as a table under a header row holding the view options.
- * @param props - The view, the admin settings, the page and whether it loads.
+ * @param props - The view, the admin settings, the page, whether it loads and whether the inbox keeps one column.
  * @returns The table, with the sender column alone where the inbox keeps one column.
  */
-function InboxTable({ list, settings, page, isLoading }: InboxTableProps) {
-	const isOneColumn = useIsOneColumn()
-	const everyField = useMemo(() => inboxFields(), [])
-	const senderFields = useMemo(() => oneColumnFields(everyField), [everyField])
+function InboxTable({ list, settings, page, isLoading, isOneColumn }: InboxTableProps) {
+	const fields = useMemo(() => (isOneColumn ? oneColumnFields() : inboxFields()), [isOneColumn])
 	return (
 		<DataViews<InboxThread>
 			data={page?.items ?? noThreads}
 			paginationInfo={paginationOf(page)}
-			fields={isOneColumn ? senderFields : everyField}
-			view={drawnView(list.view, isOneColumn)}
-			onChangeView={(changed) =>
-				list.onChangeView(isOneColumn ? withHeldColumns(changed, list.view) : withoutDrawnStyles(changed))
+			fields={fields}
+			view={viewToDraw(list.view, isOneColumn)}
+			onChangeView={(changedView) =>
+				list.onChangeView(isOneColumn ? withColumnsOf(changedView, list.view) : withoutColumnStyles(changedView))
 			}
 			defaultLayouts={list.defaultLayouts}
 			isLoading={isLoading || page === undefined}
@@ -181,9 +183,10 @@ function InboxTable({ list, settings, page, isLoading }: InboxTableProps) {
 
 /**
  * Reads the threads the view stands for once the admin settings name the page size, and draws them.
+ * @param props - Whether the inbox keeps one column.
  * @returns The table, or the failure when the threads could not be read.
  */
-function InboxList() {
+function InboxList({ isOneColumn }: { isOneColumn: boolean }) {
 	const { settings, failed } = useAdminSettings()
 	const list = useListView({
 		fields: ['subject', 'messages', 'date'],
@@ -205,17 +208,28 @@ function InboxList() {
 			settings={settings}
 			page={inboxPage.data?.emailThreads}
 			isLoading={isWaitingForSettings || inboxPage.fetching}
+			isOneColumn={isOneColumn}
 		/>
 	)
 }
 
+/** InboxContentProps holds what the inbox picks its content from. */
+interface InboxContentProps {
+	/** hasMailboxFailed tells whether the mailbox read failed. */
+	hasMailboxFailed: boolean
+	/** mailbox is the mailbox read, absent until it arrives. */
+	mailbox: EmailMailboxQuery | undefined
+	/** isOneColumn tells whether the inbox keeps the sender column alone. */
+	isOneColumn: boolean
+}
+
 /**
  * Renders the inbox's content: the failure, a spinner, the state with no mailbox, or the list of threads.
- * @param props - Whether the mailbox read failed, and the mailbox read, absent until it arrives.
+ * @param props - Whether the mailbox read failed, the mailbox read and whether the inbox keeps one column.
  * @returns The content, or the spinner until the mailbox read answers.
  */
-function InboxContent({ failed, mailbox }: { failed: boolean; mailbox: EmailMailboxQuery | undefined }) {
-	if (failed) {
+function InboxContent({ hasMailboxFailed, mailbox, isOneColumn }: InboxContentProps) {
+	if (hasMailboxFailed) {
 		return <MailLoadFailure />
 	}
 	if (mailbox === undefined) {
@@ -224,7 +238,7 @@ function InboxContent({ failed, mailbox }: { failed: boolean; mailbox: EmailMail
 	if (mailbox.emailMailbox === null) {
 		return <NoMailbox />
 	}
-	return <InboxList />
+	return <InboxList isOneColumn={isOneColumn} />
 }
 
 /**
@@ -246,16 +260,22 @@ function subtitleOf(mailbox: EmailMailboxQuery | undefined): string | undefined 
  */
 export function EmailInboxScreen() {
 	const [mailbox] = useGraphQuery({ query: mailboxQuery, requestPolicy: 'cache-and-network' })
+	const { isOneColumn, listRef } = useOneColumn()
 
 	return (
 		<PageScreen
-			className="alphone-plugin-email-inbox"
+			className={`alphone-plugin-email-inbox${isOneColumn ? ' alphone-plugin-email-inbox--one-column' : ''}`}
 			title={_x('Email', 'admin section', 'alphone-email')}
 			subtitle={subtitleOf(mailbox.data)}
 			isList
 			listLabel={__('Inbox', 'alphone-email')}
+			listRef={listRef}
 		>
-			<InboxContent failed={mailbox.error !== undefined} mailbox={mailbox.data} />
+			<InboxContent
+				hasMailboxFailed={mailbox.error !== undefined}
+				mailbox={mailbox.data}
+				isOneColumn={isOneColumn}
+			/>
 		</PageScreen>
 	)
 }

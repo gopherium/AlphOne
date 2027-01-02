@@ -3,7 +3,7 @@
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 
-import { ingest, knowSender, mailboxAddress } from '../../../test/e2e/ingest'
+import { ingest, knowSender, mailboxAddress, minutesAgo } from '../../../test/e2e/ingest'
 
 /** sealedArmor is the body line of a PGP message that no key opens. */
 const sealedArmor = 'hF4DAAAAAAAAAAASAQdAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
@@ -34,15 +34,6 @@ const twoDigitMoment = '2026-11-23T11:30:00Z'
 
 /** InboxRead is the part of the inbox read that holds the date of each thread. */
 type InboxRead = { data: { emailThreads: { items: { lastMessageAt: string }[] } } }
-
-/**
- * Returns the start of a minute, counted back from the current one.
- * @param minutesBefore - How many minutes before the current one.
- * @returns The moment.
- */
-function wholeMinute(minutesBefore: number): Date {
-	return new Date((Math.floor(Date.now() / 60_000) - minutesBefore) * 60_000)
-}
 
 /**
  * Returns a moment as an English list writes it in UTC.
@@ -119,7 +110,7 @@ async function feedLongSubject(request: APIRequestContext, body: string[]): Prom
 			from: sender,
 			subject,
 			id: `long-subject.${stamp}@example.com`,
-			receivedAt: wholeMinute(0),
+			receivedAt: minutesAgo(0),
 			body,
 		}),
 	).toBe('stored')
@@ -231,14 +222,14 @@ test('the Email row shows once a mail is fed, and the inbox lists its thread', a
 	const sender = { name: `Maria Perez ${stamp}`, email: `maria.perez.${stamp}@example.com` }
 	const subject = `Opening hours ${stamp}`
 	const asked = `opening-hours.${stamp}@example.com`
-	const repliedAt = wholeMinute(0)
+	const repliedAt = minutesAgo(0)
 	await knowSender(request, sender)
 	expect(
 		ingest({
 			from: sender,
 			subject,
 			id: asked,
-			receivedAt: wholeMinute(1),
+			receivedAt: minutesAgo(1),
 			body: ['When does the shop open on Saturday?'],
 		}),
 	).toBe('stored')
@@ -277,7 +268,7 @@ test('an encrypted mail shows its badge and a fixed preview in the inbox', async
 			from: sender,
 			subject,
 			id: `payment-details.${stamp}@example.com`,
-			receivedAt: wholeMinute(0),
+			receivedAt: minutesAgo(0),
 			body: sealedBody,
 		}),
 	).toBe('stored')
@@ -335,6 +326,30 @@ for (const size of oneColumnSizes) {
 		await expect.poll(() => sidewaysScroll(page)).toBe(0)
 	})
 }
+
+test('the inbox shows every column beside a hidden menu and the sender alone beside a shown one', async ({
+	page,
+	request,
+}) => {
+	const subject = await feedLongSubject(request, sealedBody)
+	await page.setViewportSize({ width: 782, height: 900 })
+	await page.goto('/email')
+	await expect(threadRow(page, subject)).toHaveCount(1)
+	const headings = page.getByRole('group', { name: 'Inbox' }).getByRole('columnheader')
+	const menu = page.getByRole('button', { name: 'Menu' })
+
+	await menu.click()
+
+	await expect(headings).toHaveText(['From', 'Subject', 'Messages', /^Date/])
+	await expect.poll(() => pastCanvas(page)).toBeLessThanOrEqual(0)
+	expect(await subjectShortOfRoom(page)).toBe(0)
+	expect(await linePastColumn(page)).toBe(0)
+
+	await menu.click()
+
+	await expect(headings).toHaveText(['From'])
+	await expect.poll(() => sidewaysScroll(page)).toBe(0)
+})
 
 test.describe('on a 320px phone with a touch screen', () => {
 	test.use({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true })
