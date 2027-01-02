@@ -84,6 +84,25 @@ test("a long chat opens on its newest message and reaches its oldest, keeping th
 	await expect(olderMessagesButton).toBeHidden()
 })
 
+test('a long chat stays on its newest message while the window is dragged smaller', async ({ page, request }) => {
+	const contactName = await deliverLongChat(request)
+	await page.setViewportSize({ width: 1280, height: 900 })
+	await page.goto('/whatsapp')
+	await page.getByText(contactName).click()
+	const log = page.getByRole('log', { name: 'Messages' })
+	const newestMessage = log.getByText(`Message ${chatLength}`, { exact: true })
+	await expect(newestMessage).toBeInViewport()
+
+	const resizes: Promise<void>[] = []
+	for (const height of [775, 650, 525, 400]) {
+		resizes.push(page.setViewportSize({ width: 1280, height }))
+		await page.evaluate(() => new Promise(requestAnimationFrame))
+	}
+	await Promise.all(resizes)
+
+	await expect(newestMessage).toBeInViewport()
+})
+
 test('a long chat stays on its newest message while a phone turns sideways and back', async ({ page, request }) => {
 	const contactName = await deliverLongChat(request)
 	await page.setViewportSize({ width: 390, height: 844 })

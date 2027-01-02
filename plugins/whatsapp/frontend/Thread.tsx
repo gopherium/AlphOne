@@ -483,6 +483,15 @@ export function Thread({ conversationId }: { conversationId: string }) {
 }
 
 /**
+ * sizeOf returns the inner size of an element, such as 800x600.
+ * @param element - The element to measure.
+ * @returns The width and the height in pixels.
+ */
+function sizeOf(element: Element): string {
+	return `${element.clientWidth}x${element.clientHeight}`
+}
+
+/**
  * useThreadScroll keeps the log on the newest message while the reader follows it, whatever size the log takes, and on
  * the same row while older messages load.
  * @param thread - The thread read.
@@ -493,6 +502,7 @@ function useThreadScroll(thread: ThreadRead, messageCount: number) {
 	const logRef = useRef<HTMLDivElement>(null)
 	const isFollowingRef = useRef(true)
 	const distanceFromBottomRef = useRef<number | null>(null)
+	const observedSizeRef = useRef('')
 	const isLogShown = thread.data !== undefined
 	useLayoutEffect(() => {
 		const log = logRef.current
@@ -517,7 +527,9 @@ function useThreadScroll(thread: ThreadRead, messageCount: number) {
 		if (!log) {
 			return
 		}
+		observedSizeRef.current = sizeOf(log)
 		const observer = new ResizeObserver(() => {
+			observedSizeRef.current = sizeOf(log)
 			if (isFollowingRef.current) {
 				log.scrollTop = log.scrollHeight
 			}
@@ -527,6 +539,9 @@ function useThreadScroll(thread: ThreadRead, messageCount: number) {
 	}, [isLogShown])
 	const onScroll = (event: UIEvent<HTMLDivElement>) => {
 		const log = event.currentTarget
+		if (sizeOf(log) !== observedSizeRef.current) {
+			return
+		}
 		isFollowingRef.current = log.scrollHeight - log.scrollTop - log.clientHeight < followThresholdPx
 		if (distanceFromBottomRef.current !== null) {
 			distanceFromBottomRef.current = log.scrollHeight - log.scrollTop

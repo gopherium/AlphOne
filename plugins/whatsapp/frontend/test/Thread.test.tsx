@@ -590,7 +590,7 @@ test('follows the newest message unless the reader scrolls up', async () => {
 
 test('stays on the newest message when the log changes size, unless the reader scrolled up', async () => {
 	vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(400)
-	vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(100)
+	const clientHeightGet = vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(100)
 	const scrollTopGet = vi.spyOn(Element.prototype, 'scrollTop', 'get').mockReturnValue(300)
 	const scrollTopSet = vi.spyOn(Element.prototype, 'scrollTop', 'set').mockImplementation(() => {})
 	const { resize } = stubResizeObserver()
@@ -598,6 +598,7 @@ test('stays on the newest message when the log changes size, unless the reader s
 	const log = await screen.findByRole('log')
 	scrollTopSet.mockClear()
 
+	clientHeightGet.mockReturnValue(80)
 	resize(log)
 	expect(scrollTopSet).toHaveBeenCalledExactlyOnceWith(400)
 
@@ -605,6 +606,29 @@ test('stays on the newest message when the log changes size, unless the reader s
 	fireEvent.scroll(log)
 	resize(log)
 	expect(scrollTopSet).toHaveBeenCalledTimes(1)
+})
+
+test.each([
+	{ change: 'lower', clientWidth: 800, clientHeight: 300, scrollHeight: 1000 },
+	{ change: 'narrower', clientWidth: 400, clientHeight: 500, scrollHeight: 1300 },
+])('stays on the newest message when the log gets $change between a scroll and its event', async (size) => {
+	const clientWidthGet = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(800)
+	const clientHeightGet = vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(500)
+	const scrollHeightGet = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(1000)
+	vi.spyOn(Element.prototype, 'scrollTop', 'get').mockReturnValue(500)
+	const scrollTopSet = vi.spyOn(Element.prototype, 'scrollTop', 'set').mockImplementation(() => {})
+	const { resize } = stubResizeObserver()
+	renderThread()
+	const log = await screen.findByRole('log')
+	scrollTopSet.mockClear()
+
+	clientWidthGet.mockReturnValue(size.clientWidth)
+	clientHeightGet.mockReturnValue(size.clientHeight)
+	scrollHeightGet.mockReturnValue(size.scrollHeight)
+	fireEvent.scroll(log)
+	resize(log)
+
+	expect(scrollTopSet).toHaveBeenCalledExactlyOnceWith(size.scrollHeight)
 })
 
 test('stops watching the size of the log once the chat leaves the screen', async () => {
