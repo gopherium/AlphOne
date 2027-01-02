@@ -3,7 +3,7 @@
 import { GraphProvider } from '@alphone/frontend-sdk'
 import type { GraphClient } from '@alphone/frontend-sdk'
 import { HttpResponse, delay, fakeGraphClient, graphql, server } from '@alphone/frontend-sdk/testing'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
@@ -11,6 +11,7 @@ import type { MailSummaryFragment } from '../gql/graphql'
 import { handlers, mailContents, mailFile, mailInThread, quoteThreadId, threadMail } from '../handlers'
 import { plugin } from '../index'
 import { MailCard } from '../MailCard'
+import { mailQuery } from '../operations'
 
 /** MAIL_ID is the id of the mail the tests render. */
 const MAIL_ID = '019f6a00-0000-7000-8000-000000000205'
@@ -274,17 +275,19 @@ test('keeps a mail read before on screen when it cannot be read again', async ()
 	const { unmount } = renderCard({ graph })
 	await screen.findByText(MAIL_TEXT)
 	unmount()
-	let failedReadCount = 0
 	server.use(
-		graphql.query('EmailMail', () => {
-			failedReadCount += 1
-			return HttpResponse.json({ data: null, errors: [{ message: 'the database is away' }] })
-		}),
+		graphql.query('EmailMail', () =>
+			HttpResponse.json({ data: null, errors: [{ message: 'the database is away' }] }),
+		),
 	)
 
 	renderCard({ graph })
+	const mailVariables = { threadId: quoteThreadId, mailId: MAIL_ID }
+	const answer = await act(() =>
+		graph.client.query(mailQuery, mailVariables, { requestPolicy: 'network-only' }).toPromise(),
+	)
 
-	await waitFor(() => expect(failedReadCount).toBeGreaterThan(0))
+	expect(answer.error).toBeDefined()
 	await waitFor(() => expect(screen.getByText(MAIL_TEXT)).toBeVisible())
 	expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })

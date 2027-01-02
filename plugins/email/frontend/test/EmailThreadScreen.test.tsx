@@ -592,7 +592,7 @@ test.each([
 ])('keeps the cards of a thread that outgrew its page while its first mail $firstMailRead', async ({ isAnswered }) => {
 	paging([2], 2)
 	serveThread(numberedMails(2))
-	const { router } = openThread()
+	const { graph, router } = openThread()
 	expect(await shownCards()).toEqual(['Sender 1', 'Sender 2, open'])
 
 	await reopenThread(router, () =>
@@ -607,6 +607,13 @@ test.each([
 	)
 
 	expect(await screen.findByRole('button', { name: '1 older message' }, pageLoadLimits)).toBeInTheDocument()
+	if (isAnswered) {
+		const firstMailVariables = { id: quoteThreadId, limit: 1, offset: 2 }
+		const answer = await act(() =>
+			graph.client.query(threadQuery, firstMailVariables, { requestPolicy: 'network-only' }).toPromise(),
+		)
+		expect(answer.error).toBeDefined()
+	}
 	expect(await shownCards()).toEqual(['Sender 1', 'Sender 3, open'])
 	expect(screen.queryByText('Loading thread…')).not.toBeInTheDocument()
 	expect(screen.queryByRole('alert')).not.toBeInTheDocument()
